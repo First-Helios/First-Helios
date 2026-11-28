@@ -1,0 +1,174 @@
+{
+  "cohort": "whole-pie-holdout",
+  "venues": [
+    {
+      "venue": "Gino's Italian Restaurant and Pizza",
+      "gers": "4d19f88e-9568-45f0-b98f-9e36ee6436fc",
+      "template": "price followed by slash and diameter",
+      "pages": [
+        {
+          "url": "https://ginosroundrock.com/round-rock-gino-s-italian-restaurant-and-pizza-food-menu",
+          "bundle_sha256": "82405d4f3600be2e0ee83e8a831e8a4ee9a85bf4c74668f271a9de85dc0f5297",
+          "states": [
+            {
+              "name": "Gino's Specialty Pizzas",
+              "anchor": "Gino's Specialty Pizzas",
+              "prices": [
+                {
+                  "item": "Gino's Specialty",
+                  "variant": "12",
+                  "variant_aliases": [
+                    "12\"",
+                    "/12\""
+                  ],
+                  "usd_minor": 1999,
+                  "baseline": "unmeasured"
+                },
+                {
+                  "item": "Gino's Specialty",
+                  "variant": "14",
+                  "variant_aliases": [
+                    "14\"",
+                    "/14\""
+                  ],
+                  "usd_minor": 2399,
+                  "baseline": "unmeasured"
+                },
+                {
+                  "item": "Gino's Specialty",
+                  "variant": "16",
+                  "variant_aliases": [
+                    "16\"",
+                    "/16\""
+                  ],
+                  "usd_minor": 2699,
+                  "baseline": "unmeasured"
+                },
+                {
+                  "item": "Meat Lovers",
+                  "variant": "12",
+                  "variant_aliases": [
+                    "12\"",
+                    "/12\""
+                  ],
+                  "usd_minor": 1899,
+                  "baseline": "unmeasured"
+                },
+                {
+                  "item": "Meat Lovers",
+                  "variant": "14",
+                  "variant_aliases": [
+                    "14\"",
+                    "/14\""
+                  ],
+                  "usd_minor": 2299,
+                  "baseline": "unmeasured"
+                },
+                {
+                  "item": "Meat Lovers",
+                  "variant": "16",
+                  "variant_aliases": [
+                    "16\"",
+                    "/16\""
+                  ],
+                  "usd_minor": 2599,
+                  "baseline": "unmeasured"
+                },
+                {
+                  "item": "Veggie Lovers",
+                  "variant": "12",
+                  "variant_aliases": [
+                    "12\"",
+                    "/12\""
+                  ],
+                  "usd_minor": 1799,
+                  "baseline": "unmeasured"
+                },
+                {
+                  "item": "Veggie Lovers",
+                  "variant": "14",
+                  "variant_aliases": [
+                    "14\"",
+                    "/14\""
+                  ],
+                  "usd_minor": 1999,
+                  "baseline": "unmeasured"
+                },
+                {
+                  "item": "Veggie Lovers",
+                  "variant": "16",
+                  "variant_aliases": [
+                    "16\"",
+                    "/16\""
+                  ],
+                  "usd_minor": 2399,
+                  "baseline": "unmeasured"
+                },
+                {
+                  "item": "Margarita Pizza",
+                  "variant": "12",
+                  "variant_aliases": [
+                    "12\"",
+                    "/12\""
+                  ],
+                  "usd_minor": 1599,
+                  "baseline": "unmeasured"
+                },
+                {
+                  "item": "Margarita Pizza",
+                  "variant": "14",
+                  "variant_aliases": [
+                    "14\"",
+                    "/14\""
+                  ],
+                  "usd_minor": 1799,
+                  "baseline": "unmeasured"
+                },
+                {
+                  "item": "Margarita Pizza",
+                  "variant": "16",
+                  "variant_aliases": [
+                    "16\"",
+                    "/16\""
+                  ],
+                  "usd_minor": 1999,
+                  "baseline": "unmeasured"
+                },
+                {
+                  "item": "White Pizza",
+                  "variant": "12",
+                  "variant_aliases": [
+                    "12\"",
+                    "/12\""
+                  ],
+                  "usd_minor": 1799,
+                  "baseline": "unmeasured"
+                },
+                {
+                  "item": "White Pizza",
+                  "variant": "14",
+                  "variant_aliases": [
+                    "14\"",
+                    "/14\""
+                  ],
+                  "usd_minor": 2199,
+                  "baseline": "unmeasured"
+                },
+                {
+                  "item": "White Pizza",
+                  "variant": "16",
+                  "variant_aliases": [
+                    "16\"",
+                    "/16\""
+                  ],
+                  "usd_minor": 2499,
+                  "baseline": "unmeasured"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -70,7 +70,7 @@ if TYPE_CHECKING:
     from packages.helios_parsing.segment import Block
 
 # ``rows_of``'s repairs and stitch v3 together; part of the pipeline version.
-REPAIRS_VERSION = "repairs-v11"
+REPAIRS_VERSION = "repairs-v12"
 
 # (v7) wine lists are out of scope (ADR-0013 Amendment 15): a section whose heading names
 # wine ("Wine by the Glass", "Sparkling", "Champagne"), or is only colour words and their
@@ -386,6 +386,34 @@ def _printed_portions(
     return portions
 
 
+_DIAMETER_PRICE_LINE = re.compile(
+    rf"(?:Giant\s+)?{INCH_LABEL.pattern}(?:\s*\(\d+\s+lbs?\))?\s*[—–-]\s*(\$\s*\d+(?:\.\d{{2}})?)",
+    re.IGNORECASE,
+)
+
+
+def claimed_diameter(row: Row, blocks: Sequence[Block], claim: int) -> Row:
+    """Recover a missing diameter only from the answer's own printed price line."""
+    match = _DIAMETER_PRICE_LINE.fullmatch(blocks[claim].text)
+    if not match or parse_amount(match[2]) != parse_amount(row.amount):
+        return row
+    title = claim
+    while title >= 0 and _DIAMETER_PRICE_LINE.fullmatch(blocks[title].text):
+        title -= 1
+    if title < 0 or blocks[title].in_chrome or blocks[title].text.casefold() != row.item.casefold():
+        return row
+    labels = set()
+    for pos in range(title + 1, len(blocks)):
+        block = blocks[pos]
+        field = _DIAMETER_PRICE_LINE.fullmatch(block.text)
+        if not field:
+            break
+        if field[1] in labels or block.in_chrome or block.heading:
+            return row
+        labels.add(field[1])
+    return replace(row, variant=match[1], claimed_block=blocks[title].id)
+
+
 def drop_unprinted_variants(rows: Sequence[Row], blocks: Sequence[Block]) -> list[Row]:
     """Rows whose variant isn't the label of any price printed near the item lose it.
 
@@ -405,7 +433,11 @@ def drop_unprinted_variants(rows: Sequence[Row], blocks: Sequence[Block]) -> lis
     out: list[Row] = []
     for row in rows:
         pos = printed_name_block(row, blocks, index)  # (v9) the printed name, not the claim
-        if not row.variant or pair_position(row.item, row.variant):
+        if not row.variant:
+            claim = index.get(row.claimed_block or "")
+            out.append(claimed_diameter(row, blocks, claim) if claim is not None else row)
+            continue
+        if pair_position(row.item, row.variant):
             out.append(row)
             continue
         # Stitch can copy a slash-suffixed inch label verbatim (e.g. /12").

@@ -505,3 +505,92 @@ immediate scoped rerun found all 16 up to date.
 Strict database-backed `make ci` passed all 2,050 tests with 90.56% coverage
 (88% required). Alembic found no schema changes. The candidate Docker image
 built successfully and its local `/healthz` smoke test returned HTTP 200.
+
+## West Campus whole-pie follow-up
+
+The baseline is merged PR #198 (`9c1b08c`, the same tree as its tested head
+`febe9e8`). West Campus is development data for this change. Before reading
+Gino’s answers or baseline menu, we froze 15 item/diameter/price labels from
+five consecutive specialty pizzas on the Round Rock food-menu capture. Blocks
+311–338 print each dish followed by three price/diameter lines. The manifest
+records the URL, capture digest and accepted spellings. The label-only commit
+precedes the repair. [Frozen Gino’s labels](../../test/fixtures/venue-prices/ginos.json)
+
+### What happened to the eleven West Campus prices
+
+The table follows the pinned West Campus page only. “Base” means a price on
+the item. Validation includes the final page-template pass. The stored menu
+retained every accepted price below. Gold and the real venue menu GET agreed
+on each selected placement. [Frozen West Campus labels](../../test/fixtures/venue-prices/roppolos.json)
+
+| Captured dish and portion | Price block | PR #198 saved answer → repair | Final validation and storage | PR #198 Gold and API |
+| --- | --- | --- | --- | --- |
+| Cheese slice $4.75 | 62 | Item A at 61, variant Cheese, $4.75. Repair keeps it. | A rejected with `name_not_grounded`. Template supplies Cheese/base at 62, accepted. | $4.75 under BY THE SLICE |
+| Pepperoni slice $5.40 | 64 | Item A at 64, variant Pepperoni, $5.40. Repair keeps it. | A rejected for the same reason. Template supplies Pepperoni/base at 64, accepted. | $5.40 under BY THE SLICE |
+| Margherita slice $5.50 | 66 | Correct dish and base amount in SPECIALTY PIES. Repair keeps it. | Base accepted | $5.50 under BY THE SLICE |
+| Specialty slice $5.75 | 68 | Correct dish and base amount in SPECIALTY PIES. Repair keeps it. | Base accepted | $5.75 under BY THE SLICE |
+| Slice of the Day $5.50 | 70 | Correct dish and base amount in SPECIALTY PIES. Repair keeps it. | Base accepted | $5.50 under BY THE SLICE |
+| Cheese 12″ $10.50 | 121 | Cheese/$10.50, empty variant. Repair keeps it. | Base accepted | $10.50 without size |
+| Cheese 16″ $14.50 | 122 | Cheese/$14.50, empty variant. Repair keeps it. | Base accepted | Absent for Cheese |
+| Cheese 20″ $21.00 | 123 | Cheese/$21.00, empty variant. Repair keeps it. | Base accepted | Absent for Cheese |
+| Specialty Pies 12″ $15.75 | 136 | Specialty Pies/$15.75, empty variant. Repair keeps it. | Base accepted | $15.75 without size |
+| Specialty Pies 16″ $25.75 | 137 | Specialty Pies/$25.75, empty variant. Repair keeps it. | Base accepted | Absent for Specialty Pies |
+| Specialty Pies 20″ $33.95 | 138 | Specialty Pies/$33.95, empty variant. Repair keeps it. | Base accepted | Absent for Specialty Pies |
+
+The section assignment from the page structure puts all five validated slice
+items under the heading at 59. Each fails only the explicit-variant benchmark.
+For pies, the answers already cite the correct price blocks below the exact
+dish titles (120 and 135). With three accepted base observations per dish,
+Gold selected one per dish. Diners lost the size of the displayed price and
+the other two options. The API places the pies under SPECIALTY PIES, the
+higher-level section containing the WHOLE PIE PRICES subheading at 118.
+
+The repair fills an empty variant from the claimed price line when it prints
+a diameter, dash and matching dollar amount. It ties the uninterrupted run of
+price lines to the immediately preceding exact dish title and skips runs with
+duplicate diameters, headings or chrome. It also reads the printed
+“Giant 20″ (6 lbs)” label. The existing validator independently grounded all
+six prices against their own price blocks and the two title blocks. Gold and
+the GET then served all six as distinct variants. Slice section handling and
+the frozen scoring rule required no change.
+
+### Paired menu comparison
+
+We cloned the disposable PR #198 swap-5 PostgreSQL snapshot, copied the replay
+cache and ran the ordinary extraction queue restricted to the eight venue keys
+with `--no-model`. Sixteen baseline records were already current from the #198
+replay. The four additional records reused complete saved answers. On a clone
+of that result the candidate reused all 20 complete answers, with zero model
+calls or failures. We refreshed organization and establishment Gold for the
+same scopes on both sides and read every menu from the venue API.
+
+| Venue | Exact before → after | Labels gained / lost | Complete priced placements before → after | Placements added / removed | Newly wrong prices |
+| --- | --- | --- | --- | --- | ---: |
+| Café Blue | 4/6 → 4/6 | 0 / 0 | 110 → 110 | 0 / 0 | 0 |
+| Brix and Ale | 4/4 → 4/4 | 0 / 0 | 76 → 76 | 0 / 0 | 0 |
+| Warpath Pizza and Pub | 6/6 → 6/6 | 0 / 0 | 131 → 131 | 0 / 0 | 0 |
+| Hippie Picnik | 2/3 → 2/3 | 0 / 0 | 41 → 41 | 0 / 0 | 0 |
+| TenTen | 3/3 → 3/3 | 0 / 0 | 15 → 15 | 0 / 0 | 0 |
+| The ABGB | 17/17 → 17/17 | 0 / 0 | 197 → 197 | 0 / 0 | 0 |
+| Roppolo’s West Campus | 0/11 → 6/11 | 6 / 0 | 228 → 236 | 12 / 4 | 0 |
+| Gino’s Round Rock | 11/15 → 11/15 | 0 / 0 | 462 → 462 | 0 / 0 | 0 |
+
+Comparing full API menu arrays, including order and multiplicity, after
+excluding elapsed `age_seconds` found one changed section on one source URL.
+All twelve added placements match the West Campus capture. Alongside the six
+labelled pie prices, blocks 126–128 give each additional topping at
+$2.50/$3.75/$4.75 and blocks 131–133 give the vegan cheese surcharge at
+$4/$5/$6, in 12/16/20-inch order. The four removals are the previous unqualified
+12-inch amounts for those four items. Distinct West Campus priced item/variant
+triples per URL rose from 219 to 227. Gino’s showed no gain on its slash-suffix
+layout. Its seven additional amounts flagged against the frozen labels were
+present in both revisions.
+
+Stored interpretation changes require `repairs-v11` → `repairs-v12`.
+The validator remains at `validator-v14`. Both runs used the same extractor
+cache key. An immediate candidate rerun found all 20 scoped records current.
+
+Strict database-backed `make ci` passed all 2,090 tests at 90.58% coverage
+(88% required), including the claimed-line recovery and rejection cases.
+Alembic found no schema drift. The candidate Docker image built and its
+local `/healthz` smoke test returned `{"status":"ok"}`.
