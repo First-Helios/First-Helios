@@ -262,6 +262,27 @@ def test_diameter_on_claimed_price_line_keeps_its_own_title() -> None:
     assert verdict.price_evidence and verdict.price_evidence.block_id == "b0002"
 
 
+def test_missing_diameter_uses_the_claimed_price_line_and_its_title() -> None:
+    blocks = segment("<h2>Garden Pie</h2><p>12″ — $14.00</p><p>Giant 20″ (6 lbs) — $21</p>")
+    rows = rows_of(
+        _one_chunk(("b0002", "Garden Pie", "14", ""), ("b0003", "Garden Pie", "21", "")), blocks
+    )
+    assert [(r.variant, r.claimed_block) for r in rows] == [("12", "b0001"), ("20", "b0001")]
+    assert all(v.decision == "accept" for v in validate(blocks, rows).verdicts)
+
+
+def test_missing_diameter_requires_an_unambiguous_owned_field() -> None:
+    for fields, claim, amount in [
+        (["Other Pie", "12″ — $14"], "b0003", "14"),
+        (["12″ — $14", "12″ — $19"], "b0002", "14"),
+        (["12″ — $14", "16″ — $19"], "b0002", "19"),
+        (["12″ — Topping Add-ons $14"], "b0002", "14"),
+    ]:
+        blocks = segment("<h2>Garden Pie</h2>" + "".join(f"<p>{f}</p>" for f in fields))
+        rows = rows_of(_one_chunk((claim, "Garden Pie", amount, "")), blocks)
+        assert rows[0].variant is None
+
+
 def test_numeric_variant_rejects_quantities_ambiguity_and_neighbours() -> None:
     for lines in (
         ["$14.00/12"],
