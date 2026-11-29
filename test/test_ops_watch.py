@@ -80,6 +80,8 @@ def test_each_failure_pings_fail_and_the_rest_still_ping(tmp_path: Path) -> None
     _age(state / "logs" / "progress.log", 9 * 3600)
     (state / "AWAITING_SWAP").write_text("run=2026-12-10\n", encoding="utf-8")
     _age(state / "AWAITING_SWAP", 4 * 86400)
+    (tmp_path / "var" / "ops").mkdir(parents=True)
+    (tmp_path / "var" / "ops" / "site-failing").write_text("last firing\n", encoding="utf-8")
     result, pings = _watch(tmp_path, STUB_CODE="502", STUB_PCENT="85", STUB_STARTED="1")
     assert result.returncode == 0, "one failing check must not stop the others"
     assert pings == [f"{url}/fail" for url in URLS.values()]
@@ -87,6 +89,26 @@ def test_each_failure_pings_fail_and_the_rest_still_ping(tmp_path: Path) -> None
     assert "/ is 85% full" in result.stdout
     assert "has not changed for 9 h" in result.stdout
     assert "waited 4 days for its reader: run=2026-12-10" in result.stdout
+
+
+def test_site_pings_fail_only_on_the_second_failing_firing_in_a_row(tmp_path: Path) -> None:
+    marker = tmp_path / "var" / "ops" / "site-failing"
+    result, pings = _watch(tmp_path, STUB_CODE="502", STUB_INACTIVE="3")
+    assert result.returncode == 0, result.stderr
+    assert not any(p.startswith(URLS["HC_SITE_URL"]) for p in pings), "a first failure: no ping"
+    assert pings == [URLS[k] for k in URLS if k != "HC_SITE_URL"], "the other checks still ping"
+    assert "site FAIL (first" in result.stdout
+    assert "https://firsthelios.com/healthz 502" in marker.read_text(encoding="utf-8")
+
+    _, pings = _watch(tmp_path, STUB_CODE="502", STUB_INACTIVE="3")
+    assert f"{URLS['HC_SITE_URL']}/fail" in pings
+
+    _, pings = _watch(tmp_path, STUB_INACTIVE="3")
+    assert pings == list(URLS.values())
+    assert not marker.exists(), "a good firing clears the marker"
+
+    _, pings = _watch(tmp_path, STUB_CODE="000", STUB_INACTIVE="3")
+    assert not any(p.startswith(URLS["HC_SITE_URL"]) for p in pings), "the count restarts"
 
 
 def test_a_fresh_start_or_a_young_marker_is_not_a_failure(tmp_path: Path) -> None:
