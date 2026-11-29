@@ -691,3 +691,124 @@ path is given with the setting's name.
   [Tunnel notifications](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/monitor-tunnels/notifications/).
 - [GitHub arm64 runners for public repositories, GA](https://github.blog/changelog/2025-08-07-arm64-hosted-runners-for-public-repositories-are-now-generally-available/).
 - Python [`http.server`](https://docs.python.org/3/library/http.server.html) security note.
+
+## Amendment 1 (2026-11-28): the cost of a drawn area, and limits that bound it
+
+**Status:** Proposed 2026-11-28 (session P8-33, from the 2026-11-28 project review). Nothing is
+built. Owner questions Q27–Q30 below. Each build step is its own reviewed PR, and nothing
+reaches the Pi without the owner's go-ahead.
+
+### What was measured
+
+One request each against `firsthelios.com` on 2026-11-28 (the Pi, data `c08a75ee…`), for a
+drawn area of the largest allowed size, a 2° box over the whole metro
+(`30.0,-98.5;30.0,-96.5;31.0,-96.5;31.0,-98.5`):
+
+| Request | Pi (public) | Laptop, same data |
+|---|---|---|
+| `/v1/price-index/area/items?…&limit=200&sort=typical` | 6.1 s | 1.2 s |
+| `/v1/price-index/area?…` | 3.7 s | 0.8 s |
+| `/v1/price-index/area/items?…&limit=200` (price order) | — | 0.1 s |
+| `/v1/venues?…&limit=200` | 1.1 s | 0.06 s |
+
+The laptop figures come from the `helios_work-course-swap.dump` that public was swapped to,
+restored into a disposable container. Breaking the summary down there:
+
+- Finding the placements inside the box (bbox index plus exact ray casting) takes 0.01–0.05 s
+  for 1,014 placements.
+- The aggregate (`AGGREGATE_SQL`, the same venue-median → percentile query as the stored rows)
+  takes 0.7–0.96 s of SQL. It groups 71,587 index rows in three nested `GroupAggregate`s. Its sort
+  spills about 8 MB to disk at the default `work_mem`, but raising `work_mem` to 16 or 64 MB
+  changes nothing measurable (0.68–0.88 s at every setting): the cost is CPU.
+- `sort=typical` runs that aggregate once for its pivot, then a window over every filtered row
+  (0.4–0.55 s). Later pages take the pivot from the cursor, so only the first page pays for the
+  aggregate.
+
+There is no missing index. The cost is the whole-city aggregate itself, and a drawn area can't
+be precomputed. ADR-0023 chose HTTP validation without a resident response cache, so a 304
+still runs the query.
+
+### Why D4 as accepted doesn't bound it
+
+- D4's limit is 10 r/s with burst 20 per client IP. At 6 s a request, one client within that
+  limit keeps about 60 area requests in flight. Several IPs multiply that.
+- The API has one uvicorn process, a default SQLAlchemy pool of 5 + 10 connections, and no
+  `statement_timeout`. Postgres is pinned to the four A55 cores (`docker-compose.pi.yml`).
+  Fifteen concurrent area aggregates fill the pool. Every request after that, `/readyz`
+  included, waits `pool_timeout` (10 s) and then fails with a 500. The `site` check alerts, and
+  the site is down for everyone.
+- A client that disconnects doesn't stop its query: Postgres runs it to the end.
+- The API connects as `helios`, which the postgres image creates as a superuser (Q6b already
+  moves off the default password; it doesn't reduce privileges).
+
+### Proposed
+
+**A1. A statement timeout for the API only (Q27).** `apps/api/db.py`'s `get_session` runs
+`SET LOCAL statement_timeout = '15s'` when each request's transaction begins. That's one extra
+round trip on the local socket, and it doesn't touch the pipeline, the CLIs or `swap.sh`, which
+share `get_engine()`. 15 s is more than twice the slowest single request measured on the Pi. A
+cancelled query (`QueryCanceled`) answers **503 `service_unavailable`** with `Retry-After: 5`,
+the code `/readyz` already uses, so `ErrorCode` doesn't change. A test pins both the timeout and
+the 503.
+
+**A2. At most two area aggregates at a time, in the API (Q28).** A process-wide
+`threading.BoundedSemaphore(2)` around `price_index_area` (the summary, and the typical order's
+pivot). A request that can't get a slot within 10 s answers 503 `service_unavailable` with
+`Retry-After: 5`. One uvicorn process means a process-local semaphore is exact. It protects the
+pool and the Pi's cores whatever the rate limits are, and needs no new component. Two slots
+leave the other two A55 cores and most of the pool for everything else. The window query behind
+`sort=typical`'s later pages is cheaper (about 2–3 s on the Pi by the laptop ratio) and stays
+outside the semaphore unless the build shows otherwise.
+
+**A3. Tighter limits on the area paths (Q29).**
+
+- Now, before D4: Cloudflare's one free rate-limiting rule on `/v1/price-index/area*`, counted
+  per IP, at the lowest rate the free plan allows that a normal visit stays under (owner action
+  in the dashboard; see the Appendix). That uses up the one free rule, so D4's general `/v1/`
+  limit stays nginx's job.
+- In D4: a third `limit_req` zone for `/v1/price-index/area` and `/v1/price-index/area/items`
+  at **1 r/s with burst 5** per IP, plus `limit_conn` of 2 per IP on those locations. The
+  client asks for the summary once, then item pages one at a time, 150 ms after each answer
+  (`js/pagination.js`), and each answer takes seconds on the Pi. So a normal visit is well
+  under 1 r/s, and D4's no-429 check on the largest area applies to these numbers too.
+
+**A4. A read-only API role, folded into Q6b's credential change (Q30).** After the 2026-12-10
+swap, together with Q6b's new password:
+
+- A `helios_api` login role with `CONNECT`, `USAGE` on the schemas (`bronze`, `identity`, `menu`,
+  `gold`, `public`) and `SELECT` on their tables, and `ALTER ROLE helios_api SET statement_timeout = '15s'` as a second line behind A1.
+- The api service's `HELIOS_COMPOSE_DATABASE_URL` names it; migrate, the worker and the scripts
+  keep `helios`.
+- The grants are per database, and a swap restores a dump into `helios_next`. So `restore.sh`
+  re-applies them from one `infra/pipeline-host/api-grants.sql` after every restore, on both
+  hosts. Grants that only live in a dump would be lost the first time the laptop is master.
+
+### Not proposed now
+
+- **A cache of area responses keyed on Gold's `effective_instant`.** Gold changes once a month,
+  at a swap, so such a cache would be correct. But it reverses ADR-0023's "no resident response
+  cache" and costs memory on the Pi. Revisit if A2's 503s show up in the logs under normal use.
+- **A smaller `BOUNDARY_MAX_SPAN`.** All the data fits inside about 0.5°, so a smaller box costs
+  the same.
+
+### D5 note
+
+The `site` check now pings `/fail` only on the second failing firing in a row (PR #205).
+healthchecks.io alerts on `/fail` at once, whatever the grace, and a swap's rename or an API
+restart spans one firing.
+
+### Owner questions (Amendment 1)
+
+27. **A1:** a 15 s `statement_timeout` set per request in the API, with a cancelled query
+    answering 503 `service_unavailable` and `Retry-After: 5` (*recommended*)? Or (b) only the
+    role-level timeout, with A4.
+28. **A2:** an in-process cap of two concurrent area aggregates, waiting at most 10 s and then
+    answering 503 (*recommended*)? Or (b) rely on rate limits alone.
+29. **A3:** the Cloudflare free rule on `/v1/price-index/area*` now, and in D4 a 1 r/s burst 5
+    zone plus `limit_conn 2` per IP on the area paths (*recommended*)?
+30. **A4:** a read-only `helios_api` role, its grants re-applied by `restore.sh`, built with
+    Q6b after the 2026-12-10 swap (*recommended*)? Or (b) keep `helios` for the API.
+
+**Build order if accepted:** A1 and A2 in one API PR (both on the request path, both tested
+with a fake slow query), then the Cloudflare rule (owner), then A3's nginx numbers inside D4,
+then A4 with Q6b.
