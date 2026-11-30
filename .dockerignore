@@ -35,3 +35,25 @@ var/
 # Not read at runtime: ADRs, reviews and the test suite stay out of the image (ADR-0031 D3, R116)
 docs/
 test/
+
+# Local agent and tool state: session worktrees, transcripts and caches (4+ GB
+# in the laptop checkout). Never read by the image (2026-11-28 review, item 3).
+.claude/
+.codex/
+.agents/
+
+# Credentials and host secrets — mirrors .gitignore (ADR-0031); never in an image
+.aws/
+**/r2.env
+**/hc.env
+**/restic-password
+
+# The Orange Pi kernel build tree, when it sits in the checkout (~224 MB)
+orangepi-build/
+
+# Editor / OS files
+.vscode/
+.idea/
+**/*.swp
+**/*.swo
+**/.DS_Store

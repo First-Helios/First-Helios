@@ -273,6 +273,7 @@
               "invalid_cursor",
               "method_not_allowed",
               "service_unavailable",
+              "rate_limited",
               "internal_error"
             ],
             "title": "Code",
@@ -1835,6 +1836,25 @@
               }
             },
             "description": "boundary is missing or breaks a rule (the detail names it), or a filter value is unknown."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The API is busy: no area slot came free in time, or the query was cancelled for taking too long. Retry after the Retry-After seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "example": 5,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Get the price index of the venues inside a drawn boundary",
@@ -2031,6 +2051,25 @@
               }
             },
             "description": "boundary is missing or breaks a rule (the detail names it), q or limit is out of range, or a filter value is unknown."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The API is busy: no area slot came free in time, or the query was cancelled for taking too long. Retry after the Retry-After seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "example": 5,
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "List the priced items behind a drawn boundary's price index (cursor-paginated)",
