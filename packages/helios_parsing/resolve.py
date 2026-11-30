@@ -249,10 +249,7 @@ def resolve(
     candidates = [
         i
         for i, v in enumerate(validation.verdicts)
-        if v.decision == "downgrade"
-        and v.row.portion_block is None
-        and v.reasons
-        and v.reasons[0] in NO_MATCH
+        if v.decision == "downgrade" and v.reasons and v.reasons[0] in NO_MATCH
     ]
     if not candidates or not resolvers:
         return validation

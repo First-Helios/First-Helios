@@ -33,7 +33,6 @@ from apps.menu_pipeline.menu_writes import ROOT_KEY, _native
 from apps.menu_pipeline.spot_check import EXTRACTOR_PARTS
 from packages.helios_core.db.session import get_sessionmaker
 from packages.helios_parsing.chunking import chunks
-from packages.helios_parsing.dom_sections import placed_blocks
 from packages.helios_parsing.jsonld import menu_items, validator_rows
 from packages.helios_parsing.output import parse_output, rows_of
 from packages.helios_parsing.page_template import llm_stream
@@ -243,7 +242,7 @@ def trace_page(
                         price = row_price(Row(raw.name, raw.price, variant=raw.variant))
                         if price is not None:
                             trace.raw.add(price)
-            trace.proposed.extend(rows_of(parsed, blocks, placed_blocks(html)))
+            trace.proposed.extend(rows_of(parsed, blocks))
             verdicts.extend(llm_stream(blocks, parsed, html).validation.verdicts)
     for verdict in verdicts:
         key = row_price(verdict.row)

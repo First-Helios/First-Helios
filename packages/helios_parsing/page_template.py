@@ -83,10 +83,17 @@ from packages.helios_parsing.output import (
     wine_section,
 )
 from packages.helios_parsing.page_structure import LABEL, PRICE, build
-from packages.helios_parsing.prices import price_tokens
+from packages.helios_parsing.prices import price_tokens, read_money
 from packages.helios_parsing.resolve import judge
 from packages.helios_parsing.segment import BLOCK_TAGS
-from packages.helios_parsing.validator import Row, is_addon, norm_tokens, parse_amount, price_label
+from packages.helios_parsing.validator import (
+    Row,
+    is_addon,
+    norm_tokens,
+    parse_amount,
+    price_label,
+    validate,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -755,6 +762,76 @@ def _additions(
     return tuple(strip_diet_marks(added))
 
 
+_SLICE_WHOLE = re.compile(
+    r"Slice\s+\$\s*(\d+(?:\.\d{2})?)\s*[|•]\s*Whole\s+\$\s*(\d+(?:\.\d{2})?)", re.I
+)
+
+
+def card_portions(placed: Sequence[Placed], verdicts: Sequence[Verdict]) -> Sequence[Verdict]:
+    """Validate both portions within the title's own wrapper after template induction.
+
+    The saved answer can omit a portion or extract the field itself as a dish.
+    Using only the card's blocks keeps equal prices on nearby cards independent.
+    """
+    fields = {i: m for i, p in enumerate(placed) if (m := _SLICE_WHOLE.fullmatch(p.block.text))}
+    if not fields:
+        return verdicts
+    index = {p.block.id: i for i, p in enumerate(placed)}
+    owned: set[str] = set()
+    emitted: set[tuple[str, str | None]] = set()
+    out = []
+    for v in verdicts:
+        row = v.row
+        title = index.get(row.claimed_block or "")
+        if title is None or not v.name_evidence or v.name_evidence.block_id != row.claimed_block:
+            out.append(v)
+            continue
+        p = placed[title]
+        if p.heading_node is None or p.block.text.casefold() != row.item.casefold():
+            out.append(v)
+            continue
+        depth = p.node_ids.index(p.heading_node)
+        if depth == 0:
+            out.append(v)
+            continue
+        wrapper = p.node_ids[depth - 1]
+        # One heading, one field, optionally an intervening description. Looking
+        # one block farther on either side also detects a larger enclosing list.
+        card = [
+            j
+            for j in range(max(0, title - 3), min(len(placed), title + 4))
+            if wrapper in placed[j].node_ids
+        ]
+        lines = fields.keys() & card
+        if not lines or len(card) > 3:
+            out.append(v)
+            continue
+        others = [placed[j].block for j in card if j != title and j not in lines]
+        if (
+            len(lines) != 1
+            or any(placed[j].block.in_chrome for j in card)
+            or any(placed[j].block.heading for j in lines)
+            or any(b.tag != "p" or b.heading or read_money(b.text) for b in others)
+        ):
+            out.extend(validate([p.block], [replace(row, amount=None, variant=None)]).verdicts)
+            continue
+        (line,) = lines
+        key = (p.block.id, row.section)
+        if key in emitted:
+            continue
+        emitted.add(key)
+        portions = [
+            replace(row, variant=label, amount=amount)
+            for label, amount in zip(("Slice", "Whole"), fields[line].groups(), strict=True)
+        ]
+        local = validate([placed[j].block for j in card], portions)
+        owned.add(placed[line].block.id)
+        out.extend(local.verdicts)
+    return [
+        v for v in out if v.row.claimed_block not in owned or not _SLICE_WHOLE.fullmatch(v.row.item)
+    ]
+
+
 def remove_duplicates(verdicts: Sequence[Verdict]) -> tuple[Verdict, ...]:
     """The verdicts without the rows of extra copies of a printed item (rule "same").
 
@@ -832,11 +909,11 @@ class LlmStream:
 
 def llm_stream(blocks: Sequence[Block], outputs: Sequence[ExtractorOutput], html: str) -> LlmStream:
     """``rows_of`` → [5]+[5b] → [5d] → [5]+[5b] → duplicate removal → [5c], on one page."""
+    rows = rows_of(outputs, blocks)
+    first = judge(blocks, rows)
     placed = placed_blocks(html)
     if tuple(p.block for p in placed) != tuple(blocks):
         placed = []
-    rows = rows_of(outputs, blocks, placed)
-    first = judge(blocks, rows)
     sections = raw_sections(outputs, blocks)
     template = induce(blocks, placed, rows, first.verdicts, sections)
     judged = judge(blocks, list(template.rows)) if template.gated else first
@@ -846,7 +923,7 @@ def llm_stream(blocks: Sequence[Block], outputs: Sequence[ExtractorOutput], html
         # validator doesn't accept, and attaches no price the validator doesn't accept
         template = induce(blocks, placed, rows, first.verdicts, sections, keep, quiet)
         judged = judge(blocks, list(template.rows))
-    kept = remove_duplicates(judged.verdicts)
+    kept = remove_duplicates(card_portions(placed, judged.verdicts))
     return LlmStream(
         validation=replace(judged, verdicts=kept),
         template=template,
