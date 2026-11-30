@@ -746,8 +746,9 @@ path is given with the setting's name.
 
 **Status:** Accepted 2026-11-30 by the owner, Q27–Q30 as recommended (see
 [Decisions](#decisions-amendment-1-2026-11-30)). Proposed 2026-11-28 (session P8-33, from the
-2026-11-28 project review). Nothing is built. Each build step is its own reviewed PR, and nothing
-reaches the Pi without the owner's go-ahead.
+2026-11-28 project review). A1 and A2 built in one API PR (session P8-34), not deployed; A3 and
+A4 not built. Each build step is its own reviewed PR, and nothing reaches the Pi without the
+owner's go-ahead.
 
 ### What was measured
 

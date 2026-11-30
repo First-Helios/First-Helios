@@ -16,9 +16,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import structlog
 from fastapi import Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from psycopg.errors import QueryCanceled
+from sqlalchemy.exc import OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from apps.api.schemas import ErrorCode, ErrorResponse
@@ -32,11 +35,19 @@ if TYPE_CHECKING:
 class ApiError(Exception):
     """A handled error that maps to the uniform error body."""
 
-    def __init__(self, status_code: int, code: ErrorCode, detail: str) -> None:
+    def __init__(
+        self,
+        status_code: int,
+        code: ErrorCode,
+        detail: str,
+        *,
+        headers: Mapping[str, str] | None = None,
+    ) -> None:
         super().__init__(detail)
         self.status_code = status_code
         self.code: ErrorCode = code
         self.detail = detail
+        self.headers = headers
 
 
 class NotFoundError(ApiError):
@@ -51,6 +62,22 @@ class InvalidCursorError(ApiError):
 
     def __init__(self, detail: str = "cursor is malformed") -> None:
         super().__init__(status.HTTP_400_BAD_REQUEST, "invalid_cursor", detail)
+
+
+# How long a client is asked to wait after a 503 (ADR-0031 Amendment 1 A1, A2).
+RETRY_AFTER_SECONDS = 5
+
+
+class ServiceUnavailableError(ApiError):
+    """The API is too busy to answer now: a query was cancelled, or no area slot came free."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "service_unavailable",
+            detail,
+            headers={"Retry-After": str(RETRY_AFTER_SECONDS)},
+        )
 
 
 def trace_id(request: Request) -> str:
@@ -104,7 +131,19 @@ def register_exception_handlers(app: FastAPI) -> None:
     """
 
     async def handle_api_error(request: Request, exc: ApiError) -> JSONResponse:
-        return render_error(request, exc.status_code, exc.code, exc.detail)
+        return render_error(request, exc.status_code, exc.code, exc.detail, headers=exc.headers)
+
+    async def handle_operational_error(request: Request, exc: OperationalError) -> JSONResponse:
+        # The request's statement_timeout (apps/api/db.py) cancelled a query:
+        # the API is overloaded, not broken (ADR-0031 Amendment 1 A1). Any
+        # other OperationalError is re-raised to request_context_middleware,
+        # which logs it and answers 500 as before.
+        if not isinstance(exc.orig, QueryCanceled):
+            raise exc
+        structlog.get_logger("helios.api").warning("query_cancelled")
+        return await handle_api_error(
+            request, ServiceUnavailableError("the query took too long; try again shortly")
+        )
 
     async def handle_validation_error(
         request: Request, exc: RequestValidationError
@@ -130,6 +169,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         )
 
     app.add_exception_handler(ApiError, handle_api_error)  # type: ignore[arg-type]
+    app.add_exception_handler(OperationalError, handle_operational_error)  # type: ignore[arg-type]
     app.add_exception_handler(RequestValidationError, handle_validation_error)  # type: ignore[arg-type]
     app.add_exception_handler(StarletteHTTPException, handle_http_exception)  # type: ignore[arg-type]
     app.add_exception_handler(Exception, handle_unexpected)
