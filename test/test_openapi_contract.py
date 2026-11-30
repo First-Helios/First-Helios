@@ -55,6 +55,7 @@ def test_error_responses_document_the_real_envelope_not_fastapis_default() -> No
         "invalid_cursor",
         "method_not_allowed",
         "service_unavailable",
+        "rate_limited",  # sent by nginx, not the API (ADR-0008 Amendment 5)
         "internal_error",
     }
 

@@ -17,6 +17,9 @@ history mode, see [Amendment 3](#amendment-3-2026-10-21-history-reads-through-th
 **Amended:** 2026-10-22 — `source_url` on each menu, read at request time through the
 provenance contract, see [Amendment 4](#amendment-4-2026-10-22-source_url-on-each-menu)
 (session P8-6; [ADR-0019](./0019-public-v1-site.md) §5 step 4)
+**Amended:** 2026-11-30 — `rate_limited` in the error `code` enum, sent by nginx with a 429,
+see [Amendment 5](#amendment-5-2026-11-30-rate_limited-from-nginx) (session P8-34;
+[ADR-0031](./0031-phase8-operations-basics.md) D4 Q16, [ADR-0019](./0019-public-v1-site.md) Q5)
 **Amended:** 2026-09-28 — venue lifecycle filtering, see
 [S13 section](#s13-venue-lifecycle-filtering-2026-09-28) ([ADR-0012](./0012-venue-lifecycle.md) §3–§4)
 **Closes:** the web-framework deferral in
@@ -477,6 +480,27 @@ each over a `default_transaction_read_only` session:
   Version, a Gold URL column, and an in-process cache). With it, the same family takes
   **1.4 ms** in `menu_source_urls` (median of 20). All 946 `source_url` values are identical to
   the first build's.
+
+## Amendment 5 (2026-11-30): `rate_limited` from nginx
+
+**Status: Accepted** under the owner's delegation, as
+[ADR-0031](./0031-phase8-operations-basics.md) Q16 (2026-11-28), which answers
+[ADR-0019](./0019-public-v1-site.md) Q5. Built with ADR-0031 D4 (session P8-34).
+
+- The error `code` enum grows by one, to `{not_found, validation_error, invalid_cursor,
+  method_not_allowed, service_unavailable, rate_limited, internal_error}`.
+- The API never sends `rate_limited`. nginx sends it (`infra/nginx/firsthelios.conf`) when a
+  client's requests overflow a rate limit: `429 {detail, code: "rate_limited", trace_id}`, with
+  `trace_id` from nginx's `$request_id`, which is also sent as `X-Request-ID`, plus
+  `Retry-After: 1` and `Cache-Control: no-store`.
+- nginx also answers an unreachable API (its own 502 or 504, for example during a swap's
+  restart) with `503 {detail, code: "service_unavailable", trace_id}` and `Retry-After: 5`, the
+  code and header the API's own 503s use (ADR-0031 Amendment 1). The API's answers, its 503s
+  included, pass through unchanged.
+- nginx passes `$request_id` to the API as `X-Request-ID`, which the API takes as its request id,
+  so a `trace_id` greps across both logs.
+- A test (`test/test_nginx_conf.py`) checks that both bodies validate as `ErrorResponse` with a
+  code from `ErrorCode`.
 
 ## Implementation notes (2026-09-28)
 

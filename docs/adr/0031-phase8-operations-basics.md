@@ -3,9 +3,10 @@
 **Status:** Accepted 2026-11-28 (session P8-31). The owner answered Q6a, Q7/Q9, Q19 and Q24.
 The rest were decided under the owner's delegation ("ask the questions you need answered if you
 can't come to a good decision on them"), and the owner may overturn any of them before this PR
-merges. See [Decisions](#decisions-2026-11-28). Proposed 2026-11-27. Nothing is built: each build
-step touching `infra/` is still its own reviewed PR, and nothing reaches the Pi without the
-owner's go-ahead.
+merges. See [Decisions](#decisions-2026-11-28). Proposed 2026-11-27. Built: D3 (#201), D1 and D2
+(#202), D5 (#203, #205), merged and not deployed; D4 built in session P8-34 (see
+[its build notes](#build-notes-d4-2026-11-30)), not deployed. Each build step touching `infra/` is
+its own reviewed PR, and nothing reaches the Pi without the owner's go-ahead.
 **Date:** 2026-11-27
 **Phase:** 8 (Operations: Prod & Resilience)
 **Builds on:** [ADR-0002](./0002-containerization.md) (one image, Compose; the publishing and
@@ -390,6 +391,55 @@ unchanged to a VPS if hosting ever moves (ADR-0019 §4).
     20 and 2 r/s burst 5 on price history (*recommended*)? This answers ADR-0019 Q5.
 17. **Also route `/v1/*` straight from the tunnel to the API** (a published path route), skipping
     the proxy hop? *Recommended: no.* One entry point keeps the limiter and logs in one place.
+
+#### Build notes (D4, 2026-11-30)
+
+Built in session P8-34 as proposed, with Amendment 1 A3's area numbers. Not deployed; the cutover
+above is unchanged and is the owner's.
+
+- **Files.** `infra/nginx/firsthelios.conf`; the `web` service in `infra/docker-compose.yml`
+  (nginx 1.30.8 stable Alpine, pinned by its multi-arch digest, on `127.0.0.1:8081`, the frontend
+  checkout bind-mounted read-only from the repo's sibling `../First-Helios_Frontend`);
+  `infra/nginx/check.sh`, the cutover step 2 checks; `rate_limited` in `ErrorCode`
+  ([ADR-0008](./0008-read-api-conventions.md) Amendment 5).
+- **The limits queue rather than refuse.** No `nodelay`: a request over the rate waits in the
+  `burst` queue and is released at the rate, and only a request that finds the queue full gets
+  429. The client loads a list one page at a time, and its 120 s refresh re-fetches every loaded
+  page back to back, so with `nodelay` a fast host refreshing 100 pages would be refused. `/v1/` is
+  10 r/s, burst 20, `delay=10` (a page's opening requests aren't slowed); price history adds 2 r/s
+  burst 5, and the two area paths add 1 r/s burst 5 and `limit_conn 2`, all paced.
+- **Client IP.** `CF-Connecting-IP` is trusted from `172.16.0.0/12`, Docker's default address
+  pools, rather than one gateway address, which Docker picks when it creates the network.
+- **Upstream.** `api` is re-resolved through Docker's DNS every 10 s (a variable in `proxy_pass`),
+  because `swap.sh` and deploys recreate the container. An nginx-made 502 or 504 answers `503
+  service_unavailable` with `Retry-After: 5` in the uniform body; every answer from the API, its
+  own 503s included, passes through unchanged. `proxy_read_timeout` is 30 s, above Amendment 1's
+  15 s timeout plus its 10 s slot wait. nginx's `$request_id` goes to the API as `X-Request-ID`,
+  so one id greps across both logs.
+- **Not changed yet:** `helios-frontend.service`, `infra/backup/bootstrap.sh` and the recovery
+  runbook still describe `dev_server.py`. They change after cutover step 4, with D6.
+
+**Checks, on the laptop** (a disposable stack: the course-swap dump, the API with Amendment 1 A1
+and A2, this config, the frontend checkout):
+
+- `infra/nginx/check.sh`: every check passes. The page, CSS and JS answer `no-cache`, `vendor/`
+  answers a day; `.git`, the README, `dev_server.py`, directories and `%2e%2e` paths are 404; a
+  foreign Host gets no answer; `/v1` keeps the API's ETag and Cache-Control; 40 requests at once
+  from one address get 19 × 429 in the uniform body while another address gets 200.
+- **The no-429 check on the largest area.** A replay of the client on the 2° box, as one address:
+  the summary, facets and both lists' first pages at once, both lists loaded automatically (150 ms
+  after each answer, up to 100 pages), then the refresh pass back to back with `If-None-Match`.
+  216 requests, **no 429**, both at laptop speed and with Postgres throttled to `--cpus 0.15` (an
+  area summary at 3.0 s, near the Pi's 3.7 s).
+- **The cost:** the area paths' 1 r/s paces a 100-page area item list to about 100 s, and its
+  refresh as long again; unpaced it is about 25 s on the laptop and an estimated 75 s on the Pi.
+  The client loads area items automatically only when a search or category filter is on, which
+  gives far fewer pages; unfiltered, it loads one page and then waits for "Load more".
+- With the throttle, 4 area requests at once from one address get 2 × 200 and 2 × 429
+  (`limit_conn 2`). 50 at once from 50 addresses get 48 × 200 and 2 × the API's own A2 503,
+  passed through with its detail and `Retry-After: 5`.
+- With the API stopped, `/v1` answers the JSON 503. Restarted on a different address (172.21.0.3
+  to .5), it answered 200 again within 2 s.
 
 ### D5. Minimal alerting: healthchecks.io dead-man's switches, email (and optional push)
 

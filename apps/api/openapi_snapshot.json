@@ -273,6 +273,7 @@
               "invalid_cursor",
               "method_not_allowed",
               "service_unavailable",
+              "rate_limited",
               "internal_error"
             ],
             "title": "Code",
