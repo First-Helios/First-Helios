@@ -3,6 +3,8 @@
 **Status:** Accepted in part, 2026-10-21 by the owner (session P8-0; see
 [Owner decision](#owner-decision)): Q1–Q3, Q6c, Q7 and Q9 as recommended. The public deploy
 (§4; Q4, Q5, Q6a, Q6b, Q8) is **deferred**: v1 runs locally first. Proposed 2026-10-21.
+**Amended:** 2026-11-30 — Q4 answered (b), public on the Pi, and Q5 and Q8 answered by
+[ADR-0031](./0031-phase8-operations-basics.md); see [Amendment 2](#amendment-2-2026-11-30-q4-q5-and-q8-answered-by-adr-0031).
 Build progress (§5): step 1 done 2026-10-22 (P8-1,
 [record](../reviews/2026-10-22-p8-1-gold-fill.md)); step 2 built 2026-10-22 (P8-3,
 [ADR-0006 Amendment 1](./0006-gold-menu-read-models.md#amendment-1-2026-10-22-section-names-and-variant-only-item-names));
@@ -581,3 +583,23 @@ staging". The facts, not a hosting decision (Q4, Q5, Q6a, Q6b and Q8 stay open):
   comes back after a power cut.
 - **Open:** "Always Use HTTPS" and a rate limit at the edge (this ADR's Q4/Q5 public-launch items)
   are not known to be set.
+  *Resolved:* both set and checked from outside on 2026-11-28 (ADR-0031's Cloudflare table);
+  see Amendment 2.
+
+## Amendment 2 (2026-11-30): Q4, Q5 and Q8 answered by ADR-0031
+
+Recorded in session P8-34 (ADR-0031 D6's doc changes). [ADR-0031](./0031-phase8-operations-basics.md)
+answered the questions this ADR deferred to the hosting decision:
+
+- **Q4 (where v1 runs): (b), public on the Pi** (ADR-0031 Q23, under the owner's delegation,
+  2026-11-28). The Pi is production for now, with exit triggers that reopen hosting as a new ADR.
+  The §4 VPS proposal is not adopted.
+- **Q5 (rate limits and `rate_limited`):** answered by ADR-0031 Q16 and built in D4: nginx at
+  10 r/s burst 20 on `/v1/` and 2 r/s burst 5 on price history, plus 1 r/s burst 5 and two
+  connections per IP on the drawn-area paths (Amendment 1 A3), with a JSON 429 whose code is
+  `rate_limited` ([ADR-0008](./0008-read-api-conventions.md) Amendment 5). Cloudflare's one free
+  rule stays on `/v1/` at 300 per 10 s per IP (owner, 2026-11-30).
+- **Q8 (uptime monitoring):** ADR-0031 D5, healthchecks.io dead-man's switches by email plus
+  Cloudflare's Tunnel Health Alert.
+- **Q6a and Q6b stay open.** Q6b (location corrections and the database credential change) is
+  scheduled after the 2026-12-10 swap, with ADR-0031 Amendment 1 A4.

@@ -188,40 +188,47 @@ makefile, pyproject.toml, uv.lock, ruff.toml, mypy.ini, alembic.ini, .pre-commit
 
 Per [ADR-0013 §2](./docs/adr/0013-phase5-menu-pipeline.md#2-code-layout): `packages/helios_parsing/` (pure pipeline stages, Phase 3) and `apps/menu_pipeline/` (the pipeline's I/O, Phase 5). Both exist; so far they hold segmentation and the text hash, price tokens, the JSON-LD reader, chunking, the prompt and grammar, output parsing, repairs, stitch, the validator, the menu shape, the evaluation and course-label harnesses, the page classifier, the renderer, `menu-page` Bronze writes, the `llama-server` client, extraction and Menu writes, and their batch CLIs.
 
-### 4.2 Environments (Dev → Staging → Prod)
+### 4.2 Environments (Dev → Pre-production → Production)
 
-The Orange Pi is the **staging** environment, not production.
+The Orange Pi is **production** and the pipeline host; the laptop and CI are pre-production.
+There is no separate staging host ([ADR-0031](./docs/adr/0031-phase8-operations-basics.md) D6,
+Q23 and Q25, 2026-11-28).
 
 ```
-┌─────────────┐   push    ┌──────────┐   merge    ┌───────────────────┐   promote   ┌─────────────────┐
-│  Laptop     │ ────────▶ │  GitHub  │ ─────────▶ │  Orange Pi        │ ──────────▶ │  Hosted Prod    │
-│  (dev)      │   + PR    │  (CI)    │            │  (staging, ARM64) │             │  (VPS or PaaS)  │
-└─────────────┘           └──────────┘            └───────────────────┘             └─────────────────┘
-     │                         │                         │                                  │
-     │ run tests locally       │ five required checks    │ smoke-test on real hardware      │ only deploy
-     │ `make dev`              │ block merge on red      │ run batch jobs against live web  │ artifacts that
-     │                         │                         │ observe metrics                  │ passed staging
+┌─────────────┐   push    ┌──────────┐   merge    ┌────────────────────────────┐
+│  Laptop     │ ────────▶ │  GitHub  │ ─────────▶ │  Orange Pi (production,    │
+│  (dev)      │   + PR    │  (CI)    │  deploy on │  ARM64, firsthelios.com    │
+└─────────────┘           └──────────┘  go-ahead  │  via a Cloudflare Tunnel)  │
+     │                         │                  └────────────────────────────┘
+     │ run tests locally       │ five required checks    │ serves the public site and API
+     │ `make dev`; DB checks   │ (plus strict DB tests,  │ runs the monthly pipeline into a
+     │ on disposable *_test    │ alembic check, amd64 +  │ work database, swapped in on the
+     │ databases               │ arm64 image builds)     │ owner's word (ADR-0030)
 ```
 
-**Why staging on the Orange Pi**
+**Why production on the Pi, for now**
 
-1. **Arch parity.** The prod target (Phase 8) is likely ARM64. The Pi mirrors that. This is not hypothetical: the official `postgis/postgis` image is amd64-only and could never have run on the Pi ([ADR-0002](./docs/adr/0002-containerization.md)).
-2. **Real-world network.** Real residential IP, real rate-limit conditions, real DNS — not a sterile CI runner.
-3. **Cheap.** Zero marginal cost.
-4. **Safe blast radius.** If a batch job loops, it consumes *your* bandwidth, not a hosted bill.
+1. **The pipeline needs it anyway.** Fetching needs the residential IP, and `llama-server`
+   needs the RAM, so a hosted box would add a second host rather than replace the Pi.
+2. **The load is small:** about 1,300 requests a day.
+3. **Cheap.** Power only, against €126–252 a year plus a second host's ops load.
+4. **Arch parity for free.** CI builds the image natively for arm64 as well as amd64
+   (ADR-0031 D3).
 
-**What the staging host runs**
+The accepted risks are residential power and ISP, Wi-Fi and one eMMC (Q24: no wired Ethernet or
+UPS for now). Hosting reopens as a new ADR on any of ADR-0031 D6's exit triggers: two outages over
+an hour in 30 days, sustained traffic over about 50,000 requests a day or an API p95 over 500 ms,
+an availability promise or commercial use, or a restore drill that misses 30 minutes.
 
-- The Compose stack from `infra/docker-compose.yml` (Postgres → one-shot migrate → API). Postgres runs in Compose alongside the app.
-- A systemd unit that starts the stack on boot and restarts on failure; migrations are an explicit deploy step, never on container start. *(Phase 2)*
-- Monthly discovery ([ADR-0009 §3](./docs/adr/0009-venue-discovery-source-dedupe-and-schedule.md)) and the menu pipeline as a low-priority batch job ([ADR-0013 §3](./docs/adr/0013-phase5-menu-pipeline.md#3-runtime-dependencies-and-dockerpi-deployment)). *(Phases 5–6)*
-- Daily `pg_dump` to an external drive and Prometheus node-exporter. *(Phase 8)*
+**What the Pi runs**
 
-**What prod will run (Phase 8)**
-
-- The same Docker image, promoted manually after staging is green.
-- Hosted options ranked by learning value / cost: Hetzner Cloud CAX11 (ARM64), Fly.io, Railway, DigitalOcean Droplet.
-- Prod hosting and Postgres topology (containerized vs. host-installed vs. managed) are decided in an ADR (next free number), with numbers.
+- The Compose stack from `infra/docker-compose.yml` plus `infra/docker-compose.pi.yml`:
+  Postgres, the one-shot migrate, the API and, from ADR-0031 D4's cutover, the `web` service
+  (nginx: static site, proxy, rate limits) behind the Cloudflare Tunnel. Postgres stays in Compose.
+- Monthly pipeline runs into a work database, ended at a gated swap
+  ([ADR-0030](./docs/adr/0030-pipeline-host-runs.md)), on the A76 cores while the API keeps the A55s.
+- Nightly restic backups to Cloudflare R2, a restore drill, and healthchecks.io alerts by email
+  ([ADR-0031](./docs/adr/0031-phase8-operations-basics.md) D1, D2 and D5).
 
 ### 4.3 Data Layer
 
@@ -286,8 +293,9 @@ The Orange Pi is the **staging** environment, not production.
 - **Logging:** `structlog` with per-request IDs; JSON in staging/prod,
   human-readable in dev ([ADR-0008](./docs/adr/0008-read-api-conventions.md)).
 - **Healthcheck:** `GET /healthz` (liveness) + `GET /readyz` (DB ping).
-- **Metrics:** Prometheus, planned for Phase 8; batch runs write a run report
-  (Phase 6).
+- **Metrics:** Prometheus and node-exporter are deferred until after two monthly runs
+  ([ADR-0031](./docs/adr/0031-phase8-operations-basics.md) Q22); alerting is healthchecks.io
+  dead-man's switches by email (D5). Batch runs write a run report (Phase 6).
 - **Tracing:** not in V1 scope.
 
 ---
@@ -807,10 +815,15 @@ and no extraction; and freshness is measured on every run.
 
 **Learning module to review against:** [M12](./LEARNING_GUIDE.md#m12--operations)
 
-**Goal:** promote from the Orange Pi to a hosted prod environment; make the
-whole thing observable and recoverable. Containerization landed early
-([ADR-0002](./docs/adr/0002-containerization.md)); Phase 8 assumes Phase 2's
-staging deploy.
+**Goal:** make the Pi a production host that is observable and recoverable. The hosted-prod plan
+was replaced by [ADR-0031](./docs/adr/0031-phase8-operations-basics.md) (accepted 2026-11-28): the
+Pi is production for now, with exit triggers that reopen hosting (§4.2). Containerization landed
+early ([ADR-0002](./docs/adr/0002-containerization.md)).
+
+**Status (2026-11-30):** ADR-0031 D1–D5 and Amendment 1's A1–A3 are built and merged; none is
+deployed. The deploy waits for the 2026-12-10 monthly run's swap and the owner's go-ahead, then
+D4's tunnel cutover. Still to do: drill B (D2) on a microSD, A4 with ADR-0019 Q6b, and D3's GHCR
+step if Q13 calls for it.
 
 **Deliverables**
 
@@ -826,32 +839,32 @@ staging deploy.
     price trail, About. The click path map → cell → venues → menu → trail works against the API
     over `helios_laptop` at 375 px and desktop; a contract check guards the client's use of the
     OpenAPI snapshot.
-  - *Next:* steps 7–8 (prod host, first data publish) once hosting is decided.
-- **Prod hosting ADR (next free number)** — compare Hetzner CAX / Fly.io /
-  Railway / DO by cost, ergonomics, and ARM64 availability, and settle Postgres
-  topology. Decide with numbers. If prod is x86, decide multi-arch buildx vs.
-  native-only builds.
+  - *Since 2026-10-26* the site is public on the Pi (ADR-0019 Amendment 1), and ADR-0031 Q23
+    answered ADR-0019 Q4 as (b), public on the Pi.
+- **Hosting** — decided by ADR-0031 D6: the Pi is production for now, with exit triggers;
+  Postgres stays in Compose. A hosted move would be a new ADR with fresh prices.
 - **Secrets handling** — dev uses `.env` with throwaway credentials; prod needs
   real secret storage, rotation, and secrets that never reach the image, a log
   line, or the repo.
-- **TLS + public domain**, and a decision on whether the API is fully public
-  or gated (§7).
-- **Rate limiting** on the public API.
-- **Backups:** nightly `pg_dump` → off-box (external drive + object storage),
-  including the replay bundles. A backup you have never restored is not a
-  backup — a restore drill is part of this phase.
-- **Observability:** Prometheus scrape endpoint, node-exporter, and alerting
-  on the handful of things that actually page (service down, disk full,
-  fetch failure rate, a stalled monthly run).
-- **Deploy pipeline:** tagged releases build and push to a registry; prod
-  pulls. Same image promoted from staging after it's been green for 24h.
-  Migrations remain an explicit step.
-- **Runbook:** what to do when fetching breaks, Postgres fills the disk,
-  Nominatim bans us, or prod is down while staging is fine.
+- **TLS + public domain:** `firsthelios.com` through a Cloudflare Tunnel, with Always Use HTTPS,
+  TLS 1.2 minimum and HSTS (checked 2026-11-28, ADR-0031). The API is public and read-only,
+  without auth (§7 Q2).
+- **Rate limiting:** Cloudflare's one free rule on `/v1/` (300 per 10 s per IP, owner,
+  2026-11-30), and per route in nginx (ADR-0031 D4, Amendment 1 A3), with a JSON 429
+  (`rate_limited`, ADR-0008 Amendment 5). Behind both, the API's 15 s statement timeout and a cap
+  of two drawn-area aggregates at a time (Amendment 1 A1, A2).
+- **Backups:** nightly restic to Cloudflare R2 (dumps of `helios` and `helios_work`,
+  `var/replay/`, `var/pipeline-host/` and `DEPLOYED_COMMIT`), and two
+  restore drills: A on the laptop, B onto a blank microSD in under 30 minutes (D1, D2).
+- **Image health:** a `HEALTHCHECK`, a migrate + `/readyz` smoke in CI, and a native arm64 build
+  job (D3). Publishing images to GHCR is a follow-up (Q13).
+- **Alerting:** healthchecks.io dead-man's switches by email for the site, the nightly backup and
+  the monthly run, plus Cloudflare's Tunnel Health Alert (D5). Prometheus deferred (Q22).
+- **Runbooks:** recovery and drills in [`infra/backup/README.md`](./infra/backup/README.md),
+  the pipeline host in [`infra/pipeline-host/README.md`](./infra/pipeline-host/README.md).
 
 **Done when:** you can wipe the Orange Pi, restore from backup, and be
-serving yesterday's data within 30 minutes — demonstrated, not assumed. Prod
-deploy is one command from a tagged release.
+serving yesterday's data within 30 minutes — demonstrated, not assumed (drill B, ADR-0031 D2).
 
 ---
 
@@ -1000,10 +1013,10 @@ Phase 5's open questions were answered at ADR-0013's acceptance ([Amendment 3](.
    multi-tenant approach (single DB with `region` column vs schema-per-region
    vs DB-per-region).
 
-2. **Is the API public, and does it need auth or rate limiting?** — §2 defers
-   auth "until a real consumer exists." That holds while it's read-only public
-   data, but a public endpoint on a residential connection is a different risk
-   profile than a laptop. Settle it in Phase 8 alongside the hosting decision.
+2. **Is the API public, and does it need auth or rate limiting?** — *Answered (Phase 8):*
+   public, read-only and without auth, as §2 planned; rate-limited at Cloudflare and per route in
+   nginx, with the API's own timeout and area cap behind them
+   ([ADR-0031](./docs/adr/0031-phase8-operations-basics.md) D4 and Amendment 1).
 
 3. **Cross-venue item canonicalization.** "What does a cheeseburger cost in
    78704?" needs a mapping from "1/2 lb Angus Burger" to a shared concept.

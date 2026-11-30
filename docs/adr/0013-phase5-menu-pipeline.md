@@ -1,6 +1,7 @@
 # ADR-0013: Phase 5 menu pipeline — page classifier, on-device LLM extraction, validator
 
-**Status:** Accepted 2026-09-29 (owner, session P5-0), as amended by Amendments 1–19.
+**Status:** Accepted 2026-09-29 (owner, session P5-0), as amended by Amendments 1–37, each with
+its own status below (30 accepted in part; 32 not adopted).
 The page classifier parts were accepted earlier the same day (session S6d;
 [Amendment 1](#amendment-1-2026-09-29-page-classifier-accepted-early-rendering-decision)).
 Rendering for discovery was built in session S6f and open question 3 decided
