@@ -22,13 +22,15 @@ _DateTimeStr = Annotated[str, WithJsonSchema({"type": "string", "format": "date-
 
 #: Stable, documented error codes clients switch on (ADR-0008 SS4). Declared as
 #: a Literal (not a bare ``str``) so both runtime validation and the published
-#: OpenAPI schema enumerate the exact set (R37).
+#: OpenAPI schema enumerate the exact set (R37). ``rate_limited`` is never sent
+#: by the API itself: nginx sends it with a 429 (infra/nginx, ADR-0008 Amendment 5).
 ErrorCode = Literal[
     "not_found",
     "validation_error",
     "invalid_cursor",
     "method_not_allowed",
     "service_unavailable",
+    "rate_limited",
     "internal_error",
 ]
 
