@@ -694,8 +694,9 @@ path is given with the setting's name.
 
 ## Amendment 1 (2026-11-28): the cost of a drawn area, and limits that bound it
 
-**Status:** Proposed 2026-11-28 (session P8-33, from the 2026-11-28 project review). Nothing is
-built. Owner questions Q27–Q30 below. Each build step is its own reviewed PR, and nothing
+**Status:** Accepted 2026-11-30 by the owner, Q27–Q30 as recommended (see
+[Decisions](#decisions-amendment-1-2026-11-30)). Proposed 2026-11-28 (session P8-33, from the
+2026-11-28 project review). Nothing is built. Each build step is its own reviewed PR, and nothing
 reaches the Pi without the owner's go-ahead.
 
 ### What was measured
@@ -812,3 +813,12 @@ restart spans one firing.
 **Build order if accepted:** A1 and A2 in one API PR (both on the request path, both tested
 with a fake slow query), then the Cloudflare rule (owner), then A3's nginx numbers inside D4,
 then A4 with Q6b.
+
+### Decisions (Amendment 1, 2026-11-30)
+
+| Q | Decision | By |
+|---|---|---|
+| 27 | A1: `SET LOCAL statement_timeout = '15s'` per API request; a cancelled query answers 503 `service_unavailable` with `Retry-After: 5` | **Owner** |
+| 28 | A2: at most two concurrent area aggregates (`BoundedSemaphore(2)`), a 10 s wait, then 503 `service_unavailable` with `Retry-After: 5` | **Owner** |
+| 29 | A3: the Cloudflare free rule on `/v1/price-index/area*` now (owner, dashboard); in D4, 1 r/s burst 5 and `limit_conn 2` per IP on the area paths | **Owner** |
+| 30 | A4: a read-only `helios_api` role, grants re-applied by `restore.sh`, built with Q6b after the 2026-12-10 swap | **Owner** |
