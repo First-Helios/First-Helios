@@ -1,6 +1,6 @@
 # ADR-0028: Venue categories for browsing without search
 
-**Status:** Accepted 2026-11-03 by the owner; implemented on `feat/category-browsing`.
+**Status:** Accepted 2026-11-03 by the owner; built and merged in #162.
 **Date:** 2026-11-03
 **Extends:** ADR-0004 (ownership), ADR-0006 (Gold projections), ADR-0008
 (read API), ADR-0018 (venue filters), ADR-0020 (drawn areas).

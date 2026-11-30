@@ -708,8 +708,8 @@ forward from Phase 8), [`infra/Dockerfile`](./infra/Dockerfile) (multi-stage),
 `make migrate` targets in the [`makefile`](./makefile), and
 [`apps/api/observability.py`](./apps/api/observability.py) (structlog and
 request ids). Environments are described in
-[ROADMAP.md §4.2](./ROADMAP.md#42-environments-dev--staging--prod). Prod
-hosting is not decided yet; it will get an ADR (next free number).
+[ROADMAP.md §4.2](./ROADMAP.md#42-environments-dev--pre-production--production). The Pi is
+production for now ([ADR-0031](./docs/adr/0031-phase8-operations-basics.md) D6).
 
 ### Self-check
 

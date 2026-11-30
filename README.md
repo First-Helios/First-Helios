@@ -330,7 +330,7 @@ This section is the single current-status page. Other docs link here.
   URLs, 1,632 `menu-page` Versions (static only). Extracted 2026-10-20 with v9 on the
   laptop GPU after v9 passed §8: 1,632 pages, 120,816 items and 67,305 prices (ADR-0013
   Amendment 22). The data has since moved on through the re-collections, the P8-23 recrawl
-  and swap 5 (Staging below).
+  and swap 5 (Production below).
 - **Migrations**: `alembic/`. `alembic upgrade head` builds the schema from
   scratch.
 
@@ -362,14 +362,12 @@ This section is the single current-status page. Other docs link here.
   Version, because native keys are version-local (ADR-0013 N1). Cross-Version
   correspondence is a separate ADR-0005/ADR-0013 question
   ([ADR-0018](./docs/adr/0018-venue-filters-and-item-price-history.md) Q8).
-- Production (ROADMAP Phase 8):
-  - a hosting decision;
-  - secrets handling;
-  - rate limiting;
-  - off-box backups and a restore drill;
-  - observability.
-
-  The staging Pi already serves `firsthelios.com` (Staging below).
+- Production (ROADMAP Phase 8, [ADR-0031](./docs/adr/0031-phase8-operations-basics.md)): the Pi
+  is production for now (D6). Built and merged, **not deployed** until after the 2026-12-10
+  run's swap: backups and drills (D1, D2), image health (D3), the nginx `web` service and rate
+  limits (D4, Amendment 1 A3), alerting (D5), and the API's statement timeout and area cap
+  (Amendment 1 A1, A2). Not built: drill B on a microSD, the read-only API role with ADR-0019 Q6b
+  (A4), GHCR publishing (Q13). The Pi serves `firsthelios.com` (Production below).
 - The deals layer (ROADMAP Phase 10).
 
 ## Gates
@@ -683,12 +681,16 @@ exits 1 if it stopped after 3 failed pages in a row.
 On the Pi, add `-f infra/docker-compose.pi.yml` after the base file, so the
 server gets the A76 cores (4-7) and Postgres and the API the A55s.
 
-### Staging (Pi)
+### Production (Pi)
 
-- An Orange Pi 5 Plus (ARM64, 192.168.1.191) on the owner's LAN runs the `helios` Compose stack
-  from `infra/docker-compose.yml` plus `infra/docker-compose.pi.yml` (`postgres`, one-shot
-  `migrate`, `api`), bound to 127.0.0.1; it also serves `firsthelios.com` through a Cloudflare
-  Tunnel ([ADR-0019 Amendment 1](./docs/adr/0019-public-v1-site.md)).
+- An Orange Pi 5 Plus (ARM64, 192.168.1.191) on the owner's LAN is production and the pipeline
+  host ([ADR-0031](./docs/adr/0031-phase8-operations-basics.md) D6); the laptop and CI are
+  pre-production. It runs the `helios` Compose stack from `infra/docker-compose.yml` plus
+  `infra/docker-compose.pi.yml` (`postgres`, one-shot `migrate`, `api`), bound to 127.0.0.1, and
+  serves `firsthelios.com` through a Cloudflare Tunnel
+  ([ADR-0019 Amendment 1](./docs/adr/0019-public-v1-site.md)). The tunnel still routes to the
+  frontend's `dev_server.py` on `localhost:8080`; ADR-0031 D4's cutover moves it to the `web`
+  service on `localhost:8081` after the next deploy.
 - The deploy directory is a source snapshot of one merged commit (`git archive` + rsync, `.env`
   and `var/` kept), with a `DEPLOYED_COMMIT` file recording its SHA; `var/` is a host bind mount
   (caches, models, replay bundles, audit packets).
@@ -697,9 +699,9 @@ server gets the A76 cores (4-7) and Postgres and the API the A55s.
   2026-11-24 (P8-23 swap 5, #175/#176 applied), validator-v13 data: 99,408 `current_menu` rows
   and 1,233 venues with a menu. `helios_work` and the laptop hold the same
   ([record](./docs/reviews/2026-11-19-p8-23-pi-long-run.md#swap-5-2026-11-24-175-and-176-applied)).
-  Code since 2026-11-24 is `7070251` (ADR-0030 stage 1 and Amendment 1). Only the worker image
-  was rebuilt after swap 5, so the API image is still the one built from `87108bb`, and there was
-  no data change.
+  Since then the Pi was deployed at `9c1b08c` and swapped on 2026-11-27 to the course-label data
+  (checked 2026-11-28, ADR-0031). Main's ADR-0031 work deploys after the 2026-12-10 run's swap,
+  on the owner's go-ahead.
 - Pipeline runs follow the runbook,
   [`infra/pipeline-host/README.md`](./infra/pipeline-host/README.md), with the Pi marked as
   master.
@@ -778,24 +780,24 @@ The ADR index. Status is the short form of each ADR's Status line.
 | ADR | Title | Status |
 |---|---|---|
 | [0001](./docs/adr/0001-stack-choice.md) | Language, framework, and data stack choices | Accepted (web-framework deferral closed by ADR-0008) |
-| [0002](./docs/adr/0002-containerization.md) | Containerization, and pulling it forward from Phase 8 | Accepted |
+| [0002](./docs/adr/0002-containerization.md) | Containerization, and pulling it forward from Phase 8 | Accepted; amended 2026-11-30 (Postgres stays in Compose in production, ADR-0031 D6) |
 | [0003](./docs/adr/0003-three-layer-schema.md) | Three-layer schema (raw / canonical / mart) | Superseded by ADR-0004 |
 | [0004](./docs/adr/0004-modular-monolith-identity-and-lifecycle.md) | Modular monolith, lifecycle layers, and shared identity | Accepted |
 | [0005](./docs/adr/0005-immutable-menu-snapshots-and-selection.md) | Immutable Menu snapshots and scoped selection | Accepted (commit check cost, Amendment 1) |
 | [0006](./docs/adr/0006-gold-menu-read-models.md) | Gold menu read models: shape, materialization, and refresh | Accepted (Amendment 1 accepted and built 2026-10-22; Amendment 2, JSON-LD precedence per dish, accepted and built in P8-18) |
 | [0007](./docs/adr/0007-gold-price-index-projection.md) | Gold price-index projection: grain, aggregation, and its blocking dependencies | Accepted (target shape; slice 1 built, Amendment 1; API, Amendment 2; area kinds and cell list built, Amendment 3) |
-| [0008](./docs/adr/0008-read-api-conventions.md) | Read-API framework and conventions (First Light) | Accepted (Unit A; Unit B, the staging deploy, not built; history reads, Amendment 3) |
+| [0008](./docs/adr/0008-read-api-conventions.md) | Read-API framework and conventions (First Light) | Accepted (Unit A; Unit B, the staging deploy, not built; history reads, Amendment 3; `rate_limited` from nginx, Amendment 5) |
 | [0009](./docs/adr/0009-venue-discovery-source-dedupe-and-schedule.md) | Venue discovery: source, ingestion, dedupe/minting, and schedule | Accepted |
 | [0010](./docs/adr/0010-website-and-menu-url-resolution.md) | Website & menu-URL resolution | Accepted |
 | [0011](./docs/adr/0011-provenance-endpoints-vs-identity-match-keys.md) | Provenance endpoints vs identity match keys | Accepted |
 | [0012](./docs/adr/0012-venue-lifecycle.md) | Venue lifecycle: re-observation, closure, re-homing, and readiness | Accepted |
-| [0013](./docs/adr/0013-phase5-menu-pipeline.md) | Phase 5 menu pipeline: page classifier, on-device LLM extraction, validator | Accepted; amendments through 30, each with its own status in the ADR (29 accepted and built, 30 proposed) |
+| [0013](./docs/adr/0013-phase5-menu-pipeline.md) | Phase 5 menu pipeline: page classifier, on-device LLM extraction, validator | Accepted; Amendments 1–37, each with its own status in the ADR (30 accepted in part, 32 not adopted) |
 | [0014](./docs/adr/0014-location-overrides.md) | Location overrides: durable, evidence-backed coordinate corrections | Accepted |
 | [0015](./docs/adr/0015-menu-url-reverification.md) | Menu-URL precision before the first Pi run: re-verify saved menu URLs | Accepted (Amendment 1; Amendment 2, the wrong-place page check `place-v1`, accepted and built in P8-18) |
 | [0016](./docs/adr/0016-course-labels-for-the-price-index.md) | Course labels for the price index | Accepted (Amendment 1) |
 | [0017](./docs/adr/0017-extraction-harness-generalization.md) | Extraction harness generalization: invariance, multi-model acceptance, per-model configuration | Accepted (items 1–2; items 3–4 deferred) |
 | [0018](./docs/adr/0018-venue-filters-and-item-price-history.md) | Venue filters and item price history (Phase 7 API remainder) | Accepted (built, P7-2) |
-| [0019](./docs/adr/0019-public-v1-site.md) | The path to a public v1 site: frontend, page set, area UX, public deploy | Accepted in part (Q1–Q3, Q6c, Q7, Q9; public deploy deferred); steps 1–6 (local v1) built, the frontend PRs awaiting merge |
+| [0019](./docs/adr/0019-public-v1-site.md) | The path to a public v1 site: frontend, page set, area UX, public deploy | Accepted in part (Q1–Q3, Q6c, Q7, Q9); steps 1–6 (local v1) built; public on the Pi since 2026-10-26 (Amendment 1); Q4 answered (b) and Q5 by ADR-0031 (Amendment 2) |
 | [0020](./docs/adr/0020-drawn-areas-in-the-read-api.md) | Drawn areas in the read API: `boundary=` polygons, a Gold placement table, area price summary and items | Accepted (OQ1–OQ6, OQ8 as recommended; OQ7 changed: `boundary` on `/v1/venues` too); built (#119). Am 1 (`sort=typical` on area items) accepted 2026-11-24; step 1 (median + venue rotation) and the course step built |
 | [0021](./docs/adr/0021-page-structure-model-and-signal-hierarchy.md) | One page-structure model and a decision hierarchy for structural signals | Accepted (Q1–Q8 as recommended); not built (step 1 = ADR-0013 Amendment 33) |
 | [0022](./docs/adr/0022-several-menu-pages-per-venue.md) | Several own-site menu pages per venue | Accepted (Q1–Q9 as recommended); built in P8-20 (#139); cap raised to 6 by ADR-0024 |
@@ -805,10 +807,10 @@ The ADR index. Status is the short form of each ADR's Status line.
 | [0025](./docs/adr/0025-menu-page-location-choice.md) | Choosing the venue's own location page on multi-location sites | Accepted (under the owner's delegation); D1 measured, D2 not built, D2′ built (#154) |
 | [0026](./docs/adr/0026-homepage-as-menu-page.md) | The homepage as the venue's menu page, as a last resort | Accepted (under the owner's delegation); built (#149) |
 | [0027](./docs/adr/0027-menu-coverage-script-pdf-image.md) | Menu coverage: script-shell pages, PDF and image menus | Accepted; Q4 `dns_unresolved` built (#160); M1–M3 measured; PDF reading proposed as ADR-0029 |
-| [0028](./docs/adr/0028-venue-category-browsing.md) | Venue categories for browsing without search | Accepted; implemented (ADR-0028) |
+| [0028](./docs/adr/0028-venue-category-browsing.md) | Venue categories for browsing without search | Accepted; built (#162) |
 | [0029](./docs/adr/0029-pdf-menus.md) | Reading PDF menus with `pypdf` | Accepted (all as recommended); dependency #164, reader built (#168) |
-| [0030](./docs/adr/0030-pipeline-host-runs.md) | Repeatable pipeline-host runs: one master database, a batch loop and a gated swap | Accepted (P8-28, under the owner's delegation; stage 1 built separately); Amendment 1 (Phase 6 monthly runs) accepted under delegation and built (P8-29; timer not yet installed) |
-| [0031](./docs/adr/0031-phase8-operations-basics.md) | Phase 8 operations basics on the Pi: off-box backups, a restore drill, image health, frontend serving, alerting, and the Pi as production | Accepted 2026-11-28 (P8-31; owner answered Q6a, Q7/Q9, Q19, Q24, the rest under delegation); D1, D2, D3 and D5 merged, not deployed; Amendment 1 (drawn-area cost limits) accepted 2026-11-30, A1 and A2 built, not deployed |
+| [0030](./docs/adr/0030-pipeline-host-runs.md) | Repeatable pipeline-host runs: one master database, a batch loop and a gated swap | Accepted (P8-28, under the owner's delegation; stage 1 built separately); Amendment 1 (Phase 6 monthly runs) accepted under delegation and built (P8-29); the timer is installed on the Pi, first firing 2026-12-10 |
+| [0031](./docs/adr/0031-phase8-operations-basics.md) | Phase 8 operations basics on the Pi: off-box backups, a restore drill, image health, frontend serving, alerting, and the Pi as production | Accepted 2026-11-28 (P8-31; owner answered Q6a, Q7/Q9, Q19, Q24, the rest under delegation); D1–D5 merged, not deployed; D6's doc changes made (P8-34); Amendment 1 (drawn-area cost limits) accepted 2026-11-30, A1–A3 built, not deployed, Q29's Cloudflare rule changed by the owner |
 
 Also: [RFC-0001](./docs/rfc/0001-menu-pricing-first.md) (menu-and-pricing-first
 scope) and the

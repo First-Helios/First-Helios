@@ -5,7 +5,8 @@ The rest were decided under the owner's delegation ("ask the questions you need 
 can't come to a good decision on them"), and the owner may overturn any of them before this PR
 merges. See [Decisions](#decisions-2026-11-28). Proposed 2026-11-27. Built: D3 (#201), D1 and D2
 (#202), D5 (#203, #205), merged and not deployed; D4 built in session P8-34 (see
-[its build notes](#build-notes-d4-2026-11-30)), not deployed. Each build step touching `infra/` is
+[its build notes](#build-notes-d4-2026-11-30)), not deployed; D6's doc changes made in session
+P8-34 (ROADMAP §4.2 and Phase 8, ADR-0019 Amendment 2, the README, ADR-0002). Each build step touching `infra/` is
 its own reviewed PR, and nothing reaches the Pi without the owner's go-ahead.
 **Date:** 2026-11-27
 **Phase:** 8 (Operations: Prod & Resilience)
@@ -628,7 +629,7 @@ settings):
 | Minimum TLS 1.2 | **Working:** a TLS 1.1-only handshake fails; TLS 1.2 returns 200 |
 | HSTS | **Working** (re-checked after the owner's fix): `strict-transport-security: max-age=2592000; includeSubDomains` on the apex and `www`. Cloudflare's No-Sniff toggle still adds no `X-Content-Type-Options` header; D4's nginx sends `nosniff` itself, so this is left as is |
 | Bot Fight Mode off | **Working:** `curl` gets 200 on `/healthz`, `/v1/venues`, `/v1/price-index/cells` |
-| `/v1/` rate limit (100 per 10 s per IP) | **Working** after the owner fixed the rule. The first test, 300 requests in 11.6 s, got 300 × 200. The re-test, 300 requests to `/v1/venues?limit=1` in 5.7 s, got 116 × 200 and 184 × 429; the extra 16 got through because Cloudflare counts with a short lag. The block is Cloudflare's default response: `429`, `Retry-After: 8`, `text/plain` body `error code: 1015`, not the ADR-0008 JSON shape (D4's nginx gives that). `/` kept answering 200 during the block, and `/v1/` answered 200 again 15 s later |
+| `/v1/` rate limit (100 per 10 s per IP) | **Working** after the owner fixed the rule. The first test, 300 requests in 11.6 s, got 300 × 200. The re-test, 300 requests to `/v1/venues?limit=1` in 5.7 s, got 116 × 200 and 184 × 429; the extra 16 got through because Cloudflare counts with a short lag. The block is Cloudflare's default response: `429`, `Retry-After: 8`, `text/plain` body `error code: 1015`, not the ADR-0008 JSON shape (D4's nginx gives that). `/` kept answering 200 during the block, and `/v1/` answered 200 again 15 s later. **The owner raised the rule to 300 per 10 s on 2026-11-30** ([Amendment 1](#decisions-amendment-1-2026-11-30) Q29) |
 
 ## Alternatives considered
 
@@ -669,15 +670,15 @@ settings):
 **Unchanged:** the data model, the pipeline, the gate, the monthly timer and its 2026-12-10
 firing, and the API's endpoints. The only API change is one `ErrorCode` value, from D4.
 
-## Doc drift found while writing this (not fixed here)
+## Doc drift found while writing this (fixed with D6's doc changes, session P8-34)
 
-- ROADMAP §4.2 and README call the Pi "staging"; it is production in practice (D6).
+- ROADMAP §4.2 and README call the Pi "staging"; it is production in practice (D6). *Fixed.*
 - README's ADR index says ADR-0030 Amendment 1's timer is "not yet installed". On the Pi it is
-  enabled, next firing 2026-12-10 18:00 UTC.
+  enabled, next firing 2026-12-10 18:00 UTC. *Fixed.*
 - README "Staging (Pi)" says the code is `7070251` and data as of swap 5. The Pi runs `9c1b08c`,
-  swapped 2026-11-27 (course labels).
+  swapped 2026-11-27 (course labels). *Fixed.*
 - ADR-0019 Amendment 1's "Open" line is still true: Always Use HTTPS and an edge rate limit are not
-  set (F4).
+  set (F4). *Both set since 2026-11-28; recorded in ADR-0019 Amendment 2.*
 
 ## Appendix: Cloudflare dashboard settings (owner actions)
 
@@ -704,7 +705,8 @@ path is given with the setting's name.
    - When incoming requests match: **URI Path** *starts with* `/v1/`. If "starts with" isn't
      offered on the plan, use *wildcard* `/v1/*`, or *contains* `/v1/`;
    - Characteristics: **IP** (the free plan's only one);
-   - Rate: **100 requests per 10 seconds**. The client's heaviest pattern is a list that loads
+   - Rate: **100 requests per 10 seconds** (*raised by the owner to 300 on 2026-11-30, with the rule
+     kept on `/v1/`; see Amendment 1 Q29*). The client's heaviest pattern is a list that loads
      its remaining pages by itself: one page at a time, 150 ms after the previous one answers,
      until a browsing-memory cap (frontend `js/pagination.js`). That is at most about 4–6
      requests a second per list, or 40–60 per 10 s, and two lists can load at once. So 100 leaves
@@ -746,8 +748,9 @@ path is given with the setting's name.
 
 **Status:** Accepted 2026-11-30 by the owner, Q27–Q30 as recommended (see
 [Decisions](#decisions-amendment-1-2026-11-30)). Proposed 2026-11-28 (session P8-33, from the
-2026-11-28 project review). A1 and A2 built in one API PR (session P8-34), not deployed; A3 and
-A4 not built. Each build step is its own reviewed PR, and nothing reaches the Pi without the
+2026-11-28 project review). A1 and A2 (#209) and A3's nginx limits (in D4, #211) built and merged
+in session P8-34, not deployed; A3's Cloudflare part changed by the owner (Q29 below); A4 not
+built. Each build step is its own reviewed PR, and nothing reaches the Pi without the
 owner's go-ahead.
 
 ### What was measured
@@ -873,3 +876,5 @@ then A4 with Q6b.
 | 28 | A2: at most two concurrent area aggregates (`BoundedSemaphore(2)`), a 10 s wait, then 503 `service_unavailable` with `Retry-After: 5` | **Owner** |
 | 29 | A3: the Cloudflare free rule on `/v1/price-index/area*` now (owner, dashboard); in D4, 1 r/s burst 5 and `limit_conn 2` per IP on the area paths | **Owner** |
 | 30 | A4: a read-only `helios_api` role, grants re-applied by `restore.sh`, built with Q6b after the 2026-12-10 swap | **Owner** |
+| 29, changed 2026-11-30 | **Cloudflare's one free rule stays on `/v1/`, raised from 100 to 300 per 10 s per IP**, instead of moving to `/v1/price-index/area*`. After the deploy the area paths are bounded by D4's nginx limits and A1/A2 in the API; Cloudflare is the outer flood backstop | **Owner** |
+| Interim, 2026-11-30 | Until the post-2026-12-10 deploy, the area paths on the Pi have only that rule (no A1, A2 or nginx there yet). The gap is accepted for those days rather than deploying #209 early, which would change Q26's "nothing changes on the Pi until that run's swap" | Delegated (agent-decided, P8-34) |
