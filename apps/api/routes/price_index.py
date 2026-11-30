@@ -12,10 +12,13 @@ though it were an index.
 
 from __future__ import annotations
 
+import threading
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Annotated, Any, cast
 
+import structlog
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session  # noqa: TC002 - FastAPI resolves this at runtime for Depends
@@ -24,6 +27,7 @@ from apps.api.boundaries import BoundaryQuery, boundary_param
 from apps.api.cache_validation import ValidatedRoute
 from apps.api.categories import category_filters
 from apps.api.db import get_session
+from apps.api.errors import RETRY_AFTER_SECONDS, ServiceUnavailableError
 from apps.api.item_ids import ItemId, encode_item_id
 from apps.api.pagination import (
     DEFAULT_LIMIT,
@@ -62,6 +66,8 @@ from packages.helios_core.gold.price_index_read import (
 from packages.helios_core.identity.models import Establishment, Organization
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from apps.api.schemas import Channel, MenuScope, SourceKind
     from packages.helios_core.gold.price_index import Boundary
     from packages.helios_core.gold.price_index_read import AreaItemRow, PriceIndexRow
@@ -214,12 +220,24 @@ def list_price_index_cells(
     )
 
 
+_AREA_BUSY: dict[str, Any] = {
+    "model": ErrorResponse,
+    "description": "The API is busy: no area slot came free in time, or the query was "
+    "cancelled for taking too long. Retry after the Retry-After seconds.",
+    "headers": {
+        "Retry-After": {
+            "description": "Seconds to wait before retrying.",
+            "schema": {"type": "integer", "example": RETRY_AFTER_SECONDS},
+        }
+    },
+}
 _AREA_RESPONSES: dict[int | str, dict[str, Any]] = {
     422: {
         "model": ErrorResponse,
         "description": "boundary is missing or breaks a rule (the detail names it), or a "
         "filter value is unknown.",
     },
+    503: _AREA_BUSY,
 }
 _AREA_ITEMS_RESPONSES: dict[int | str, dict[str, Any]] = {
     400: {"model": ErrorResponse, "description": "The cursor is malformed."},
@@ -228,7 +246,29 @@ _AREA_ITEMS_RESPONSES: dict[int | str, dict[str, Any]] = {
         "description": "boundary is missing or breaks a rule (the detail names it), q or "
         "limit is out of range, or a filter value is unknown.",
     },
+    503: _AREA_BUSY,
 }
+
+# At most this many drawn-area aggregates run at once in this process (ADR-0031
+# Amendment 1 A2). The aggregate is CPU-bound (seconds on the Pi), and the API
+# is one uvicorn process, so a process-wide semaphore is exact: it keeps the
+# pool and the Pi's cores free for everything else whatever the rate limits
+# are. A request that gets no slot within AREA_SLOT_WAIT_SECONDS answers 503.
+AREA_SLOTS = 2
+AREA_SLOT_WAIT_SECONDS = 10.0
+_area_slots = threading.BoundedSemaphore(AREA_SLOTS)
+
+
+@contextmanager
+def _area_slot() -> Iterator[None]:
+    """Hold one of the area-aggregate slots, or raise 503 after the wait."""
+    if not _area_slots.acquire(timeout=AREA_SLOT_WAIT_SECONDS):
+        structlog.get_logger("helios.api").warning("area_slot_unavailable")
+        raise ServiceUnavailableError("too many drawn areas are being computed; try again shortly")
+    try:
+        yield
+    finally:
+        _area_slots.release()
 
 
 @router.get(
@@ -253,9 +293,10 @@ def get_price_index_area(
     no placed venue is ``200`` with ``items: []`` and ``as_of: null``.
     """
     shape = boundary_param(boundary)
-    area = price_index_area(
-        session, shape, category_kind=category_kind or SERVED_CATEGORY, currency_code=currency
-    )
+    with _area_slot():
+        area = price_index_area(
+            session, shape, category_kind=category_kind or SERVED_CATEGORY, currency_code=currency
+        )
     now = datetime.now(UTC)
     return PriceIndexAreaResponse(
         boundary=[(float(lat), float(lon)) for lat, lon in shape.corners],
@@ -388,7 +429,12 @@ def _typical_area_items(
 ) -> AreaItemList:
     """The ``typical`` page: the pivot from the cursor, or the area's headline median."""
     after = decode_typical_area_item_cursor(cursor) if cursor is not None else None
-    pivot = after[0] if after is not None else area_pivot(session, shape, currency_code=currency)
+    pivot: int | None
+    if after is not None:
+        pivot = after[0]
+    else:  # the first page pays for the area's aggregate (ADR-0031 Amendment 1 A2)
+        with _area_slot():
+            pivot = area_pivot(session, shape, currency_code=currency)
     if pivot is None:  # nothing priced inside: no median, no rows
         return AreaItemList(as_of=None, pivot_minor=None, items=[], next_cursor=None)
     rows = price_index_area_items_typical(

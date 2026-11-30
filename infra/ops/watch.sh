@@ -7,7 +7,8 @@
 # alerts on the silence. Every check runs on every firing; the checks' periods (5 min to 1 day)
 # only bound how long silence may last.
 #   site             local /readyz, and https://firsthelios.com/healthz and /v1/venues?limit=1
-#                    (out through Cloudflare and back through the tunnel) all answer 200
+#                    (out through Cloudflare and back through the tunnel) all answer 200. It
+#                    pings /fail only on the second failing firing in a row (var/ops/site-failing)
 #   disk             / is under 85% full
 #   run-progress     while helios-pipeline-loop is active, logs/progress.log (or the start, if
 #                    newer) is under 8 h old: P8-23's slowest batch took 6.6 h
@@ -17,6 +18,7 @@ set -uo pipefail
 cd "$(dirname "$(realpath "$0")")/../.."
 DATA=${DATA:-.}
 STATE=$DATA/var/pipeline-host
+OPS_STATE=$DATA/var/ops # the site check's "failed last firing" marker
 PING=(bash infra/ops/hc-ping.sh)
 DISK_MAX=85
 STALL_HOURS=8
@@ -34,11 +36,22 @@ report() { # report <URL variable> <check> <failure lines, or empty for ok>
 }
 
 check_site() {
-  local u code bad=
+  local u code bad= marker=$OPS_STATE/site-failing
   for u in "${SITE[@]}"; do
     code=$(curl -s -o /dev/null -m 15 -w '%{http_code}' "$u")
     [ "$code" = 200 ] || bad+="$u $code"$'\n'
   done
+  if [ -z "$bad" ]; then
+    rm -f "$marker"
+  elif [ ! -f "$marker" ]; then
+    # The first failing firing sends no ping: /fail alerts at once, grace or not, and a swap's
+    # rename (16 s) or an API restart spans one firing. The silence is covered by the check's
+    # grace; a second failing firing in a row sends /fail (about 10 minutes for a real outage).
+    mkdir -p "$OPS_STATE"
+    printf '%s' "$bad" >"$marker"
+    printf 'site FAIL (first; no ping, /fail if the next firing fails too): %s\n' "$bad"
+    return
+  fi
   report HC_SITE_URL site "$bad"
 }
 

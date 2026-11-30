@@ -18,7 +18,7 @@ run off the Pi. Alerts go by **email only** (Q19).
 
 | Check | Schedule | Grace | Fails when |
 |---|---|---|---|
-| `site` | Simple, period 5 min | 10 min | Local `/readyz`, `https://firsthelios.com/healthz` or `https://firsthelios.com/v1/venues?limit=1` is not 200. The failing lines are the ping body |
+| `site` | Simple, period 5 min | 10 min | Local `/readyz`, `https://firsthelios.com/healthz` or `https://firsthelios.com/v1/venues?limit=1` is not 200 on two firings in a row. The first failing firing sends no ping (healthchecks.io alerts on `/fail` at once, grace or not, and a swap or an API restart spans one firing); the second sends `/fail` with the failing lines as the body. The marker is `var/ops/site-failing` |
 | `disk` | Simple, period 1 h | 1 h | `/` at or above 85% |
 | `backup` | Simple, period 1 day | 6 h | restic or `pg_dump` fails, or the backup doesn't run |
 | `monthly-run` | Cron `0 18 10 * *`, time zone UTC | 4 days | The loop exits non-zero or is refused (`AWAITING_SWAP`: exit 2), the timer didn't fire, or the run hasn't ended 4 days after the 10th |

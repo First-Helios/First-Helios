@@ -67,6 +67,31 @@ services:
     # The healthcheck (/healthz) is the image's own HEALTHCHECK (infra/Dockerfile, ADR-0031 D3).
     restart: unless-stopped
 
+  # The public site (ADR-0031 D4): the frontend's static files, /v1, /healthz and
+  # /readyz proxied to api, and the rate limits behind Cloudflare. The tunnel
+  # publishes 127.0.0.1:8081. The frontend checkout is the repo's sibling
+  # (~/First-Helios_Frontend on the Pi), which helios-deploy-frontend rsyncs;
+  # nothing restarts when it changes. After the config file changes, restart the
+  # service (`up -d --force-recreate web`): a single-file bind mount keeps the old
+  # file's inode, so `nginx -s reload` would read the old config.
+  web:
+    # Official multi-arch image, pinned by digest (R90).
+    image: nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3  # 1.30.8-alpine (stable-alpine)
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - ./nginx/firsthelios.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../../First-Helios_Frontend:/srv/site:ro
+    depends_on:
+      api:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
   # Discovery and menu-pipeline CLIs with the `menu` extra (page classifier,
   # ADR-0013). Behind the `menu` profile, so `make dev` and CI are unchanged:
   #   docker compose --profile menu run --rm worker python -m apps.menu_pipeline.models download potion-base-8M
