@@ -11,6 +11,7 @@ from packages.helios_parsing.output import (
     ExtractorOutput,
     OutputRow,
     OutputSection,
+    anchor_early_diameters,
     parse_output,
     rows_of,
 )
@@ -582,3 +583,29 @@ def test_v7_rows_of_drops_a_wine_list_section() -> None:
         + _one_chunk(("b0003", "White Pizza", "12", ""), section="White Pizza")
     )
     assert [r.item for r in rows_of(outputs, blocks)] == ["Lager", "White Pizza"]
+
+
+def test_early_diameter_claim_uses_the_title_in_its_own_section() -> None:
+    blocks = segment(
+        "<h2>Pies</h2><h3>Red Pie</h3><p>$14/12″</p><p>Garden Pie photo</p>"
+        "<h3>Garden Pie</h3><p>$14/12″</p><p>$19/16″</p>"
+        "<h2>Pies</h2><h3>Garden Pie</h3><p>$13/12″</p><p>$18/16″</p>"
+    )
+    rows = rows_of(_one_chunk(("b0002", "Garden Pie", "14", "12"), section="Pies"), blocks)
+    verdict = validate(blocks, rows).verdicts[0]
+    assert verdict.decision == "accept"
+    assert verdict.name_evidence and verdict.name_evidence.block_id == "b0005"
+    assert verdict.price_evidence and verdict.price_evidence.block_id == "b0006"
+
+
+def test_early_diameter_claim_requires_unique_local_title_size_and_amount() -> None:
+    for section, fields in [
+        ("Pies", "<h3>Garden Pie</h3><p>$14/12″</p><h3>Garden Pie</h3><p>$18/12″</p>"),
+        ("Pies", "<h3>Garden Pie</h3><p>$14/12″</p><p>$18/12″</p>"),
+        ("Pies", "<h3>Garden Pie</h3><p>$14/16″</p><p>$18/12″</p>"),
+        ("Pies", "<h2>Pies</h2><h3>Garden Pie</h3><p>$14/12″</p>"),
+        ("Sides", "<h3>Garden Pie</h3><p>$14/12″</p>"),
+    ]:
+        blocks = segment("<h2>Pies</h2><h3>Red Pie</h3><p>$14/12″</p><p>Photo</p>" + fields)
+        claim = Row("Garden Pie", "14", variant="12", section=section, claimed_block="b0002")
+        assert anchor_early_diameters([claim], blocks) == [claim]

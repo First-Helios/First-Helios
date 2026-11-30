@@ -5,7 +5,8 @@ independently labelled prices, their venue and menu state. Bundle digests pin
 field inputs. The report compares exact USD item/variant/minor-unit triples on
 the labelled source URL. A state anchor is a visible content block, typically a
 service-time line absent from navigation. Each price is labelled in one state
-per URL; ambiguous repeats require separate source pages.
+per page entry. For repeated sections on one URL, pin the capture and specify
+the section’s version-local key to score that occurrence.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import text
 
 from apps.api.db import get_session
@@ -28,7 +29,7 @@ from apps.api.main import app
 from apps.api.schemas import VenueMenuResponse
 from apps.menu_pipeline.bundle import BundleStore
 from apps.menu_pipeline.extraction import OutputStore, page_html
-from apps.menu_pipeline.menu_writes import ROOT_KEY
+from apps.menu_pipeline.menu_writes import ROOT_KEY, _native
 from apps.menu_pipeline.spot_check import EXTRACTOR_PARTS
 from packages.helios_core.db.session import get_sessionmaker
 from packages.helios_parsing.chunking import chunks
@@ -71,9 +72,16 @@ class State(BaseModel):
 class Page(BaseModel):
     url: str
     bundle_sha256: str | None = None
+    section_key: str | None = None
     reference_body_sha256: str | None = None
     other_location_urls: list[str] = Field(default_factory=list)
     states: list[State] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def require_pinned_section(self) -> Page:
+        if self.section_key is not None and not self.bundle_sha256:
+            raise ValueError("A section key requires a pinned capture bundle")
+        return self
 
 
 class Venue(BaseModel):
@@ -147,6 +155,7 @@ class Trace:
     stored: set[Price] = field(default_factory=set)
     selected: set[Price] = field(default_factory=set)
     published: set[Price] = field(default_factory=set)
+    other_sections: set[Price] = field(default_factory=set)
     interpreted: bool = False
 
 
@@ -157,10 +166,14 @@ def row_price(row: Row) -> Price | None:
     return normalized(row.item), normalized(row.variant), int(amount * 100)
 
 
-def api_prices(response: VenueMenuResponse) -> dict[str, set[Price]]:
+def api_prices(
+    response: VenueMenuResponse, *, section_key: str | None = None
+) -> dict[str, set[Price]]:
     served: defaultdict[str, set[Price]] = defaultdict(set)
     for menu in response.menus:
         for section in menu.sections:
+            if section_key is not None and section.key != section_key:
+                continue
             for item in section.items:
                 for name, prices in [
                     (None, item.prices),
@@ -185,6 +198,8 @@ def trace_page(
     base: Path,
     served: dict[str, set[Price]],
     scopes: tuple[int, int],
+    *,
+    section_prices: dict[str, set[Price]] | None = None,
 ) -> Trace:
     bundle = BundleStore(base).read(record.bundle_path)
     if page.bundle_sha256 and hashlib.sha256(bundle.to_json()).hexdigest() != page.bundle_sha256:
@@ -198,6 +213,10 @@ def trace_page(
     html = page_html(bundle)
     trace = Trace(blocks={normalized(b.text) for b in blocks if not b.in_chrome})
     trace.published = served.get(bundle.url, set()) | served.get(page.url, set())
+    if section_prices is not None:
+        scoped = section_prices.get(bundle.url, set()) | section_prices.get(page.url, set())
+        trace.other_sections = trace.published - scoped
+        trace.published = scoped
     for name, variant, amount in session.execute(
         _GOLD, {"record": record.record_id, "venue": scopes[0], "organization": scopes[1]}
     ):
@@ -238,6 +257,8 @@ def first_loss(trace: Trace, state: State, label: Label) -> tuple[str, str]:
     keys = label.keys
     if keys & trace.published:
         return "served", ""
+    if keys & trace.other_sections:
+        return "other_section_only", "exact price served only outside the labelled section"
     if keys & trace.selected:
         return "publication_loss", ""
     if keys & trace.stored:
@@ -263,7 +284,8 @@ def measure(session: Session, client: TestClient, base: Path, venue: Venue) -> d
     subject, organization = session.execute(_VENUE, {"gers": venue.gers}).one()
     response = client.get(f"/v1/venues/{subject}/menu")
     response.raise_for_status()
-    served = api_prices(VenueMenuResponse.model_validate(response.json()))
+    menu = VenueMenuResponse.model_validate(response.json())
+    served = api_prices(menu)
     captures = session.execute(_CAPTURED, {"gers": venue.gers}).all()
     by_url = {r.url: r for r in captures}
     if len(by_url) != len(captures):
@@ -275,9 +297,16 @@ def measure(session: Session, client: TestClient, base: Path, venue: Venue) -> d
     wrong_variant_prices = []
     for page in venue.pages:
         rec = by_url.get(page.url)
-        trace = (
-            trace_page(session, rec, page, base, served, (subject, organization)) if rec else None
-        )
+        trace = None
+        if rec is not None:
+            scoped = (
+                api_prices(menu, section_key=_native(rec.version_id, page.section_key))
+                if page.section_key is not None
+                else None
+            )
+            trace = trace_page(
+                session, rec, page, base, served, (subject, organization), section_prices=scoped
+            )
         missing = ("discovery_miss", "no resolved menu URL")
         if trace is None and page.url in discovered:
             fetch = session.execute(_LAST_FETCH, {"url": page.url}).one_or_none()

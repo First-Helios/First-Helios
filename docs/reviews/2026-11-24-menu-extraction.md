@@ -594,3 +594,25 @@ Strict database-backed `make ci` passed all 2,090 tests at 90.58% coverage
 (88% required), including the claimed-line recovery and rejection cases.
 Alembic found no schema drift. The candidate Docker image built and its
 local `/healthz` smoke test returned `{"status":"ok"}`.
+
+### Correction to the Gino’s holdout measurement
+
+The 11/15 above was a URL-wide score. The pinned Round Rock food-menu HTML
+contains two grids with an identically named “Gino’s Specialty Pizzas”
+section. The page navigation maps grid 219721 to Dinner (heading block
+b0309) and grid 219720 to Lunch (b0520). The original 15 labels were
+transcribed from Dinner. The API returns both sections with distinct keys.
+
+On the local PR #204 replay, Dinner served all three sizes of Gino’s
+Specialty and Meat Lovers, for **6/15**. The URL-wide test credited five
+additional matches from Lunch: the 12- and 14-inch Veggie Lovers and all
+three White Pizza sizes. The other four Dinner amounts were absent across
+both sections. Dinner’s saved rows for Veggie Lovers, Margarita Pizza and
+White Pizza cite blocks before their titles. Repair dropped the diameter
+labels from these rows.
+
+Lunch served **15/15** against the five dishes printed at blocks b0521–b0544.
+All seven previously flagged amounts occur on the corresponding Lunch dishes
+and sizes. Neither section served an incorrect labelled amount in this
+comparison. The Gino’s manifest now pins the Dinner section as well as the
+capture digest. The other seven venues kept their PR #204 scores.
