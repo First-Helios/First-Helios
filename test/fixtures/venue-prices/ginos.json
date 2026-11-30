@@ -8,10 +8,11 @@
       "pages": [
         {
           "url": "https://ginosroundrock.com/round-rock-gino-s-italian-restaurant-and-pizza-food-menu",
+          "section_key": "b0309:gino s specialty pizzas",
           "bundle_sha256": "82405d4f3600be2e0ee83e8a831e8a4ee9a85bf4c74668f271a9de85dc0f5297",
           "states": [
             {
-              "name": "Gino's Specialty Pizzas",
+              "name": "Dinner — Gino's Specialty Pizzas",
               "anchor": "Gino's Specialty Pizzas",
               "prices": [
                 {

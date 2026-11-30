@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -86,6 +87,22 @@ def test_frozen_venue_prices(
         assert audited["wrong_variant_prices"] == [
             {"url": counter.pages[0].url, "item": "garden pie", "variant": "16", "usd_minor": 1800}
         ]
+        # A section-scoped audit must neither credit matching prices from the
+        # other section nor flag its different amounts as errors here.
+        page = altered.venues[0].pages[0]
+        bundle_store = BundleStore(tmp_path)
+        saved = [
+            bundle_store.read(str(path.relative_to(tmp_path)))
+            for path in (tmp_path / "var/replay/menu-page").rglob("*.json.gz")
+        ]
+        bundle = next(b for b in saved if b.url == page.url)
+        page.bundle_sha256 = hashlib.sha256(bundle.to_json()).hexdigest()
+        page.section_key = "b0002:lunch"
+        scoped = report(altered, session, tmp_path)["venues"][0]
+        assert scoped["served"] == 3
+        assert scoped["wrong_variant_prices"] == []
+        garden = [p for p in scoped["prices"] if p["item"] == "Garden Pie"]
+        assert garden[0]["first_loss"] == "other_section_only"
     print(json.dumps(measured, indent=2))
     result, other = measured["venues"]
     assert result["counts"] == {
