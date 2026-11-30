@@ -70,7 +70,7 @@ if TYPE_CHECKING:
     from packages.helios_parsing.segment import Block
 
 # ``rows_of``'s repairs and stitch v3 together; part of the pipeline version.
-REPAIRS_VERSION = "repairs-v12"
+REPAIRS_VERSION = "repairs-v13"
 
 # (v7) wine lists are out of scope (ADR-0013 Amendment 15): a section whose heading names
 # wine ("Wine by the Glass", "Sparkling", "Champagne"), or is only colour words and their
@@ -246,6 +246,7 @@ def rows_of(outputs: Sequence[ExtractorOutput], blocks: Sequence[Block]) -> list
     # must still have read as a price line there
     rows = stitch(rows, blocks)
     rows = repair_portion_rows(rows, blocks)
+    rows = anchor_early_diameters(rows, blocks)
     rows = drop_unprinted_variants(rows, blocks)
     rows = split_listed(rows, blocks)
     rows = name_by_title(rows, blocks)
@@ -305,6 +306,62 @@ def _portion_prices(text: str) -> list[tuple[str, Decimal]] | None:
             return None
         pairs.append((match[1], amount))
     return pairs
+
+
+def anchor_early_diameters(rows: Sequence[Row], blocks: Sequence[Block]) -> list[Row]:
+    """Bind an early claim to a unique dish heading in its own printed section.
+
+    Some answers advance through a row of sizes one block at a time while the
+    capture also contains photos and descriptions. Use the physical section
+    containing the claim, even when another tab repeats the same headings.
+    """
+    sections: dict[str, int] = {}
+    titles: dict[tuple[int, str], list[int]] = {}
+    section = None
+    for pos, block in enumerate(blocks):
+        if block.in_chrome or block.tag == "h1":
+            section = None
+        elif block.tag == "h2":
+            section = pos
+        if section is not None:
+            sections[block.id] = section
+            if block.tag == "h3":
+                titles.setdefault((section, block.text.casefold()), []).append(pos)
+
+    index = {b.id: i for i, b in enumerate(blocks)}
+    out = []
+    for row in rows:
+        claim = row.claimed_block or ""
+        section = sections.get(claim)
+        size = _DIAMETER_VARIANT.fullmatch(row.variant or "")
+        if (
+            section is not None
+            and size
+            and blocks[section].text.casefold() == (row.section or "").casefold()
+        ):
+            matches = titles.get((section, row.item.casefold()), [])
+            if len(matches) == 1 and index[claim] < matches[0]:
+                title = matches[0]
+                fields = []
+                for pos in range(title + 1, len(blocks)):
+                    block = blocks[pos]
+                    if (
+                        block.heading
+                        or block.in_chrome
+                        or not (pairs := _portion_prices(block.text))
+                    ):
+                        break
+                    fields.extend(pairs)
+                prices = dict(fields)
+                if (
+                    all(prices)
+                    and len(prices) == len(fields)
+                    and size[1] in prices
+                    and prices[size[1]] == parse_amount(row.amount)
+                ):
+                    row = replace(row, claimed_block=blocks[title].id)
+        out.append(row)
+    return out
 
 
 _SLICE_FIELDS = re.compile(r"^slice\s*\$.*[|•]", re.IGNORECASE)
