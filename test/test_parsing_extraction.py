@@ -15,6 +15,7 @@ from packages.helios_parsing.output import (
     parse_output,
     rows_of,
 )
+from packages.helios_parsing.page_template import llm_stream
 from packages.helios_parsing.prompt import (
     GRAMMAR,
     SYSTEM_PROMPT,
@@ -237,6 +238,46 @@ def test_price_field_label_is_not_the_owner_of_the_other_prices() -> None:
     blocks = segment('<p>Cheese</p><p>Slice $4 | 14" $18 | 16" $20</p>')
     rows = rows_of(_one_chunk(("b0002", "Slice", "18", "14")), blocks)
     assert not rows
+
+
+def test_slice_and_whole_follow_the_card_in_either_print_order() -> None:
+    html = (
+        "<div><p>Slice $4.99 • Whole $21</p><h3>Nut Pie</h3></div>"
+        "<p>Roasted peanuts in custard</p>"
+        "<div><h3>Coconut Pie</h3><p>Chocolate ganache and coconut</p>"
+        "<p>Slice $4.99 • Whole $24</p></div>"
+    )
+    saved = _one_chunk(
+        ("b0001", "Slice $4.99 • Whole $21", "4.99", ""),
+        ("b0002", "Nut Pie", "4.99", ""),
+        ("b0004", "Coconut Pie", "4.99", ""),
+        ("b0006", "Slice", "4.99", ""),
+    )
+    verdicts = llm_stream(segment(html), saved, html).validation.verdicts
+    assert [
+        (
+            v.row.item,
+            v.row.variant,
+            v.row.amount,
+            v.name_evidence.block_id,
+            v.price_evidence.block_id,
+        )
+        for v in verdicts
+        if v.decision == "accept" and v.name_evidence and v.price_evidence
+    ] == [
+        ("Nut Pie", "Slice", "4.99", "b0002", "b0001"),
+        ("Nut Pie", "Whole", "21", "b0002", "b0001"),
+        ("Coconut Pie", "Slice", "4.99", "b0004", "b0006"),
+        ("Coconut Pie", "Whole", "24", "b0004", "b0006"),
+    ]
+    assert len(verdicts) == 4
+
+
+def test_shared_slice_whole_line_has_no_unique_card_title() -> None:
+    html = "<div><h3>Nut Pie</h3><p>Slice $4.99 • Whole $21</p><h3>Coconut Pie</h3></div>"
+    saved = _one_chunk(("b0001", "Nut Pie", "4.99", ""), ("b0003", "Coconut Pie", "4.99", ""))
+    verdicts = llm_stream(segment(html), saved, html).validation.verdicts
+    assert all(v.decision != "accept" for v in verdicts)
 
 
 def test_mixed_portion_conflicts_do_not_fall_back_to_base_prices() -> None:

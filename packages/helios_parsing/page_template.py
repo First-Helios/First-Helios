@@ -832,11 +832,11 @@ class LlmStream:
 
 def llm_stream(blocks: Sequence[Block], outputs: Sequence[ExtractorOutput], html: str) -> LlmStream:
     """``rows_of`` → [5]+[5b] → [5d] → [5]+[5b] → duplicate removal → [5c], on one page."""
-    rows = rows_of(outputs, blocks)
-    first = judge(blocks, rows)
     placed = placed_blocks(html)
     if tuple(p.block for p in placed) != tuple(blocks):
         placed = []
+    rows = rows_of(outputs, blocks, placed)
+    first = judge(blocks, rows)
     sections = raw_sections(outputs, blocks)
     template = induce(blocks, placed, rows, first.verdicts, sections)
     judged = judge(blocks, list(template.rows)) if template.gated else first

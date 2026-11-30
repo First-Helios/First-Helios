@@ -67,10 +67,11 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from decimal import Decimal
 
+    from packages.helios_parsing.dom_sections import Placed
     from packages.helios_parsing.segment import Block
 
 # ``rows_of``'s repairs and stitch v3 together; part of the pipeline version.
-REPAIRS_VERSION = "repairs-v13"
+REPAIRS_VERSION = "repairs-v14"
 
 # (v7) wine lists are out of scope (ADR-0013 Amendment 15): a section whose heading names
 # wine ("Wine by the Glass", "Sparkling", "Champagne"), or is only colour words and their
@@ -211,7 +212,9 @@ def parse_output(content: str) -> ExtractorOutput:
     return _from_json(value) if isinstance(value, dict) else _recover(content)
 
 
-def rows_of(outputs: Sequence[ExtractorOutput], blocks: Sequence[Block]) -> list[Row]:
+def rows_of(
+    outputs: Sequence[ExtractorOutput], blocks: Sequence[Block], placed: Sequence[Placed] = ()
+) -> list[Row]:
     """A page's rows from its chunk outputs (in chunk order), repaired and stitched."""
     rows: list[Row] = []
     for output in outputs:
@@ -251,6 +254,7 @@ def rows_of(outputs: Sequence[ExtractorOutput], blocks: Sequence[Block]) -> list
     rows = split_listed(rows, blocks)
     rows = name_by_title(rows, blocks)
     rows = strip_diet_marks(rows)
+    rows = repair_card_portions(rows, blocks, placed)
     seen: set[tuple[str, str | None, str | None, str | None, str | None]] = set()
     unique: list[Row] = []
     for row in rows:
@@ -415,6 +419,64 @@ def repair_portion_rows(rows: Sequence[Row], blocks: Sequence[Block]) -> list[Ro
             for label, amount in pairs
         )
     return out
+
+
+_SLICE_WHOLE = re.compile(
+    r"Slice\s+(\$\s*\d+(?:\.\d{2})?)\s*[|•]\s*Whole\s+(\$\s*\d+(?:\.\d{2})?)", re.I
+)
+
+
+def repair_card_portions(
+    rows: list[Row], blocks: Sequence[Block], placed: Sequence[Placed]
+) -> list[Row]:
+    """Read a slice/whole line inside the dish heading's own wrapper, in either order."""
+    fields = {i: m for i, b in enumerate(blocks) if (m := _SLICE_WHOLE.fullmatch(b.text))}
+    if not fields or not placed or [p.block for p in placed] != list(blocks):
+        return rows
+    index = {b.id: i for i, b in enumerate(blocks)}
+    out = []
+    for row in rows:
+        title = index.get(row.claimed_block or "")
+        if title is None or blocks[title].text.casefold() != row.item.casefold():
+            out.append(row)
+            continue
+        node = placed[title].heading_node
+        if node is None or placed[title].node_ids.index(node) == 0:
+            out.append(row)
+            continue
+        ancestors = placed[title].node_ids
+        wrapper = ancestors[ancestors.index(node) - 1]
+        # A compact card contains the heading, field and optionally a description.
+        lo, hi = max(0, title - 3), min(len(blocks), title + 4)
+        card = [j for j in range(lo, hi) if wrapper in placed[j].node_ids]
+        lines = fields.keys() & card
+        if not lines or len(card) > 3:
+            out.append(row)
+            continue
+        if (
+            len(lines) != 1
+            or any(
+                blocks[j].in_chrome
+                or (
+                    j != title
+                    and j not in lines
+                    and (blocks[j].tag != "p" or read_money(blocks[j].text))
+                )
+                for j in card
+            )
+            or any(blocks[j].heading for j in lines)
+        ):
+            out.append(replace(row, amount=None, variant=None))
+            continue
+        (line,) = lines
+        for label, price in zip(("Slice", "Whole"), fields[line].groups(), strict=True):
+            out.append(
+                replace(row, amount=price[1:].strip(), variant=label, portion_block=blocks[line].id)
+            )
+    owned_lines = {r.portion_block for r in out if r.portion_block}
+    return [
+        r for r in out if r.claimed_block not in owned_lines or not _SLICE_WHOLE.fullmatch(r.item)
+    ]
 
 
 def _printed_portions(

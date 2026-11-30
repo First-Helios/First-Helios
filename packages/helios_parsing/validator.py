@@ -124,6 +124,7 @@ class Row:
     section: str | None = None
     currency: str = "USD"
     claimed_block: str | None = None  # the extractor's own block claim, a hint only
+    portion_block: str | None = None  # exact price line established by card ownership
 
 
 @dataclass(frozen=True, slots=True)
@@ -945,6 +946,14 @@ def validate(blocks: list[Block], rows: list[Row]) -> Validation:
                 break
         # (v6) else the section's price line right under its heading, label checked
         line = [] if shared else section_line(blocks, prices, nb, stop_blocks)
+
+        if row.portion_block is not None:
+            # Equal slice prices on adjacent cards must cite distinct occurrences.
+            if block.id != row.claimed_block or row.portion_block not in index_of:
+                return downgrade("portion_owner_mismatch")
+            region = list(prices[index_of[row.portion_block]])
+            shared = []
+            line = []
 
         other_variants = variants_of[key[0]] - {row.variant}
         same = [
