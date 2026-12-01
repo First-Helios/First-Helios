@@ -253,7 +253,9 @@ def test_slice_and_whole_follow_the_card_in_either_print_order() -> None:
         ("b0004", "Coconut Pie", "4.99", ""),
         ("b0006", "Slice", "4.99", ""),
     )
-    verdicts = llm_stream(segment(html), saved, html).validation.verdicts
+    stream = llm_stream(segment(html), saved, html)
+    assert stream.duplicates == 0
+    verdicts = stream.validation.verdicts
     assert [
         (
             v.row.item,

@@ -923,10 +923,11 @@ def llm_stream(blocks: Sequence[Block], outputs: Sequence[ExtractorOutput], html
         # validator doesn't accept, and attaches no price the validator doesn't accept
         template = induce(blocks, placed, rows, first.verdicts, sections, keep, quiet)
         judged = judge(blocks, list(template.rows))
-    kept = remove_duplicates(card_portions(placed, judged.verdicts))
+    repaired = card_portions(placed, judged.verdicts)
+    kept = remove_duplicates(repaired)
     return LlmStream(
         validation=replace(judged, verdicts=kept),
         template=template,
-        duplicates=len(judged.verdicts) - len(kept),
+        duplicates=len(repaired) - len(kept),
         sections=assign(html, blocks, kept, placed or None),
     )
