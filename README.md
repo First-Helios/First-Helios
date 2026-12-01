@@ -699,9 +699,9 @@ server gets the A76 cores (4-7) and Postgres and the API the A55s.
   2026-11-24 (P8-23 swap 5, #175/#176 applied), validator-v13 data: 99,408 `current_menu` rows
   and 1,233 venues with a menu. `helios_work` and the laptop hold the same
   ([record](./docs/reviews/2026-11-19-p8-23-pi-long-run.md#swap-5-2026-11-24-175-and-176-applied)).
-  Since then the Pi was deployed at `9c1b08c` and swapped on 2026-11-27 to the course-label data
-  (checked 2026-11-28, ADR-0031). Main's ADR-0031 work deploys after the 2026-12-10 run's swap,
-  on the owner's go-ahead.
+  Since then the data was swapped on 2026-11-27 to the course-label data (ADR-0031), and the
+  deploy directory's `DEPLOYED_COMMIT` is `15f9723` (#204; read on the Pi on 2026-12-01).
+  Main's ADR-0031 work deploys after the 2026-12-10 run's swap, on the owner's go-ahead.
 - Pipeline runs follow the runbook,
   [`infra/pipeline-host/README.md`](./infra/pipeline-host/README.md), with the Pi marked as
   master.

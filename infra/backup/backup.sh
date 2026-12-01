@@ -13,7 +13,9 @@
 #      --stdin-from-command: a pg_dump that fails fails its snapshot;
 #   4. backs up var/replay/, var/pipeline-host/ and DEPLOYED_COMMIT;
 #   5. backs up the manifest, last, as /manifest.json: a night with a manifest is complete;
-#   6. forgets down to 7 daily / 5 weekly / 12 monthly, and prunes on Sundays (UTC).
+#   6. forgets by whole night: the 7 daily / 5 weekly / 12 monthly policy picks among the complete
+#      nights (those with a manifest), every snapshot of any other night is forgotten, and it
+#      prunes on Sundays (UTC).
 # Every snapshot of one night has host helios-pi and the tag night-<stamp>, so a drill takes the
 # dumps and the manifest of the same night (fetch-night.sh). With HC_BACKUP_URL (hc.env, D5) it
 # pings /start, then /<exit status> with the log's tail (healthchecks.io: nonzero = failure).
@@ -79,9 +81,20 @@ step restic backup --host "$RHOST" --tag "$TAG" var/replay var/pipeline-host DEP
 step restic backup --host "$RHOST" --tag "$TAG" --stdin-filename manifest.json \
   --stdin-from-command -- cat "$STATE/manifest.json"
 
-# 6. Retention. Grouped by host and paths (restic's default): each dump and the files apart.
+# 6. Retention, by whole night. restic's default grouping (host and paths) would apply the policy
+#    to each dump, the files and the manifests apart, and after a night that failed before its
+#    manifest it keeps one night's manifest but forgets that night's dumps. So the policy runs over
+#    the manifests alone (a dry run), apps.menu_pipeline.backup_retention reads off the nights it
+#    keeps, and every snapshot of those nights is kept; the rest, incomplete nights too, goes.
 log "forget"
-step restic forget --host "$RHOST" --keep-daily 7 --keep-weekly 5 --keep-monthly 12
+KEPT=$(restic forget --host "$RHOST" --path /manifest.json \
+  --keep-daily 7 --keep-weekly 5 --keep-monthly 12 --dry-run --json |
+  "${DC[@]}" run --rm --no-deps -T api python -m apps.menu_pipeline.backup_retention)
+mapfile -t KEEP <<<"$KEPT"
+[ "${#KEEP[@]}" -gt 0 ] && [ -n "${KEEP[0]}" ] || die "retention: no complete night to keep"
+printf '%s\n' "${KEEP[@]}" | grep -qxF "$TAG" || die "retention: tonight's $TAG is not kept"
+log "keeping ${#KEEP[@]} nights: ${KEEP[*]}"
+step restic forget --host "$RHOST" --group-by host "${KEEP[@]/#/--keep-tag=}"
 if [ "$(date -u +%u)" = 7 ]; then
   log "prune (Sunday)"
   step restic prune
