@@ -2,6 +2,8 @@
 
 **Status:** Accepted
 **Date:** 2026-07-29
+**Amended:** 2026-11-30 — the "prod Postgres on the host" consequence is withdrawn: Postgres stays
+in Compose in production ([ADR-0031](./0031-phase8-operations-basics.md) D6, session P8-34)
 
 ## Context
 
@@ -84,10 +86,14 @@ an ADR (next free number) in Phase 8, when there's actually a registry and a cho
   it to branch protection afterward, or the gate has a hole.
 - Pins us to a third-party image for Postgres. Mitigated by the provenance
   above and by the roadmap's own plan
-  ([§4.2](../../ROADMAP.md#42-environments-dev--staging--prod)) to run prod
+  ([§4.2](../../ROADMAP.md#42-environments-dev--pre-production--production)) to run prod
   Postgres **on the host**, not in compose — so the blast radius is dev,
   staging, and CI. **Revisit if** the image goes stale (it self-labels
   "(test)"), or when Phase 8 picks a prod host.
+  *Withdrawn 2026-11-30:* Phase 8 made the Pi production with Postgres in Compose
+  ([ADR-0031](./0031-phase8-operations-basics.md) D6), so the pinned image now runs the public
+  database too. The revisit trigger stands (ROADMAP Phase 9 checks the pin), and D1's nightly
+  backups and drill B bound the cost of a bad image.
 - At acceptance, this renumbered the roadmap's then-planned ADRs. Planned
   identifiers have moved again as intervening ADRs were written; the current
   ROADMAP ADR ledger is authoritative.
