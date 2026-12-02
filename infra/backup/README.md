@@ -8,7 +8,7 @@ once the Pi is lost.
 
 | Piece | What it does |
 |---|---|
-| `backup.sh` | The nightly backup: the manifest, `pg_dump -Fc -Z0` of `helios` and `helios_work` streamed into restic, `var/replay/` + `var/pipeline-host/` + `DEPLOYED_COMMIT`, retention 7/5/12, prune on Sundays |
+| `backup.sh` | The nightly backup: the manifest, `pg_dump -Fc -Z0` of `helios` and `helios_work` streamed into restic, `var/replay/` + `var/pipeline-host/` + `DEPLOYED_COMMIT`, retention 7/5/12 by whole night, prune on Sundays |
 | `helios-backup.service`, `.timer` | Runs it daily at 09:00 UTC, as `orangepi`, secrets via `EnvironmentFile=` |
 | `restic.sh` | restic with the secrets loaded (the Pi's shell is fish, which can't source `r2.env`) |
 | `fetch-night.sh` | One night's `helios.dump`, `helios_work.dump` and `manifest.json` out of the repository |
@@ -27,7 +27,11 @@ snapshot.
 **One night in the repository.** Every snapshot of a night has host `helios-pi` and the tag
 `night-<UTC stamp>`: `/helios.dump`, `/helios_work.dump`, the files, and `/manifest.json`. The
 manifest is written last, so a night that has one is complete (`fetch-night.sh` takes the newest
-such night). `restic.sh snapshots --host helios-pi` lists them.
+such night). `restic.sh snapshots --host helios-pi` lists them. Retention keeps or forgets whole
+nights: the 7 daily / 5 weekly / 12 monthly policy runs over the manifests alone, every snapshot of
+the nights it picks is kept, and every other snapshot goes, a night that failed before its manifest
+included (`apps.menu_pipeline.backup_retention`). restic's default grouping by paths could keep a
+night's manifest while forgetting that night's dumps.
 
 ## One-time setup (after the 2026-12-10 run's swap, with the owner's go-ahead)
 
@@ -98,16 +102,29 @@ drill** (about 30–40 minutes), so pick a quiet hour.
 
 **Before the clock (not counted):**
 
+- **The card** (32 GB SDHC, flashed 2026-12-01) holds ubuntu-rockchip v2.4.0's
+  `ubuntu-22.04-preinstalled-server-arm64-orangepi-5-plus.img.xz` (`.xz` SHA-256 `5a6ab6e4…`,
+  written and read back on the Pi). It is a community Ubuntu 22.04 arm64 build for this board, not
+  the stock Orange Pi OS the Pi runs (Orange Pi 1.2.0 Jammy, desktop variant), and the card is a
+  slow no-brand one (high speed, ~20 MB/s): note both in the drill's record, and if the clock runs
+  over, whether the card was why. **Keep it out of the Pi until the drill:** a flashed card may boot
+  ahead of the eMMC, so a reboot with it inserted brings up the blank OS.
+- To flash a card again: a card reader and `xzcat <image> | sudo dd of=/dev/<card> bs=4M
+  conv=fsync`, or the Pi's slot, after checking the card is `mmcblk1` on `fe2c0000.mmc` (the eMMC
+  is `mmcblk0` on `fe2e0000.mmc`).
 - Confirm the board boots from the card ahead of the eMMC (the SPI flash may hold a bootloader
   that changes the order): boot a card once and check `lsblk` / `findmnt /`.
-- Flash the same Orange Pi Ubuntu 22.04 server image the Pi runs onto the card (laptop, ~10 min).
 - On the laptop: `bash infra/backup/fetch-night.sh ~/helios-drill/b` and note the manifest's
   `commit` and `tag`. Have the password manager open (restic password, R2 keys) and the tunnel's
   connector token from the Zero Trust dashboard (Networks → Tunnels → the tunnel → install
   connector).
 - Power off the Pi (`sudo poweroff`), insert the card, power on.
+- First boot: log in as `ubuntu` / `ubuntu` (it asks for a new password at once). Then create the
+  user the units and paths expect (`/home/orangepi`), and log in as it:
+  `sudo adduser orangepi && sudo usermod -aG sudo orangepi`.
 
-**The clock starts at the first login on the fresh OS.** Write down each step's end time.
+**The clock starts at the first login as `orangepi` on the fresh OS.** Write down each step's end
+time.
 
 | # | Step | Budget |
 |---|---|---|
