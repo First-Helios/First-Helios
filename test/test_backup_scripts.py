@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 BACKUP_DIR = Path(__file__).resolve().parent.parent / "infra" / "backup"
 SCRIPTS = sorted(BACKUP_DIR.glob("*.sh"))
@@ -118,3 +120,16 @@ def test_guards(tmp_path: Path, args: tuple[str, ...], message: str) -> None:
     script, *rest = args
     result = _bash(str(BACKUP_DIR / script), *(a.format(tmp=tmp_path) for a in rest))
     assert result.returncode != 0 and message in result.stderr
+
+
+def test_bootstrap_makes_the_directory_web_serves_and_no_frontend_unit() -> None:
+    """Drill B serves through the Compose `web` service (ADR-0031 D4), not dev_server.py."""
+    compose = yaml.safe_load((BACKUP_DIR.parent / "docker-compose.yml").read_text(encoding="utf-8"))
+    mounts = [v.split(":") for v in compose["services"]["web"]["volumes"]]
+    site = next(source for source, target, *_ in mounts if target == "/srv/site")
+    # Relative to infra/: the deploy directory's sibling, which bootstrap.sh makes as the user
+    # (a bind-mount source Docker has to create is owned by root, and the user's copy fails).
+    assert os.path.normpath(f"/home/u/First-Helios/infra/{site}") == "/home/u/First-Helios_Frontend"
+    lines = _lines("bootstrap.sh")
+    assert 'install -d -o "$OWNER" -g "$OWNER" "$HOME_DIR/First-Helios_Frontend"' in lines
+    assert not [line for line in lines if "helios-frontend" in line or "dev_server" in line]
