@@ -10,10 +10,13 @@
 #      an empty .env (mode 0600) when there is none;
 #   4. the pinned restic (install-restic.sh, from that tarball);
 #   5. ~/.config/helios-ops/ (mode 0700) for r2.env and restic-password;
-#   6. helios-frontend.service (dev_server.py on 127.0.0.1:8080, as on the Pi since 2026-10-26),
-#      installed and enabled but not started: the frontend files come from the laptop later.
+#   6. ~/First-Helios_Frontend, empty and owned by the user: the Compose `web` service (nginx,
+#      ADR-0031 D4) bind-mounts it and serves the frontend from it, and the laptop copies the
+#      files into it later. Made here, because a missing bind-mount source is created by Docker
+#      as root, and the copy as the user would then fail. There is no frontend unit: `web` is
+#      part of the Compose stack (restart: unless-stopped), started with it in the runbook.
 # The user is the one running sudo (orangepi on a stock image), added to the docker group.
-# Nothing here starts a database, restores data or touches the tunnel.
+# Nothing here starts a container, restores data or touches the tunnel.
 set -euo pipefail
 COMMIT=${1:?usage: sudo bash bootstrap.sh <commit>}
 [[ "$COMMIT" =~ ^[0-9a-f]{7,40}$ ]] || {
@@ -72,25 +75,8 @@ bash "$DEPLOY/infra/backup/install-restic.sh"
 log "5. ~/.config/helios-ops"
 install -d -m 0700 -o "$OWNER" -g "$OWNER" "$HOME_DIR/.config" "$HOME_DIR/.config/helios-ops"
 
-log "6. helios-frontend.service (enabled, not started)"
-cat >/etc/systemd/system/helios-frontend.service <<UNIT
-[Unit]
-Description=Helios frontend (dev_server.py on 127.0.0.1:8080; Cloudflare Tunnel serves it as firsthelios.com)
-After=network-online.target docker.service
-Wants=network-online.target
-
-[Service]
-User=$OWNER
-WorkingDirectory=$HOME_DIR/First-Helios_Frontend
-ExecStart=/usr/bin/python3 dev_server.py --api http://127.0.0.1:8000
-Restart=always
-RestartSec=3
-
-[Install]
-WantedBy=multi-user.target
-UNIT
-systemctl daemon-reload
-systemctl enable helios-frontend.service
+log "6. ~/First-Helios_Frontend (the web service's files; filled from the laptop later)"
+install -d -o "$OWNER" -g "$OWNER" "$HOME_DIR/First-Helios_Frontend"
 
 log "bootstrap done in $((SECONDS - start)) s: docker $(docker --version | cut -d' ' -f3 | tr -d ,), $(cloudflared --version | head -n 1)"
 log "next: log out and back in (docker group), then infra/backup/README.md, drill B step 3"

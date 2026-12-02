@@ -118,6 +118,12 @@ drill** (about 30–40 minutes), so pick a quiet hour.
   `commit` and `tag`. Have the password manager open (restic password, R2 keys) and the tunnel's
   connector token from the Zero Trust dashboard (Networks → Tunnels → the tunnel → install
   connector).
+- **The drill serves through `web` (nginx, ADR-0031 D4), so two things must already hold.**
+  The tunnel's routes must point at `localhost:8081`: D4's cutover is done (ADR-0031 D4, cutover
+  step 3, the owner's route change in the dashboard). The tunnel's routes live in the
+  dashboard, so the drill host gets them as they are, and a route still on `localhost:8080`
+  answers 502. And the night's `commit` must contain the `web` service (#211, `76f082d` or later);
+  every night since the 2026-12-02 deploy (`fab16aa`) does. If either is missing, don't drill.
 - Power off the Pi (`sudo poweroff`), insert the card, power on.
 - First boot: log in as `ubuntu` / `ubuntu` (it asks for a new password at once). Then create the
   user the units and paths expect (`/home/orangepi`), and log in as it:
@@ -132,7 +138,7 @@ time.
 | 2 | `curl -fsSLO https://raw.githubusercontent.com/First-Helios/First-Helios/<commit>/infra/backup/bootstrap.sh && sudo bash bootstrap.sh <commit>`, then log out and back in (docker group) | 8 min |
 | 3 | Secrets: `~/.config/helios-ops/r2.env` and `restic-password`, mode 0600, from the password manager (as in setup) | 1 min |
 | 4 | Images and data, in two terminals (below) | 7–8 min |
-| 5 | Frontend: on the laptop, the owner's `helios-deploy-frontend` (or `rsync -a --delete --exclude .git` of the frontend checkout to `~/First-Helios_Frontend/`), then `sudo systemctl start helios-frontend` | 1 min |
+| 5 | Frontend and `web` (below) | 1 min |
 | 6 | Tunnel: `sudo cloudflared service install <token>` | 2 min |
 | 7 | Checks (below) | 1 min |
 
@@ -140,13 +146,29 @@ Step 4, from `~/First-Helios`:
 
 ```bash
 DC="docker compose -f infra/docker-compose.yml -f infra/docker-compose.pi.yml --env-file .env"
-# terminal 1: images (Postgres pulled, the API built natively)
-$DC up -d postgres && $DC build api migrate
+# terminal 1: images (Postgres and nginx pulled, the API built natively)
+$DC up -d postgres && $DC build api migrate && $DC pull web
 # terminal 2: the night's dumps, into var/ so the API container can read the manifest
 bash infra/backup/fetch-night.sh var/recover <tag>
 # then, once both are done:
 bash infra/pipeline-host/recover.sh var/recover/helios.dump var/recover/helios_work.dump
 $DC up -d api                                               # migrate runs first: a no-op at this commit
+```
+
+Step 5. On the laptop, put the frontend's `origin/main` into the directory `bootstrap.sh` made
+(the frontend repo is private, so the drill host can't fetch it):
+
+```bash
+git -C <frontend checkout> fetch origin
+git -C <frontend checkout> archive origin/main | ssh orangepi@<drill host address> tar -x -C First-Helios_Frontend
+```
+
+`helios-deploy-frontend` does the same, but only to `192.168.1.191`, and its live-site checks fail
+until step 6. Then, on the drill host:
+
+```bash
+$DC up -d web                                               # nginx on 127.0.0.1:8081
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8081/    # 200
 ```
 
 Step 7, the clock stops when all of these pass:
@@ -158,10 +180,13 @@ for u in https://firsthelios.com/ https://firsthelios.com/healthz \
   'https://firsthelios.com/v1/venues?has_menu=true&limit=1' https://firsthelios.com/v1/price-index/cells; do
   curl -s -o /dev/null -w "%{http_code} $u\n" "$u"
 done                                                        # all 200
+curl -sI https://firsthelios.com/ | grep -i '^x-content-type-options'   # nosniff: nginx serves it
 ```
 
 The API has no count endpoint, so the manifest's counts are compared in the database the public
-API serves. The public URLs prove the tunnel, the frontend and the API serve it.
+API serves. The public URLs prove the tunnel, `web` (nginx and the frontend) and the API serve
+it. `bash infra/nginx/check.sh` is the full check of `web`; run it after the clock if there is
+time.
 
 **After the clock:** record the step times in `docs/reviews/` (Phase 8's bar is met only under
 30 minutes; ADR-0031 exit trigger 4 if it misses for reasons a hosted box would avoid). Then
