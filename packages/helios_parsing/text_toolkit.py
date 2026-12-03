@@ -27,31 +27,58 @@ heading opens a wine section; an h1 never does (it titles the page: "wink wine b
 wine heading is closed by the next h1-hN line (in chrome too); any other wine heading by
 the next heading of any kind. Price blocks inside a wine section are out of the
 self-check's scope too (``scan(...).out_of_scope``).
+
+(v7) Precision: wrong-name claims hide a chunk from the fallback, so v7 names fewer rows
+wrongly and leaves more unnamed.
+
+- The name signature is the one, of those printed before at least half as many price lines
+  as the most common, whose texts read least like descriptions (v6 took the block right
+  before the price, a description on name / description / price layouts). Class tokens
+  lose their instance suffixes ("kt-adv-heading131_19dca6-08").
+- A name the previous item printed again after its price is an echo, not the next name.
+- A page whose name-signature candidates come in pairs takes the last of a pair when the
+  firsts read clearly more like prose (name / price / description layouts).
+- A header (heading line or table header cell) whose signature spans two or more price
+  runs at the median is a section title, never an item name; adjacent headers are one.
+- Lead-ins ("Nutritional Info:") and nutrition facts ("Protein: 18g") are not names.
+- A block whose later prices are led by words that are not short labels prints several
+  items: no row ("Drip 3.5 / 4.25 | Pour Over mkt | Iced Coffee 4.5").
+- A run of labeled price lines whose labels recur in three or more runs lists options
+  under the name above it ("Tofu: $15.95", "Shrimp: $16.95"), not dishes.
+- A price "each" names none of the items it prices ("3.75 EACH" over a list).
+- A page printing prices only in chrome (each price a ``<button>``) has its menu there.
+
+``scan(...).scope`` holds the price blocks the self-check counts.
 """
 
 from __future__ import annotations
 
 import re
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from packages.helios_parsing.output import ExtractorOutput, OutputRow, OutputSection, wine_section
 from packages.helios_parsing.prices import price_tokens
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
     from packages.helios_parsing.prices import PriceToken
     from packages.helios_parsing.segment import Block
 
-TOOLKIT_VERSION = "text-toolkit-v6"
+TOOLKIT_VERSION = "text-toolkit-v7"
 NAME_WORDS = 10  # a name prints at most this many words
 LABEL_WORDS = 3  # a price line's label prints at most this many words
 LOOK_BACK = 4  # blocks before a price line searched for its name
 BADGE_REPEATS = 3  # a short text printed this often on the page is a badge, not a name
+NEAREST_MARGIN = 3  # (v7) the order vote needs at least this many more prose firsts than lasts
+CHROME_PRICES = 3  # (v7) price blocks only in chrome, at least this many: the menu is there
+OPTION_RUNS = 3  # (v7) a label printed in this many listed runs is an option, not a dish
 SHORT_HEADING_WORDS = 4  # an unpriced line this short, named by no proposal, reads as a heading
 _ALPHA = re.compile(r"[^\W\d_]")
+_DIGIT = re.compile(r"\d")
+_NUMBERED = re.compile(r"^(?:#?\d+[a-z]?|[a-z]{1,2}\d+)[.):]\s+", re.I)  # "1. ", "A5: ", "#3) "
 _TRIM = " \t.·•…-–—|:$€£,/*()[]"
 _SENTENCE_END = re.compile(r"[.!?]\s*$")
 # size, unit and serving words: a lone "Small 8" line is a variant, "Nachos 12" a dish
@@ -62,6 +89,7 @@ _SIZE = re.compile(
     r"\d+\s*(?:\"|in|inch|oz|pc|pcs|pieces?|lb|lbs|ct)?)\.?\s*)+$",
     re.I,
 )
+_EACH = re.compile(r"^(?:each|ea)\.?$", re.I)
 _CUT = re.compile(r"\s(?:w/|with\b|-|–|—|:|•|\()|[,(:•]")
 
 
@@ -143,6 +171,12 @@ _NOTE = re.compile(
     r"|\b(?:for|an|at|of|from|to|the|a|add|and|or|with)$|[+#]$",
     re.I,
 )
+# (v7) a lead-in ("Nutritional Info:") or a nutrition fact ("Protein: 18g", "Calories 450")
+_LEAD_IN = re.compile(
+    r":\s*$|^\W*(?:calories|cals?|kcal|fat|saturated fat|trans fat|carbs?|carbohydrates|protein|"
+    r"sodium|sugars?|fiber|cholesterol)\b\s*:?\s*\d",
+    re.I,
+)
 # image and control text glued to a name: "Ceviche photo"
 _ALT = re.compile(r"\s+(?:photo|image|picture|icon|logo|thumbnail)$", re.I)
 _FUNCTION = re.compile(r"\b(?:on|the|with|and|of|in|our|your|a|an|to|served|topped|tossed)\b", re.I)
@@ -176,8 +210,52 @@ def _descriptive(prefix: str) -> bool:
     )
 
 
+def _class_token(token: str) -> str:
+    """(v7) A class token without its instance suffix: trailing ``-``/``_`` parts holding a
+    digit are dropped ("kt-adv-heading131_19dca6-08" -> "kt-adv-heading131"); a token with no
+    separator is kept whole (hashed names such as "sOQ8RRu" are shared by a layout's blocks)."""
+    while True:
+        head, sep, tail = max(token.rpartition("-"), token.rpartition("_"), key=lambda p: len(p[0]))
+        if not sep or not head or not _DIGIT.search(tail):
+            return token
+        token = head
+
+
+def _header(block: Block) -> bool:
+    """(v7) A heading line or a table header cell."""
+    return block.heading or block.tag == "th"
+
+
 def _signature(block: Block) -> tuple[str, str]:
-    return block.tag, block.classes
+    return block.tag, " ".join(_class_token(t) for t in block.classes.split())
+
+
+def _section_titles(blocks: Sequence[Block], toks: Sequence[Sequence[PriceToken]]) -> list[bool]:
+    """(v7) Per block: a header (heading line or table header cell) whose signature heads a
+    section, not an item. Each header's span runs to the next header of its signature; a
+    signature whose spans hold two or more price runs at the median is a section title's
+    ("BREAKFAST SIDES" over its list), one an item's ("Tuna (Maguro)*" over its prices)."""
+    by_sig: dict[tuple[str, str], list[int]] = defaultdict(list)
+    for i, b in enumerate(blocks):
+        if _header(b) and not b.in_chrome and not toks[i]:
+            by_sig[_signature(b)].append(i)
+    starts = [
+        i
+        for i, b in enumerate(blocks)
+        if toks[i] and not b.in_chrome and not (i and toks[i - 1] and not blocks[i - 1].in_chrome)
+    ]
+    out = [False] * len(blocks)
+    for at in by_sig.values():
+        # adjacent headers of one signature are one header (a table's header row)
+        heads = [i for k, i in enumerate(at) if not k or at[k - 1] != i - 1]
+        spans = [
+            sum(1 for s in starts if a < s < b)
+            for a, b in zip(heads, [*heads[1:], len(blocks)], strict=True)
+        ]
+        if sorted(spans)[len(spans) // 2] >= 2:
+            for i in at:
+                out[i] = True
+    return out
 
 
 def _level(block: Block) -> int:
@@ -187,10 +265,81 @@ def _level(block: Block) -> int:
     return 6 if block.heading else 7
 
 
+def _prose(text: str) -> bool:
+    """A text that reads as a description rather than a dish name: descriptive, a sentence, or
+    opening in lower case ("comes with homemade sauce", "homemade with love!")."""
+    t = _NUMBERED.sub("", text.strip(_TRIM)).strip(_TRIM)
+    return _descriptive(t) or t[:1].islower() or bool(_SENTENCE_END.search(text.strip()))
+
+
+def _cased(text: str) -> bool:
+    """Prints letters with case, so ``_prose`` can judge it ("春卷" cannot be judged)."""
+    return any(c.isupper() or c.islower() for c in text)
+
+
+def _price_windows(
+    blocks: Sequence[Block],
+    toks: Sequence[Sequence[PriceToken]],
+    lines: Sequence[object],
+    window: Callable[[int, int], list[int]],
+) -> list[list[int]]:
+    """The name candidates before each run of price lines (one window per run)."""
+    out = []
+    prev = -1
+    for i, b in enumerate(blocks):
+        if not toks[i] or b.in_chrome:
+            continue
+        if lines[i] is not None and prev != i - 1:
+            out.append(window(i, prev))
+        prev = i
+    return out
+
+
+def _name_signature(
+    blocks: Sequence[Block],
+    toks: Sequence[Sequence[PriceToken]],
+    lines: Sequence[object],
+    window: Callable[[int, int], list[int]],
+) -> tuple[str, str] | None:
+    """(v7) The page's name signature: of the signatures printed before at least half as many
+    price lines as the most common one, the one whose texts read least like descriptions
+    (then the shorter, then the more common).
+
+    v6 took the signature printed right before price lines, which on name / description /
+    price layouts is the description's.
+    """
+    windows: Counter[tuple[str, str]] = Counter()
+    texts: dict[tuple[str, str], list[str]] = defaultdict(list)
+    for cands in _price_windows(blocks, toks, lines, window):
+        seen = set()
+        for j in cands:
+            s = _signature(blocks[j])
+            texts[s].append(blocks[j].text)
+            seen.add(s)
+        windows.update(seen)
+    if not windows:
+        return None
+    top = max(windows.values())
+    common = [s for s, n in windows.items() if n * 2 >= top]
+
+    def score(s: tuple[str, str]) -> tuple[float, float, int]:
+        ts = texts[s]
+        return (
+            sum(_prose(t) for t in ts) / len(ts),
+            sum(_words(t) for t in ts) / len(ts),
+            -windows[s],
+        )
+
+    return min(common, key=score)
+
+
 @dataclass(frozen=True, slots=True)
 class Scan:
     proposals: list[Proposal]
     out_of_scope: frozenset[int]  # (v6) indices of price blocks inside a wine section
+    # (v7) indices of the price blocks the self-check counts: outside chrome (or in it, when
+    # the page prints its prices only there) and not out of scope
+    scope: frozenset[int]
 
 
 def _wine_blocks(
@@ -222,9 +371,19 @@ def propose(blocks: Sequence[Block]) -> list[Proposal]:
     return scan(blocks).proposals
 
 
+def _chrome_prices(blocks: Sequence[Block], toks: Sequence[Sequence[PriceToken]]) -> list[Block]:
+    """(v7) A page printing no price outside chrome but CHROME_PRICES or more inside it (each
+    price a ``<button>``) has its menu there: those price blocks are read as content."""
+    priced = [i for i, t in enumerate(toks) if t]
+    if any(not blocks[i].in_chrome for i in priced) or len(priced) < CHROME_PRICES:
+        return list(blocks)
+    return [replace(b, in_chrome=False) if toks[i] else b for i, b in enumerate(blocks)]
+
+
 def scan(blocks: Sequence[Block]) -> Scan:
-    """The page's proposals and the price blocks out of the toolkit's scope."""
+    """The page's proposals and the price blocks in and out of the self-check's scope."""
     toks = price_tokens(list(blocks))
+    blocks = _chrome_prices(blocks, toks)
     texts = Counter(b.text.strip().casefold() for b in blocks)
     badge = [
         _words(b.text) <= LABEL_WORDS and texts[b.text.strip().casefold()] >= BADGE_REPEATS
@@ -240,24 +399,57 @@ def scan(blocks: Sequence[Block]) -> Scan:
             and not badge[i]
             and _name_like(b.text)
             and not _NOTE.search(b.text.strip(_TRIM))
+            and not _LEAD_IN.search(b.text)
         )
 
-    # the page's name signature: names printed right before their price line
-    sig = Counter(
-        _signature(blocks[i - 1]) for i in range(1, len(blocks)) if lines[i] and candidate(i - 1)
-    )
-    name_sig = sig.most_common(1)[0][0] if sig else None
+    section_title = _section_titles(blocks, toks)
 
-    def look_back(i: int, prev_price: int) -> int | None:
-        cands = [j for j in range(max(prev_price + 1, i - LOOK_BACK), i) if candidate(j)]
+    def window(i: int, prev_price: int) -> list[int]:
+        """Name candidates for a price at block i, back to the previous price; (v7) a section
+        title is no item's name."""
+        cands = [
+            j
+            for j in range(max(prev_price + 1, i - LOOK_BACK), i)
+            if candidate(j) and not section_title[j]
+        ]
         # the name printed twice (image alt, then heading): keep its last copy
         cands = [
             j for j in cands if not any(blocks[k].text == blocks[j].text for k in cands if k > j)
         ]
+        if prev_price < 0:
+            return cands
+        # (v7) the previous item's name printed again after its price is an echo, not a name
+        before = {
+            blocks[k].text.strip().casefold()
+            for k in range(max(0, prev_price - LOOK_BACK), prev_price)
+        }
+        return [j for j in cands if blocks[j].text.strip().casefold() not in before]
+
+    name_sig = _name_signature(blocks, toks, lines, window)
+    # (v7) two candidates of the name signature before one price: the page's names are the
+    # first (name / description / price) or the last (name / price / description: the window
+    # opens on the previous item's description); the position that reads less like prose
+    pairs = [
+        typed
+        for typed in (
+            [j for j in cands if _signature(blocks[j]) == name_sig]
+            for cands in _price_windows(blocks, toks, lines, window)
+        )
+        if len(typed) > 1 and _cased(blocks[typed[0]].text) and _cased(blocks[typed[-1]].text)
+    ]
+    margin = sum(_prose(blocks[t[0]].text) for t in pairs) - sum(
+        _prose(blocks[t[-1]].text) for t in pairs
+    )
+    nearest = margin >= max(NEAREST_MARGIN, len(pairs) / 4)
+
+    def look_back(i: int, prev_price: int) -> int | None:
+        cands = window(i, prev_price)
         if not cands:
             return None
         typed = [j for j in cands if _signature(blocks[j]) == name_sig]
-        return typed[0] if typed else cands[-1]
+        if typed:
+            return typed[-1] if nearest else typed[0]
+        return cands[-1]
 
     def inline(i: int, prev_price: int) -> list[OutputRow]:
         block = blocks[i]
@@ -277,6 +469,13 @@ def scan(blocks: Sequence[Block]) -> Scan:
             name, row_block = own, block.id
         else:
             return []
+        # (v7) a later price led by words that are no short label: the block prints several
+        # items ("Drip 3.5 / 4.25 | Pour Over mkt | Iced Coffee 4.5"), not one with variants
+        if any(
+            _ALPHA.search(lab) and (_words(lab) > LABEL_WORDS or _NOTE.search(lab))
+            for lab in labels[1:]
+        ):
+            return []
         rows = []
         for tok, label in zip(ordered, labels, strict=True):
             ok = _ALPHA.search(label) and _words(label) <= LABEL_WORDS and not _NOTE.search(label)
@@ -295,6 +494,27 @@ def scan(blocks: Sequence[Block]) -> Scan:
         pairs = lines[k] or []
         lead = _segments(blocks[k], toks[k])[0].strip(_TRIM) != ""
         return lead and len(pairs) == 1 and bool(pairs[0][1]) and not _SIZE.match(pairs[0][1])
+
+    # (v7) labels of listed runs, by the number of runs printing them: options ("Tofu",
+    # "Shrimp") recur under item after item, dishes do not
+    runs_of: Counter[str] = Counter()
+    k = 0
+    while k < len(blocks):
+        if lines[k] is None:
+            k += 1
+            continue
+        end = k
+        while end + 1 < len(blocks) and lines[end + 1] is not None:
+            end += 1
+        if end > k and all(_listed(m) for m in range(k, end + 1)):
+            runs_of.update({(lines[m] or [])[0][1].casefold() for m in range(k, end + 1)})
+        k = end + 1
+
+    def options(run: list[int]) -> bool:
+        """A listed run whose labels mostly recur in OPTION_RUNS or more runs: options."""
+        return 2 * sum(
+            runs_of[(lines[m] or [])[0][1].casefold()] >= OPTION_RUNS for m in run
+        ) >= len(run)
 
     out: list[Proposal] = []
     section = ""
@@ -319,7 +539,7 @@ def scan(blocks: Sequence[Block]) -> Scan:
             prev_price = i
             i += 1
             continue
-        if len(run) > 1 and all(_listed(k) for k in run):
+        if len(run) > 1 and all(_listed(k) for k in run) and not options(run):
             # "Sausage & Egg 4.00" lines under a heading: each label is a dish, not a size
             for k in run:
                 out.extend(Proposal("inline", k, r, section) for r in inline(k, k - 1))
@@ -327,7 +547,9 @@ def scan(blocks: Sequence[Block]) -> Scan:
             i = run[-1] + 1
             continue
         j = look_back(i, prev_price)
-        if j is not None:
+        # (v7) a price for each of several items ("3.75 EACH" over "BACON | SAUSAGE | HAM")
+        # names none of them: left to the fallback
+        if j is not None and not any(_EACH.match(lab) for k in run for _, lab in lines[k] or []):
             name = _clean(blocks[j].text)
             for k in run:
                 for tok, label in lines[k] or []:
@@ -355,12 +577,16 @@ def scan(blocks: Sequence[Block]) -> Scan:
     ]
     index = {b.id: i for i, b in enumerate(blocks)}
     wine = _wine_blocks(blocks, toks, {index[p.row.block] for p in out})
+    out_of_scope = frozenset(
+        i for i, w in enumerate(wine) if w and toks[i] and not blocks[i].in_chrome
+    )
     return Scan(
         [
             Proposal(p.process, p.block_index, p.row, wine[index[p.row.block]] or p.section)
             for p in kept
         ],
-        frozenset(i for i, w in enumerate(wine) if w and toks[i] and not blocks[i].in_chrome),
+        out_of_scope,
+        frozenset(i for i, t in enumerate(toks) if t and not blocks[i].in_chrome) - out_of_scope,
     )
 
 
