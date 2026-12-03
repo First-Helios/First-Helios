@@ -11,6 +11,7 @@ from packages.helios_parsing import page_structure as ps
 from packages.helios_parsing import text_toolkit as tk
 from packages.helios_parsing.dom_sections import placed_blocks
 from packages.helios_parsing.output import OutputRow
+from packages.helios_parsing.page_template import llm_stream
 from packages.helios_parsing.prices import price_tokens
 from packages.helios_parsing.validator import Verdict, column_label, split_column_label
 
@@ -167,3 +168,20 @@ def reconcile_records(
         for p in base
         if (by_anchor.get((p.row.block, p.row.name, p.row.price), ""), p.row.price) not in targets
     ] + records
+
+
+def replay_variants(blocks: list[Block], html: str) -> dict[str, list[tk.Proposal]]:
+    """Build the alternative streams for one offline benchmark page."""
+    base = tk.propose(blocks)
+    initial = llm_stream(blocks, [tk.as_output(base)], html)
+    accepted = [v for v in initial.validation.verdicts if v.decision == "accept"]
+    variants = alternatives(blocks, html, base, accepted)
+    record_rows = variants["records"][len(base) :]
+    reconciled = reconcile_records(blocks, base, record_rows, accepted)
+    english = adjacent_english(blocks, variants["bilingual"])
+    translations = dict(zip(base, english, strict=True))
+    variants["v5"] = base
+    variants["reconciled"] = reconciled
+    variants["english"] = english
+    variants["combined"] = [translations.get(p, p) for p in reconciled]
+    return variants
