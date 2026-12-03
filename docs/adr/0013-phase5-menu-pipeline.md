@@ -1,7 +1,7 @@
 # ADR-0013: Phase 5 menu pipeline — page classifier, on-device LLM extraction, validator
 
-**Status:** Accepted 2026-09-29 (owner, session P5-0), as amended by Amendments 1–37, each with
-its own status below (30 accepted in part; 32 not adopted).
+**Status:** Accepted 2026-09-29 (owner, session P5-0), as amended by Amendments 1–38, each with
+its own status below (30 accepted in part; 32 not adopted; 38 proposed).
 The page classifier parts were accepted earlier the same day (session S6d;
 [Amendment 1](#amendment-1-2026-09-29-page-classifier-accepted-early-rendering-decision)).
 Rendering for discovery was built in session S6f and open question 3 decided
@@ -3560,3 +3560,191 @@ and page-level reuse handled those with no model call.
   than fresh-vs-fresh.
 - **Q4:** a count in the extraction report only; no method-version marker. Revisit if the Q3
   gate shows reused answers differing beyond the noise floor.
+
+## Amendment 38 (2026-12-03, proposed): toolkit-first extraction on new pages
+
+**Status: Proposed 2026-12-03 (session P8-39), for owner review. Nothing is built or wired
+into production.**
+
+Records (every figure below, the scripts):
+
+- [2026-12-02-text-first-benchmark.md](../reviews/2026-12-02-text-first-benchmark.md): the
+  toolkit and the cascade, dev and scale;
+- [2026-12-03-text-first-heldout.md](../reviews/2026-12-03-text-first-heldout.md): blind
+  held-out, P8-38; the owner chose t = 0.25;
+- [2026-12-03-text-first-precision.md](../reviews/2026-12-03-text-first-precision.md):
+  text-toolkit-v7, P8-39.
+
+**The gap.** Every page due for extraction sends all its chunks to the model: 7.5 on average,
+about 90 s each on the Pi's CPU (Amendment 37). The deterministic text toolkit
+(`packages/helios_parsing/text_toolkit.py`, `text-toolkit-v7`) reads name / price pairs from
+the page's blocks, with standard library code and no model.
+
+- It takes 0.25 s per page (median, one laptop core).
+- It reports which price blocks it claimed. Its rows go through the same validator as the
+  model's.
+- The chunks whose price blocks it left unclaimed go to the model. This is the **cascade**.
+
+**Measured.** All figures are at t = 0.25, with page-clustered 95 % intervals. Dev was tuned
+on. The held-out draw is spent: it was a blind check of v6, and only a regression check for
+v7.
+
+| | Usable prices | Accepted-price precision | §8 price accuracy | §8 item recall | Chunks sent |
+|---|---|---|---|---|---|
+| Dev, LLM (every chunk, today) | 0.826 | 0.886 | 0.991 | 0.921 | 100 % |
+| Dev, toolkit alone | 0.834 | 0.906 | 0.984 | 0.809 | 0 % |
+| **Dev, cascade (330 pages)** | **0.869** [0.843, 0.894] | **0.893** | 0.985 | **0.863** | **23.4 %** |
+| Held-out, LLM | 0.907 | 0.887 | 0.990 | 0.914 | 100 % |
+| **Held-out, cascade v7 (32 pages)** | **0.927** [0.882, 0.965] | **0.904** | 0.989 | **0.867** [0.797, 0.925] | **31.5 %** (19.3 % without one outlier page) |
+| Scale, cascade (2,805 stored texts, against the LLM) | finds 0.896 of the LLM's prices | | | | **18.1 %**; 52.9 % of texts send none |
+
+- Cascade minus the LLM on usable prices: dev +0.043 [+0.030, +0.058], held-out
+  +0.020 [−0.002, +0.051].
+- Precision is the same as the LLM's or better.
+- §8 price accuracy (≥ 0.98) passes.
+- **§8 item recall (≥ 0.85) passes only narrowly** (Q4).
+
+### Proposal
+
+1. **The text route for new and changed pages.** For a page `due_pages` finds `new` or
+   `changed`:
+   1. **Toolkit and self-check.** Run `text_toolkit.scan(blocks)` and validate its rows alone
+      with `page_template.llm_stream`. A price block in `scan.scope` is *claimed* when an
+      accepted row's price evidence lies in it.
+   2. **Chunk rule.** Chunk as today (chunk-v2.3, unchanged). Send a chunk when at least
+      **t = 0.25** of its in-scope price blocks are unclaimed. A chunk with no in-scope price
+      block is never sent.
+   3. **Out of the self-check's scope:**
+      - chrome price blocks, unless the page prints prices only in chrome (three or more;
+        v7 rule 10);
+      - price blocks under a section the page titles as wine (v6; wine lists are out of
+        scope since Amendment 15).
+
+      Nothing else. The repeated-price-block rule (v7r) is not adopted: it fails the keep rule
+      on dev (precision record, Q1).
+   4. **Answers for sent chunks.** Each sent chunk is answered from the chunk-answer store
+      (Amendment 37, exact text as built in P8-25). Only a miss goes to the model.
+   5. **Interpretation.** The page is interpreted once, by
+      `llm_stream(blocks, [toolkit rows, *sent chunks' answers], html)`: [5b]–[5d], the
+      validator and the shaping are unchanged. That is one merged stream, the configuration
+      measured above. The `jsonld` stream is unchanged.
+2. **Its own extractor key and stream.**
+   - The **text extractor key** is `<toolkit version>;t=0.25;<LLM extractor key>`.
+   - **Page record.** The text route's page record lives under the key's own `OutputStore`
+     folder, in a new format (`menu-text-v1`). It holds:
+     - the toolkit version;
+     - t;
+     - the sent chunk indexes;
+     - each sent chunk's raw answer (`reused` as today when it came from the store).
+
+     The page replays with no model call, and `apps.menu_pipeline.evaluate` can score
+     production.
+   - **The LLM extractor key is unchanged** (model, prompt-v2.4, chunk-v2.3, segment-v2), so
+     every saved page answer and chunk answer stays valid. The chunk records of the model's
+     answers are written as today.
+   - **The stream** is a new source kind, `text` (Q2). Its `method_version` is
+     `<text extractor key>;<interpretation>`, built like the `llm` stream's.
+   - `due_pages` takes a page's latest head of kind `llm` or `text`:
+     - an `llm` head at the current `llm` method version stays up to date;
+     - a new or changed page is extracted by the text route;
+     - writing a `text` head withdraws the page's `llm` head in the same transaction, as the
+       rescore withdrawal does.
+3. **Saved answers carry over through the chunk rule.** A page whose text already has a
+   full saved answer (all 2,805 stored texts) uses only the saved answers of the chunks the
+   rule selects, with no model call.
+   - Using every saved answer is worse on dev: usable −0.004 [−0.016, +0.006], precision
+     −0.025 [−0.036, −0.014]. The model's rows on chunks the toolkit claimed add more errors
+     than prices.
+   - On the held-out draw it is +0.013 [−0.004, +0.027] usable and −0.014 [−0.034, +0.002]
+     precision (Q3).
+4. **The LLM spot check on toolkit-only pages.** A page that sends no chunk never meets the
+   model, so the self-check is its only guard. Each run:
+   - **Sample.** It samples **10 toolkit-only pages at random** (all of them if fewer) and
+     records the seed in the run report.
+   - **Extract.** Every chunk of those pages goes to the model (chunk-answer store first),
+     about 60 chunks, roughly 1.5 h on the Pi's CPU. The answers are saved as ordinary full
+     page records under the LLM key, so they feed chunk reuse and later measurement.
+   - **The written stream stays the cascade's.** The spot check changes no data.
+   - **Report** (in the extraction report), per page and pooled: the accepted prices that
+     "toolkit + every answer" has and the cascade lacks, as a share of the cascade's accepted
+     prices.
+     - Baseline at scale on toolkit-only texts: 2,169 added to 52,436 (0.041). The median
+       page is 0.04 short of the LLM, p90 0.51.
+   - **Trigger.** A pooled share **above 0.08** (twice the baseline) is a finding in the run
+     report, and the owner decides (t, or a toolkit change). Nothing changes automatically.
+   - **The monthly agent-labelled spot check** (Amendment 3, 10 pages) draws **half its pages
+     from toolkit-only pages**, so their precision is checked against labels, not only
+     against the model.
+5. **Versioning and cost.**
+   - **New dependencies: none.** The toolkit imports only the standard library and
+     `helios_parsing`.
+   - **Toolkit version bump.** A new toolkit version is a new text method version: every text
+     page is due again. The toolkit re-runs (seconds per page). Only chunks newly over t
+     with no saved chunk answer cost model time.
+   - **t is part of the key**, so changing it re-interprets in the same way.
+   - **Schema.** The `text` kind needs a migration of `ck_menu_page_kind`, plus `SourceKind`
+     (contracts, API schema) and `KIND_RANK` (Q2). It goes in its own PR on the reviewed
+     migration path.
+   - **The toolkit's Pi time is not measured.** Measure it on the Pi before the first Pi run
+     (speed tests belong on the Pi).
+
+### §8 gate
+
+§8 ships a pipeline version only after a held-out set not used to tune it.
+
+- v7 was tuned on dev.
+- The P8-38 draw is spent: its blind result was v6's, and v7 used it only as a regression
+  check.
+
+So the text route ships only after a **fresh blind draw**: seeded, about 35 pages from texts
+with saved answers, excluding the dev and P8-38 venues, labelled blind. It is scored with v7
+and t frozen, on:
+
+- §8 price accuracy (≥ 0.98);
+- §8 item recall (≥ 0.85);
+- usable prices, paired against the LLM on the same pages, recorded.
+
+The validator bars (catch rate, false rejects) are unchanged: the validator is unchanged.
+
+### Owner questions (Amendment 38)
+
+- **Q1. Adopt the text route for new and changed pages, at t = 0.25, behind the §8 gate
+  above?** Recommended: yes.
+- **Q2. The stream.**
+  - **A new source kind `text` (recommended).**
+    - The brief asked for the route's own stream, and the API's `source_kind` then tells a
+      reader which route produced a page.
+    - `due_pages` keeps old `llm` heads as they are.
+    - `dom` stays reserved for a purely deterministic parse (ADR-0005).
+    - Rank: `jsonld` 0, `dom` 1, `pdf` 2, **`text` 3**, `llm` 4. A page has only one of
+      `text` or `llm` live, so the rank matters only against other kinds.
+    - Costs a migration (stop-and-ask path).
+  - Or kind `llm` with the route marked only in `method_version`.
+    - No migration.
+    - But production rows from two routes look alike in the API.
+    - And `due_pages` must accept two method versions as current for one kind.
+- **Q3. Saved answers.**
+  - **Recommended:** pages with saved answers also take the chunk rule, so only the selected
+    chunks' saved answers are used. That is best on dev, with mixed held-out evidence.
+  - Or use every saved answer: more usable on the held-out draw (+0.013, inside the noise),
+    less precise on both sets.
+- **Q4. Item recall.**
+  - The cascade finds fewer gold items than the LLM: dev 0.863 against 0.921; held-out
+    0.867 [0.797, 0.925] against 0.914.
+  - The toolkit proposes rows only where it reads a price, so items without a usable price are
+    found only if their chunk is sent.
+  - Sending any chunk with an unclaimed block (t = 0) reaches only 0.880 (dev) at 42.8 % of
+    chunks. Most of the gap is in chunks the self-check calls fully claimed.
+  - **Recommended:** accept as is and gate on the fresh draw's item recall ≥ 0.85.
+  - If it fails, a toolkit change (rows for unpriced items under a section price) is the next
+    work, not a lower t.
+- **Q5. The fresh held-out draw** (size about 35 pages, seed recorded, dev and P8-38 venues
+  excluded). Recommended: yes, before any production run.
+- **Q6. The spot check:** 10 toolkit-only pages per run, every chunk sent, trigger above
+  0.08, and half of Amendment 3's monthly labelled sample from toolkit-only pages.
+  Recommended as written.
+- **Q7. Existing pages.**
+  - Re-interpreting the stored `llm` pages through the text route from their saved answers
+    costs no model calls: dev +0.043 usable, held-out +0.020, item recall −0.058.
+  - **Recommended:** new and changed pages first (this amendment). Existing pages only after
+    the §8 gate passes, as a separate go-ahead, since it rewrites laptop and Pi data.

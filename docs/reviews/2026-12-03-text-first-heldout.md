@@ -5,6 +5,12 @@ owner ruled on 2026-12-02 that the blind held-out comes before any precision wor
 toolkit skips the sections a page titles as wine, measured on dev and frozen before the draw.
 The LLM budget, the chunk threshold t, is open, and this held-out informs it.
 
+> **Correction (P8-39, 2026-12-03).** This record's cascade figures were scored with a
+> self-check that counted wine price blocks: `hoscore.py` loaded an older bench. Corrected,
+> v6 at t = 0.25 gets 0.915 usable, 0.894 precision and 31.1 % of chunks (not 0.922, 0.888
+> and 32.8 %). The toolkit-alone figures and the choice of t = 0.25 stand. See
+> [2026-12-03-text-first-precision.md](./2026-12-03-text-first-precision.md#a-scoring-correction-to-the-p8-38-held-out-record).
+
 **Answer, on 32 scorable held-out pages (1,369 gold prices), labelled blind, nothing tuned on
 them:**
 
