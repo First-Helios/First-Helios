@@ -1,0 +1,492 @@
+probe,set,venue_id,name,pflugerville,website,outcome_now,lever,detail,found_urls,home_words,home_prices,seconds
+A,random,13902,Boomerang's Gourmet Veggie & Meat Pies,,http://www.boomerangspies.com/,failed/no_menu_found,no menu content found,533 words,,533,0,11.1
+A,random,15519,Pizza Hut,,https://locations.pizzahut.com/tx/leander/1395-hwy-183?utm_medium=organic&utm_source=local&utm_campaign=yextpowerlistings&utm_content=website&utm_term=307744,failed/no_menu_found,off-site menu/order link,pizzahut.com,,1409,1,27.6
+A,random,20373,Jeni's Splendid Ice Creams,,https://jenis.com/scoop-shops/austin-triangle/,failed/no_menu_found,off-site menu/order link,rewards.jenis.com,,587,0,27.0
+A,random,20061,Firehouse Subs,,http://www.firehousesubs.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,17.5
+A,random,3348,Downtown Burgers South Park,,https://www.downtownburgersatx.com/,failed/no_menu_found,no menu content found,60 words,,60,0,12.4
+A,random,1422,Villarina Pasta and Fine Foods,,http://www.villarinas.com/,failed/no_menu_found,no menu content found,280 words,,280,0,19.1
+A,random,20721,Jefes Tacos,,http://jefesmex.com/,found,found now,pdf,http://jefesmex.com/images/menu.pdf,603,0,10.5
+A,random,3723,Little Texas Bistro,,https://www.littletexas.jp/,failed/no_menu_found,off-site menu/order link,kxan.com,,507,0,10.1
+A,random,9813,Carvel Ice Cream and Bakery,,http://www.carvel.com/,failed/no_menu_found,iframe only,googletagmanager.com,,420,0,21.0
+A,random,6399,Popeyes Louisiana Kitchen,,http://www.popeyes.com/,failed/no_menu_found,no menu content found,188 words,,188,0,23.1
+A,random,4773,La Placita,,https://la-placita-austin.hub.biz/,failed/http_403,site failure now,failed/http_403,,,,6.5
+A,random,16140,Baskin-Robbins,,http://baskinrobbins.com/,skipped/robots_unavailable,site failure now,skipped/robots_unavailable,,,,15.2
+A,random,13284,Tien Jin Chinese Restaurant,,http://www.tienjin.blogspot.com/,failed/no_menu_found,"homepage prints prices, verifier rejects",10 prices,,956,10,8.1
+A,random,13968,Whataburger,,https://locations.whataburger.com/tx/austin/2800-guadalupe-st.html/?utm_source=yextpages&utm_medium=locallistings&utm_campaign=yextpages,failed/no_menu_found,off-site menu/order link,"order.whataburger.com,whataburger.com",,734,6,8.3
+A,random,22911,Chuy's,,https://www.chuys.com/locations/tx/austin/austin-tx-north-lamar/6002,failed/no_menu_found,JS-only (needs render),homepage,,0,0,31.3
+A,random,7878,Terry Black's Barbecue,,https://www.terryblacksbbq.com/,found,found now,crawled,https://terryblacksbbq.com/austin#menu,57,0,12.0
+A,random,1329,Villa Fresh Italian Kitchen,,https://locations.villaitaliankitchen.com/en-us/tx/austin/2901-capitol-of-texas-hwy/,failed/no_menu_found,off-site menu/order link,"order.online,villaitaliankitchen.com",,340,0,7.0
+A,random,24117,Perry’s Steakhouse & Grille,,https://perryssteakhouse.com/locations/tx/austin/domain-northside/,failed/no_menu_found,"homepage prints prices, verifier rejects",25 prices,,17481,25,39.1
+A,random,26574,Latin America Market,,https://www.latinamericamarket.com/,failed/no_menu_found,no menu content found,461 words,,461,1,8.6
+A,random,342,Stanley's Farmhouse Pizza,,http://stanleysfarmhousepizza.com/,failed/no_menu_found,off-site menu/order link,shop.samsung.com,,2792,7,12.2
+A,random,13671,Conscious Kitchen Atx,,https://consciouskitchenatx.as.me/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,9.5
+A,random,801,Sesame Hill,,http://www.sesamehill.com/,failed/no_menu_found,no menu content found,4 words,,4,0,7.6
+A,random,14349,Ko Stop,,https://www.leftwingbar.com/,found,off-site menu/order link,postmates.com,;;,318,0,18.2
+A,random,5244,Lefty's Pizza Kitchen,,http://leftyspizzakitchen.com/,failed/no_menu_found,JS-only (needs render),homepage,,37,0,8.1
+A,random,9009,Central District Brewing,,http://centraldistrictbrewing.com/,failed/no_menu_found,off-site menu/order link,commerce.arryved.com,,793,0,17.2
+A,random,2436,The Little Darlin',,https://www.thelittledarlin.com/,failed/no_menu_found,JS-only (needs render),homepage,,43,0,18.4
+A,random,7632,Cantine,,http://cantineaustin.com/,failed/no_menu_found,JS-only (needs render),homepage,,21,0,8.1
+A,random,21468,Rodeo Night Club,,http://www.rodeonightclub.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,7.5
+A,random,24459,Al Demashqi Mediterranean Cuisine - Pflugerville,,https://www.aldemashqikabob.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,48.3
+A,random,5895,Tommy Want Wingy,,https://tommywantwingyatx.com/,failed/no_menu_found,no menu content found,91 words,,91,0,14.7
+A,random,17310,Bombay Walaa Chaat,,https://www.bombaywalaachaat.com/,failed/no_menu_found,off-site menu/order link,order.boons.io,,1030,0,9.9
+A,random,11013,Old Thousand,,https://oldthousandatx.com/?y_source=1_MjM1NDQyMjMtNTU5LWxvY2F0aW9uLndlYnNpdGU%3D,failed/no_menu_found,off-site menu/order link,"o.spoton.com,order.spoton.com",,519,0,8.7
+A,random,25665,Popeyes,yes,https://www.popeyes.com/store-locator/store/restaurant_84811,failed/no_menu_found,no menu content found,188 words,,188,0,2.9
+A,random,9450,Nova Hospitality Inc,,https://www.novatorshospitality.com/,failed/no_menu_found,no menu content found,212 words,,212,0,8.1
+A,random,11748,Pronto Italiano,,http://www.prontoitaliano.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,7.6
+A,random,28101,Summer Moon Coffee,,https://locations.summermooncoffee.com/locations/university-blvd-round-rock/,failed/no_menu_found,off-site menu/order link,"order.incentivio.com,order.summermoon.com,summermooncoffee.com",,377,0,7.9
+A,random,381,Papa John's Pizza,,https://locations.papajohns.com/united-states/tx/78737/austin/11601-us-highway-290?utm_source=facebook-store-pages&utm_medium=referral&y_source=1_MTA2OTA2MDgtNTU5LWxvY2F0aW9uLndlYnNpdGU%3D,failed/no_menu_found,off-site menu/order link,papajohns.com,,385,0,19.7
+A,random,26598,Pok E Jo's Smokehouse,,http://www.pokejos.com/,found,"pdf linked, not read",,;https://www.pokejos.com/s/PEJ_Catering-Menu-June2026.pdf,559,0,22.0
+A,random,24138,Moonie's Burger House,,http://mooniesburgerhouse.com/,failed/no_menu_found,no menu content found,222 words,,222,0,11.4
+A,random,5187,Smart Flour Foods,,https://www.smartflourfoods.com/,failed/no_menu_found,no menu content found,514 words,,514,0,7.0
+A,random,29043,Hari Hara Kshethram Canteen,,https://hariharakshethram.com/cafeteria/,failed/no_menu_found,"homepage prints prices, verifier rejects",13 prices,,691,13,27.6
+A,random,7764,Tapas Bravas,,https://tapasbravasaustin.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,7.6
+A,random,9876,Casa de Luz,,http://www.casadeluz.org/,failed/no_menu_found,no menu content found,484 words,,484,0,15.7
+A,random,16263,Village Inn Restaurant,,http://www.villageinnrestaurants.com/,failed/no_menu_found,no menu content found,4 words,,4,0,6.5
+A,random,3375,Whataburger,,https://locations.whataburger.com/tx/austin/9300-s-interstate-35-bldg-h.html/?utm_source=yextpages&utm_medium=locallistings&utm_campaign=yextpages,failed/no_menu_found,off-site menu/order link,"order.whataburger.com,whataburger.com",,772,6,1.6
+A,random,25557,Whataburger,,https://locations.whataburger.com/tx/austin/14310-n-interstate-35-ste-a.html/?utm_source=yextpages&utm_medium=locallistings&utm_campaign=yextpages,failed/no_menu_found,off-site menu/order link,"order.whataburger.com,whataburger.com",,773,6,2.3
+A,random,12543,Jack Allen's Kitchen,,http://www.jackallenskitchen.com/,failed/no_menu_found,"platform link, not verified",toasttab.com,,661,6,27.9
+A,random,855,Golden Chick,,https://locations.goldenchick.com/tx/austin/1056/,failed/no_menu_found,off-site menu/order link,"ezcater.com,goldenchick.com,order.online",,457,0,14.4
+A,random,28485,Modern Steel and Fence LLC,,https://modernsteelservices.com/,failed/no_menu_found,iframe only,"googletagmanager.com,maps.google.com",,2500,0,27.6
+A,random,10464,Representative Lloyd Doggett,,https://doggett.house.gov/,failed/no_menu_found,iframe only,googletagmanager.com,,674,0,8.6
+A,random,1392,Ruby Thai Kitchen,,http://www.irg168.com/rubythai.html,failed/no_menu_found,no menu content found,294 words,,294,0,6.9
+A,random,25851,Subway,,https://restaurants.subway.com/united-states/tx/hutto/4510-gattis-school-rd?utm_source=yext-other&utm_medium=local&utm_term=acq&utm_content=72816&utm_campaign=evergreen-2020&y_source=1_MTA1NjgzMTY1My00ODMtbG9jYXRpb24ud2Vic2l0ZQ%3D%3D,failed/no_menu_found,off-site menu/order link,"ezcater.com,subway.com",,507,4,24.7
+A,random,26283,Rr Restaurant Group Llc,,https://www.kiamierestaurants.com/,failed/no_menu_found,JS-only (needs render),homepage,,20,0,7.4
+A,random,7161,Freewheelin' Coffee,,https://www.freewheelincoffee.com/menu,failed/no_menu_found,no menu content found,91 words,,91,0,17.2
+A,random,29100,Pizza Hut Express,,https://locations.pizzahut.com/tx/bertram/2829-w-sh-29,failed/no_menu_found,off-site menu/order link,pizzahut.com,,561,0,1.6
+A,random,16425,Desi District - Cedar Park,,https://www.desidistrict.com/,failed/no_menu_found,"menu-named page prints prices, verifier rejects",24 https://www.desidistrict.com/menu,,663,1,11.7
+A,random,6132,Herbalife,,http://www.herbalife.com/,failed/no_menu_found,JS-only (needs render),candidate,,2417,0,33.8
+A,random,27690,Anthony’s Pizzeria,,http://www.orderpizzasonline.com/,failed/no_menu_found,no menu content found,76 words,,76,0,13.5
+A,random,20271,Polkadots Cupcake Factory,,http://www.polkadotscupcakefactory.com/,failed/no_menu_found,no menu content found,330 words,,330,0,24.5
+A,random,96,Trattoria Lisina,,https://resy.com/cities/driftwood-tx-tx/venues/trattoria-lisina?date=2024-06-25&seats=2,failed/no_menu_found,JS-only (needs render),homepage,,5,0,8.2
+A,random,15150,Riffline Roasters,,http://www.rifflineroasters.com/,failed/no_menu_found,JS-only (needs render),homepage,,38,0,18.3
+A,random,27279,Cinco Sentidos Tex Mex Restaurant,,https://cincosentidosrestaurant.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,7.6
+A,random,10068,Hard Rock Cafe,,http://www.hardrock.com/,failed/no_menu_found,off-site menu/order link,cafe.hardrock.com,,3557,4,11.2
+A,random,22554,Usta Kababgy Austin,,https://ustakababgy.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,81.5
+A,random,9177,Good Intentions,,https://pourchoicesaustin.com/good-intentions,failed/no_menu_found,no menu content found,244 words,,244,0,10.7
+A,random,27357,Via 313 Pizza,,https://locations.via313.com/locations/2111-north-interstate-highyway-35/,failed/no_menu_found,off-site menu/order link,"order.thanx.com,order.via313.com,via313.com",,345,0,14.8
+A,random,12939,B-b-q World Headquarters,,http://www.bbqworldheadquarters.com/,failed/no_menu_found,no menu content found,96 words,,96,0,14.7
+A,random,16311,La Tapatia Taqueria Cedar Park,,http://latapatiamexcafe.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,7.6
+A,random,7197,Thai-Licious,,http://www.thailiciousaustin.com/,failed/http_403,site failure now,failed/http_403,,,,14.1
+A,random,18846,Catfish Parlour,,http://www.catfishparlour.com/,failed/no_menu_found,iframe only,googletagmanager.com,,452,0,24.6
+A,random,20337,Feral Pizza,,http://www.feralpizza.com/,failed/no_menu_found,no menu content found,1379 words,,1379,0,11.5
+A,random,12279,Red Lotus Asian Grille,,http://www.redlotusasiangrille.com/,failed/no_menu_found,no menu content found,336 words,,336,0,16.6
+A,random,14118,JAX Neighborhood Cafe,,http://www.youtube.com/jaxjointatx,failed/no_menu_found,JS-only (needs render),homepage,,14,0,15.5
+A,random,29586,KFC,,https://locations.kfc.com/tx/georgetown/500-w-morrow,failed/no_menu_found,off-site menu/order link,kfc.com,,1512,1,7.1
+A,random,19479,Patrizi's,,http://patrizis.com/,failed/no_menu_found,no menu content found,610 words,,610,0,13.1
+A,random,9285,Imperia,,http://imperia-austin.com/,failed/no_menu_found,JS-only (needs render),homepage,,35,0,8.5
+A,random,21627,Casa Brasil Coffees,,https://www.youtube.com/@casabrasilcoffees,failed/no_menu_found,JS-only (needs render),homepage,,14,0,1.4
+A,random,1596,Giovannis Pizza Stand,,https://giovannispizzastandtx.com/,found,found now,homepage,https://giovannispizzastandtx.com/,1210,57,12.5
+A,random,21057,Mi Casa Es Tu Casa,,https://micasastucasa.com/,failed/no_menu_found,no menu content found,511 words,,511,0,27.1
+A,random,26232,Wingstop,,https://www.wingstop.com/location/wingstop-26-round-rock-tx-78664/menu?y_source=1_NTUyMDc0ODgtNTU5LWxvY2F0aW9uLndlYnNpdGU%3D,failed/no_menu_found,JS-only (needs render),homepage,,0,0,10.6
+A,random,1824,Taqueria La Tapatia,,https://laescondidacelebrationcenter.com/,failed/no_menu_found,no menu content found,753 words,,753,1,10.2
+A,random,15603,PJ's Coffee,,https://locations.pjscoffee.com/tx/leander/coffee-shop-tx0039.html,failed/no_menu_found,off-site menu/order link,"orders.pjscoffee.com,pjscoffee.com",,769,1,32.8
+A,random,16260,IHOP,,https://restaurants.ihop.com/en-us/tx/cedar-park/breakfast-800-east-whitestone-blvd-3025,failed/no_menu_found,off-site menu/order link,ihop.com,,1608,0,44.8
+A,random,16641,Twin Panda,,https://grubhub.com/restaurant/Twin-Panda-9231-W-Parmer-Ln-Ste-101-Austin/333025,failed/no_menu_found,JS-only (needs render),homepage,,1,0,5.8
+A,random,12492,Flora Coffee & Culture,,http://floracoffee.co/,failed/no_menu_found,no menu content found,763 words,,763,3,11.4
+A,random,19716,Tsuke Edomae,,http://www.tsukeedo.com/,failed/no_menu_found,iframe only,youtube.com,,449,0,11.5
+A,random,7170,Las Palmas,,https://www.laspaletasnashville.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,7.7
+A,random,19422,SoCo Ginger Beer,,https://www.socogingerbeer.com/,failed/no_menu_found,no menu content found,99 words,,99,0,6.9
+A,random,18453,FALAFEL N' More,,https://www.falafelnmoretx.com/?utm_source=bing&utm_medium=websiteurl&utm_campaign=search,failed/no_menu_found,"homepage prints prices, verifier rejects",22 prices,,959,22,12.7
+A,random,17643,Hwy 183 & Discovery,,https://locations.whataburger.com/tx/cedar-park/500-n-bell-blvd.html,failed/no_menu_found,off-site menu/order link,"order.whataburger.com,whataburger.com",,777,6,0.6
+A,random,28596,Coming Soon - Chipotle Mexican Grill,,https://locations.chipotle.com/tx/georgetown/1312-w-university-ave,failed/no_menu_found,off-site menu/order link,"catering.chipotle.com,chipotle.com",,628,0,22.3
+A,random,24972,Armadillo Coffee Roasters,,http://www.armadilloroasters.com/,failed/no_menu_found,"homepage prints prices, verifier rejects",83 prices,,3460,83,25.2
+A,random,684,Mariachis Tacos,,https://www.tiktok.com/@mariachistacosatx?_r=1&_t=ZS-93qILEEgeMH,failed/no_menu_found,JS-only (needs render),homepage,,0,0,24.4
+A,random,24780,Connor's Creamery,,https://connorscreamery.com/,failed/no_menu_found,no menu content found,444 words,,444,0,8.7
+A,random,126,A.T. Eatz Burger Joint,,http://www.ateatzburgerjoint.com/,found,found now,homepage,https://www.ateatzburgerjoint.com/,565,23,11.8
+A,random,23316,Pho Hong,,http://pho-hoang.com/,failed/no_menu_found,off-site menu/order link,order.online,,385,0,10.4
+A,random,23784,E Parmer Ln & Dessau Rd,,https://locations.whataburger.com/tx/austin/1719-e-parmer-ln.html,failed/no_menu_found,off-site menu/order link,"order.whataburger.com,whataburger.com",,785,6,0.4
+A,random,11097,"Dandelion Cafe, Llc",,https://www.dandelioncafe.com/,skipped/robots_unavailable,site failure now,skipped/robots_unavailable,,,,0.2
+A,random,8373,Counter Cafe,,http://countercafe.com/,failed/no_menu_found,JS-only (needs render),candidate,,186,0,11.1
+A,random,26118,Arepitas (round Rock),,https://arepitasusa.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,80.9
+A,random,411,Via 313 Pizza,,https://locations.via313.com/locations/12005-us-290,failed/no_menu_found,off-site menu/order link,"order.thanx.com,order.via313.com,via313.com",,350,0,3.9
+A,random,22908,Ptp Turbo Blankets,,https://www.ptpturboblankets.com/,failed/no_menu_found,iframe only,"facebook.com,youtube.com",,978,0,12.9
+A,random,11898,Graveyard Point Icehouse,,http://www.gypicehouse.com/,failed/no_menu_found,no menu content found,111 words,,111,0,19.1
+A,random,28479,Golden Chick,,https://locations.goldenchick.com/tx/georgetown/1013/,failed/no_menu_found,off-site menu/order link,"ezcater.com,goldenchick.com,order.online",,467,0,2.6
+A,random,6828,Cow Bells,,http://www.cowbells512.com/,found,found now,homepage,http://www.cowbells512.com/,1049,24,6.7
+A,random,22188,Empanada Mia,,https://grubhub.com/restaurant/Empanada-Mia-8370-Jamestown-Dr-Austin/318037,failed/no_menu_found,JS-only (needs render),homepage,,1,0,0.4
+A,random,3528,Krispy Krunchy Chicken,,https://locations.krispykrunchy.com/tx/buda/2335-main-st,failed/no_menu_found,off-site menu/order link,"krispykrunchy.com,order.krispykrunchy.com",,836,1,9.8
+A,random,26592,Mama Hono Tropical foods & beverages,,https://mamahono.com/,failed/no_menu_found,"menu-named page prints prices, verifier rejects",15 https://mamahono.com/product-category/drinks-beverages/,,699,7,44.4
+A,random,5304,Austin Sonics,,http://www.austinsonics.com/,failed/no_menu_found,off-site menu/order link,apps.apple.com,,230,1,23.7
+A,random,4347,Benny's Texas Bar-B-Que,,http://bennystexasbar-b-que.com/,failed/no_menu_found,no menu content found,41 words,,41,0,8.0
+A,random,17184,Taqueria Guadalajara,,http://taqueria-guadalajara.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,7.6
+A,random,3123,Pizza Hut Express,,https://locations.pizzahut.com/tx/austin/500-farm-to-market-1626,failed/no_menu_found,off-site menu/order link,pizzahut.com,,565,0,1.4
+A,random,3300,Lw Southpark Inc,,https://www.carinos.com/,failed/no_menu_found,no menu content found,157 words,,157,0,10.2
+A,random,26805,Pizza Takeout & Delivery,,https://locations.papamurphys.com/tx/round-rock/1700-east-palm-valley-boulevard,failed/no_menu_found,off-site menu/order link,papamurphys.com,,1308,4,9.1
+A,random,18096,The Oasis On Lake Travis,,https://www.oasis-austin.com/,failed/no_menu_found,"menu-named page prints prices, verifier rejects",16 https://www.oasis-austin.com/spillover/proto/oasis-austin/images/gallery/home/the-oasis-brunch-plate-and-cocktail.webp,,645,0,9.5
+A,random,21084,Local Slice II,,http://local-slice.com/home.html,failed/no_menu_found,no menu content found,54 words,,54,0,6.8
+A,random,6792,Little Brother Coffee & Kolaches,,https://www.littlebrotherbar.com/s-congress,failed/no_menu_found,no menu content found,170 words,,170,0,11.9
+A,random,28059,South Flo Pizza,,https://www.heb.com/static-page/south-flo-pizza,failed/no_menu_found,JS-only (needs render),homepage,,0,0,7.7
+A,random,7839,Tiny House Coffee,,http://tinyhousecoffeeroasters.com/,failed/no_menu_found,no menu content found,673 words,,673,6,15.5
+A,random,28449,Kilwins Ice Cream - Chocolate - Fudge,,https://www.kilwins.com/pages/stores-near-me-georgetown-tx-78626-0213,failed/no_menu_found,"homepage prints prices, verifier rejects",10 prices,,1628,10,23.3
+A,random,7614,Merit Coffee,,https://meritcoffee.com/,failed/no_menu_found,off-site menu/order link,order.meritcoffee.com,,853,8,15.0
+A,random,9948,Black Sheep Coffee Austin,,https://blacksheepcoffee.co.uk/blogs/locations/little-elm-university-drive,failed/no_menu_found,off-site menu/order link,leavetheherdbehind.com,,231,0,15.5
+A,random,29070,Pizza Hut Express,,https://locations.pizzahut.com/tx/bertram/107-castleberry-court,failed/no_menu_found,off-site menu/order link,pizzahut.com,,557,0,1.2
+A,random,36,Greater Goods Roasting Co.,,https://greatergoodsroasting.com/,failed/no_menu_found,"homepage prints prices, verifier rejects",18 prices,,649,18,13.8
+A,random,18774,Parmer & McNeil,,https://locations.whataburger.com/tx/austin/6301-w-parmer-ln-bldg-3.html,failed/no_menu_found,off-site menu/order link,"order.whataburger.com,whataburger.com",,780,6,0.5
+A,random,5697,El Michoacano Mexican Restaurant,,http://www.elmichoacano.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,7.6
+A,random,29490,Sharpy Creations Llc,,https://poppyquiltnsew.com/,failed/no_menu_found,"homepage prints prices, verifier rejects",11 prices,,1354,11,20.3
+A,random,19200,Luxe Sweets,,https://www.lpaustin.com/,failed/no_menu_found,"platform link, not verified",squareup.com,,67,0,12.3
+A,random,10410,Sophia's,,http://sophiasaustin.com/,failed/no_menu_found,no menu content found,4 words,,4,0,6.5
+A,random,8226,Nadc Burger,,http://www.idlehandsaustin.com/,failed/http_403,site failure now,failed/http_403,,,,18.7
+A,random,1524,Chinatown Westlake,,http://www.austinchinatown.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,7.6
+A,random,1734,The Golden Goose,,http://www.thegooseaustin.com/,failed/no_menu_found,JS-only (needs render),candidate,,87,0,13.3
+A,random,3996,Via 313 Pizza,,https://locations.via313.com/locations/19230-ih-35/,failed/no_menu_found,off-site menu/order link,"order.thanx.com,order.via313.com,via313.com",,348,0,2.7
+A,random,20661,Cameron & Hwy 290,,https://locations.whataburger.com/tx/austin/6106-cameron-rd.html,failed/no_menu_found,off-site menu/order link,"order.whataburger.com,whataburger.com",,729,6,0.4
+A,random,7608,Odd Duck,,http://oddduckaustin.com/,found,found now,homepage,https://www.oddduckaustin.com/,475,3,9.9
+A,random,22692,Popeyes,,https://www.popeyes.com/store-locator/store/restaurant_82107,failed/no_menu_found,no menu content found,188 words,,188,0,3.0
+A,random,10677,Clark's Oyster Bar - Austin,,http://www.clarksoysterbar.com/,failed/no_menu_found,JS-only (needs render),homepage,,19,0,10.7
+A,random,20478,Jollofland,,https://jollofland.getbento.com/online-ordering,failed/no_menu_found,JS-only (needs render),homepage,,44,0,8.9
+A,random,1806,Taqueria Jefes,,http://star.com/,failed/no_menu_found,no menu content found,321 words,,321,0,11.4
+A,random,23781,Whataburger,,https://locations.whataburger.com/tx/austin/1719-e-parmer-ln.html/?utm_source=yextpages&utm_medium=locallistings&utm_campaign=yextpages,failed/no_menu_found,off-site menu/order link,"order.whataburger.com,whataburger.com",,785,6,1.7
+A,random,5928,Sunset Valley Farmers Market,,http://www.bartoncreekfarmersmarket.org/,failed/no_menu_found,no menu content found,1170 words,,1170,1,27.8
+A,random,27195,Origami,,http://origamisushi.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,7.6
+A,random,27129,Mi Mundo Coffeehouse and Roastery,,http://www.mimundocoffee.com/,failed/no_menu_found,off-site menu/order link,menu.mimundocoffee.com,,607,1,12.1
+A,random,22638,Taqueria 7 Estrellas,,https://www.tiktok.com/@7estrellas2?_t=8pRdjQJRwxX&_r=1,failed/no_menu_found,JS-only (needs render),homepage,,0,0,2.8
+A,random,20655,Wingstop,,https://www.wingstop.com/location/wingstop-1219-austin-tx-78723/menu?y_source=1_NTUyMDY5MTQtNTU5LWxvY2F0aW9uLndlYnNpdGU%3D,failed/no_menu_found,JS-only (needs render),homepage,,0,0,2.0
+A,random,21849,Great American Cookies,,https://ordernew.greatamericancookies.com/gac/11910-east-us-290-hwy-wb-manor-tx-78653,failed/no_menu_found,JS-only (needs render),homepage,,0,0,8.2
+A,random,10920,Outer Heaven,,http://www.outerheavendiscoclubatx.com/,failed/no_menu_found,JS-only (needs render),homepage,,43,0,11.7
+A,random,3537,Popeyes Louisiana Kitchen,,https://www.popeyes.com/store-locator/store/restaurant_240395,failed/no_menu_found,no menu content found,188 words,,188,0,2.9
+A,random,23256,Con Todo,,https://www.contodotacos.com/,failed/no_menu_found,no menu content found,4 words,,4,0,9.1
+A,random,13848,Back Lot,,http://www.backlotatx.com/,failed/no_menu_found,iframe only,google.com,,239,0,11.0
+A,pf,25311,Anthony's,yes,http://anthonysfla.com/,failed/no_menu_found,"homepage prints prices, verifier rejects",47 prices,,3494,47,18.2
+A,pf,25176,China Dragon Chinese Restaurant,yes,http://chinadragon.us/,failed/no_menu_found,iframe only,maps.google.com,,289,5,17.2
+A,pf,25401,CookieCrowd,yes,http://cookiecrowd.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,7.9
+A,pf,25155,The Edge of Town Grill,yes,http://edgeoftownsaloon.weebly.com/,failed/no_menu_found,iframe only,weebly.com,,110,0,7.1
+A,pf,25371,Kings n Queens Jamaican Cuisine,yes,http://kingsnqueensjamaicancuisine.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,12.3
+A,pf,25458,Las Cochinadas Snacks,yes,http://lascochinadassnacks.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,64.5
+A,pf,25434,VeneSushi,yes,http://linkfly.to/71014z6QaNH,failed/no_menu_found,JS-only (needs render),homepage,,0,0,10.2
+A,pf,25602,The Lone Star Bar,yes,http://lonestarbartexas.com/,failed/no_menu_found,no menu content found,164 words,,164,0,16.5
+A,pf,14160,Michi Ramen,,http://michiramen.com/,failed/no_menu_found,off-site menu/order link,"donburibehappy.com,order.online",,243,3,11.0
+A,pf,25455,Los Magueyes Taqueria,yes,http://orderlosmagueyestaqueria.com/,failed/no_menu_found,off-site menu/order link,themenustar8.com,,259,0,9.6
+A,pf,25443,Gina's Cuban Food Delicious,yes,http://tiktok.com/@ginas.cuban.food,failed/no_menu_found,JS-only (needs render),homepage,,0,0,8.2
+A,pf,25230,amigos bbq grill,yes,http://www.amigosbbqgrill.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,7.5
+A,pf,25536,Cafe Lumea,yes,http://www.cafelumea.com/,failed/no_menu_found,no menu content found,468 words,,468,0,18.0
+A,pf,25113,Fusion Seafood,yes,http://www.fusionseafood.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,7.5
+A,pf,25632,America's Best Restaurants,yes,http://www.greatwallpflugerville.com/,failed/no_menu_found,no menu content found,524 words,,524,0,13.8
+A,pf,26067,Ice Cream Pedalers,yes,http://www.icecreampedalers.com/,failed/no_menu_found,no menu content found,79 words,,79,0,12.3
+A,pf,25140,Las Cazuelas Mexican Restaurant,yes,http://www.las-cazuelas-mexican.com/,failed/no_menu_found,iframe only,maps.google.com,,138,0,6.7
+A,pf,25419,Moonie's Burger House,yes,http://www.mooniesburgerhouse.com/,failed/no_menu_found,no menu content found,222 words,,222,0,3.8
+A,pf,25866,Perfectly PFrosted,yes,http://www.perfectlypfrosted.com/,failed/no_menu_found,"homepage prints prices, verifier rejects",11 prices,,862,11,13.0
+A,pf,25341,Rollie Rolls,yes,http://www.rollierolls.com/,failed/no_menu_found,iframe only,maps-api-ssl.google.com,,122,0,10.2
+A,pf,25416,Red Rooster's,yes,http://www.roosteraustin.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,13.8
+A,pf,26022,Spirit of Texas Brewstillery,yes,http://www.spiritoftx.com/,failed/no_menu_found,JS-only (needs render),homepage,,51,0,9.3
+A,pf,25629,TaterQue,yes,http://www.taterque.com/,found,"homepage prints prices, verifier rejects",31 prices,,789,31,17.4
+A,pf,18864,Wingstop,yes,http://www.wingstop.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,4.8
+A,pf,25488,JJ’s Wok,yes,https://jjswok.kwickmenu.com/,failed/no_menu_found,"homepage prints prices, verifier rejects",23 prices,,517,23,8.1
+A,pf,25299,Little Caesars Pizza,yes,https://littlecaesars.com/en-us/store/8098,failed/no_menu_found,JS-only (needs render),homepage,,0,0,29.0
+A,pf,25944,Chipotle Mexican Grill,yes,https://locations.chipotle.com/tx/pflugerville/2424-fm-685?utm_source=facebook&utm_medium=yext&utm_campaign=yext_listings%3Frestaurant%3D2634,failed/no_menu_found,off-site menu/order link,"catering.chipotle.com,chipotle.com",,622,0,1.3
+A,pf,25965,Andy's Frozen Custard,yes,https://locations.eatandys.com/ll/US/TX/Pflugerville/18601-Limestone-Commercial-Dr,failed/no_menu_found,JS-only (needs render),homepage,,2,0,9.0
+A,pf,25338,Golden Chick,yes,https://locations.goldenchick.com/tx/pflugerville/1033/,failed/no_menu_found,off-site menu/order link,"ezcater.com,goldenchick.com,order.online",,467,0,2.5
+A,pf,25962,In-N-Out Burger,yes,https://locations.in-n-out.com/316,failed/no_menu_found,JS-only (needs render),candidate,,245,4,8.0
+A,pf,25887,MOD Pizza,yes,https://locations.modpizza.com/usa/tx/pflugerville/18817-limestone-commercial-dr?utm_source=facebook&utm_medium=yext,failed/no_menu_found,off-site menu/order link,"modpizza.com,orders.modpizza.com",,1034,5,10.5
+A,pf,25593,Papa Johns Pizza,yes,https://locations.papajohns.com/united-states/tx/78660/pflugerville/900-pecan-st-e?utm_source=facebook-store-pages&utm_medium=referral&y_source=1_MTA2OTE5NjItNTU5LWxvY2F0aW9uLndlYnNpdGU%3D,failed/no_menu_found,off-site menu/order link,papajohns.com,,379,0,3.5
+A,pf,25335,Pizza Hut,yes,https://locations.pizzahut.com/tx/pflugerville/100-12th-st?utm_medium=organic&utm_source=local&utm_campaign=yextpowerlistings&utm_content=website&utm_term=286866,failed/no_menu_found,off-site menu/order link,pizzahut.com,,1411,1,1.9
+A,pf,25092,Pizza Hut Express,yes,https://locations.pizzahut.com/tx/pflugerville/15436-fm-1825,failed/no_menu_found,off-site menu/order link,pizzahut.com,,560,0,1.2
+A,pf,25683,Pizza Hut,yes,https://locations.pizzahut.com/tx/pflugerville/1713-fm-685?utm_medium=organic&utm_source=local&utm_campaign=yextpowerlistings&utm_content=website&utm_term=314125,failed/no_menu_found,off-site menu/order link,pizzahut.com,,1412,1,1.4
+A,pf,25908,Pizza Hut Express,yes,https://locations.pizzahut.com/tx/pflugerville/18700-limestone-commerical-drive,failed/no_menu_found,off-site menu/order link,pizzahut.com,,558,0,1.1
+A,pf,25686,Pizza Hut Express,yes,https://locations.pizzahut.com/tx/pflugerville/3607-kelly-lane,failed/no_menu_found,off-site menu/order link,pizzahut.com,,557,0,1.6
+A,pf,25959,Raising Cane's,yes,https://locations.raisingcanes.com/tx/pflugerville/2408-farm-to-market-road-685,failed/no_menu_found,off-site menu/order link,"catering.raisingcanes.com,order.raisingcanes.com,raisingcanes.com",,606,0,9.1
+A,pf,25971,Limestone & Town Center,yes,https://locations.whataburger.com/tx/pflugerville/18609-limestone-commercial-dr.html,failed/no_menu_found,off-site menu/order link,"order.whataburger.com,whataburger.com",,774,6,0.7
+A,pf,25968,Whataburger,yes,https://locations.whataburger.com/tx/pflugerville/18609-limestone-commercial-dr.html/?utm_source=yextpages&utm_medium=locallistings&utm_campaign=yextpages,failed/no_menu_found,off-site menu/order link,"order.whataburger.com,whataburger.com",,774,6,2.5
+A,pf,25239,Oriental Kitchen Restaurant,yes,https://orientalkitchenpflugerville.kwickmenu.com/index.php,failed/no_menu_found,"homepage prints prices, verifier rejects",13 prices,,429,13,6.8
+A,pf,25119,Pint Sized Ice Cream LLC,yes,https://pintsizedicecream.com/,failed/no_menu_found,off-site menu/order link,hotplate.com,,181,0,15.9
+A,pf,25947,Five Guys,yes,https://restaurants.fiveguys.com/2424-fm-685,failed/no_menu_found,off-site menu/order link,"fiveguys.com,order.fiveguys.com",,1022,0,25.4
+A,pf,25932,IHOP,yes,https://restaurants.ihop.com/en-us/tx/pflugerville/breakfast-18709-limestone-commercial-dr-3415,failed/no_menu_found,off-site menu/order link,ihop.com,,1742,0,16.5
+A,pf,25653,Destiny Foods DBA Subway,yes,https://restaurants.subway.com/united-states/tx/pflugerville/1552-fm-685-suite108,failed/no_menu_found,off-site menu/order link,"ezcater.com,subway.com",,515,4,1.3
+A,pf,25164,Habibi Bros Mediterranean Cuisine,yes,https://sites.google.com/view/habibibrosmediterranean/home,failed/no_menu_found,off-site menu/order link,google.com,,165,0,8.0
+A,pf,25236,Cafe 1,yes,https://www.cafe1bychefjuan.com/,failed/no_menu_found,off-site menu/order link,cbsaustin.com,,277,0,17.7
+A,pf,25995,Chicken Salad Chick,yes,https://www.chickensaladchick.com/locations/tx/pflugerville/18900-limestone-commercial-dr,found,found now,crawled,https://www.chickensaladchick.com/catering/,285,0,8.6
+A,pf,25929,Domino's,yes,https://www.dominos.com/en/?utm_source=google&utm_medium=loclist&utm_campaign=localmaps-test_menutest,failed/no_menu_found,JS-only (needs render),homepage,,0,0,21.0
+B,osm-menu-tag,279,Natkhat Flavors,,https://order.toasttab.com/online/natkhat-flavors,failed/http_403,site failure now,failed/http_403,,,,1.2
+B,fsq,879,Mr Gatti's Pizza,,http://gattispizza.com/locations/gattis-pizza-oak-hill/,skipped/redirect_refused,site failure now,skipped/redirect_refused,,,,13.9
+B,fsq,1026,Austin's Pizza William Cannon and Brodie,,https://locations.austinspizza.com/tx/austin/3601-w--william-cannon-dr-.html,failed/dns_unresolved,site failure now,failed/dns_unresolved,,,,0.1
+B,fsq,1179,Luv Thai Cuisine,,https://www.luvthaicuisinetx.com,failed/no_menu_found,JS-only (needs render),homepage,,22,2,14.3
+B,osm-menu-tag,1287,Vaqueros Cafe and Cantina,,https://www.vaqueroscafe.com/menu,failed/http_403,site failure now,failed/http_403,,,,15.5
+B,overture,1560,Rockin' Tomato Pizza Company,,http://www.therockintomato.net/,skipped/non_public_host,site failure now,skipped/non_public_host,,,,0.1
+B,overture,1770,Denny's Restaurant,,https://locations.dennys.com/TX/AUSTIN/201008,failed/no_menu_found,off-site menu/order link,dennys.com,,260,0,11.3
+B,overture,2013,Freebirds World Burrito,,https://locations.freebirds.com/tx/austin/20621,failed/http_403,site failure now,failed/http_403,,,,6.6
+B,fsq,2166,Lazydaze,,http://www.lazydazeco.com,skipped/redirect_refused,site failure now,skipped/redirect_refused,,,,6.6
+B,fsq,2175,Dairy Queen,,https://mayfielddq.com,found,found now,well_known,https://www.mayfielddq.com/menu/;https://www.mayfielddq.com/menus/,347,0,16.9
+B,fsq,2283,Sabor Venezolano Austin,,https://austin.saborvenezolano.com,failed/dns_unresolved,site failure now,failed/dns_unresolved,,,,0.1
+B,fsq,3447,IHOP,,https://restaurants.ihop.com/tx/austin/3000/,failed/no_menu_found,off-site menu/order link,ihop.com,,457,0,37.2
+B,fsq,4005,Denny's Restaurant,,https://locations.dennys.com/TX/KYLE/249653,failed/no_menu_found,off-site menu/order link,dennys.com,,1186,0,1.7
+B,fsq,4635,Sushi by Scratch Restaurants: Cedar Creek,,https://www.sushibyscratchrestaurants.com,failed/no_menu_found,no menu content found,210 words,,210,0,8.0
+B,fsq,4641,Shellers Barrelhouse Bar,,http://lostpines.hyatt.com,skipped/robots_unavailable,site failure now,skipped/robots_unavailable,,,,1.7
+B,overture,5004,East Side Pies,,http://eastsidepies.com,failed/http_403,site failure now,failed/http_403,,,,15.2
+B,fsq,5646,Denny's Restaurant,,https://locations.dennys.com/TX/AUSTIN/248535,failed/no_menu_found,off-site menu/order link,dennys.com,,1255,0,1.7
+B,fsq,6258,Dairy Queen,,https://dqtexas.com/locations/dairy-queen-texas-81,failed/http_403,site failure now,failed/http_403,,,,12.5
+B,fsq,6573,Sugar Mama's Bakeshop,,http://www.sugarmamasbakeshop.com,found,found now,crawled,https://sugarmamasbakeshop.com/austin-south-first-78704-sugar-mama-s-bakeshop-food-menu;,739,0,14.8
+B,fsq,6618,Capital TACO,,https://www.capitaltacoaustin.com,failed/no_menu_found,no menu content found,414 words,,414,0,60.9
+B,fsq,7506,Summer on Music Lane,,https://summerhouseonmusiclane.com,failed/dns_unresolved,site failure now,failed/dns_unresolved,,,,0.1
+B,overture,7656,Freebirds World Burrito,,https://locations.freebirds.com/tx/austin/20611,failed/http_403,site failure now,failed/http_403,,,,0.1
+B,fsq,8169,Marker 10 Spirits & Cuisine,,http://austin.hyatt.com,skipped/robots_unavailable,site failure now,skipped/robots_unavailable,,,,1.4
+B,osm-menu-tag,8697,Snooze,,https://www.snoozeeatery.com/menu,failed/http_403,site failure now,failed/http_403,,,,15.6
+B,overture,8820,Way South Philly,,http://www.waysouthphilly.com/,failed/http_404,site failure now,failed/http_404,,,,15.9
+B,fsq,9183,Cheers Shot Bar,,http://cheersbaratx.com,skipped/robots_unavailable,site failure now,skipped/robots_unavailable,,,,1.1
+B,osm,9546,BarChi Sushi,,http://www.barchisushi.com/,failed/http_403,site failure now,failed/http_403,,,,15.1
+B,fsq,9672,Edge Rooftop,,https://www.edgerooftop.com,failed/no_menu_found,off-site menu/order link,opentable.com,,267,0,12.0
+B,osm,9693,Mai Thai Restaurant,,http://maithaionline.com/,failed/no_menu_found,JS-only (needs render),homepage,,22,2,18.2
+B,osm-menu-tag,9882,Ember Kitchen,,https://www.emberatx.com/menu-ember,failed/http_403,site failure now,failed/http_403,,,,15.3
+B,fsq,11103,Tony's Jamaican Food,,https://tonysjamaicanfood.com,found,found now,"crawled,well_known",https://tonysjamaicanfood.com/menu;https://tonysjamaicanfood.com/catering;,393,0,14.5
+B,fsq,11340,Supper Friends at the SWOOP House,,http://www.supperfriends.com,found,found now,"crawled,well_known",https://supperfriends.com/food-event-photos/;https://supperfriends.com/events/supper-friends-best-of-spring-season-dinner/;https://supperfriends.com/events/supper-friends-best-of-spring-season-dinner-ii/,113,0,30.5
+B,fsq,11505,ZZA Pizza + Salad,,http://www.zza-pizza.com,failed/no_menu_found,no menu content found,3060 words,,3060,0,16.0
+B,overture,11892,TR Restaurant & Bar + Lounge,,http://www.sixtythreerestaurant.com/,failed/http_403,site failure now,failed/http_403,,,,14.9
+B,fsq,12132,Hops & Thyme,,https://www.har.com/Hops-And-Thyme/place_ChIJ5ex3U8U5W4YRtN24i0-3aSY,failed/no_menu_found,no menu content found,829 words,,829,0,7.2
+B,osm,12171,Civil Goat,,https://www.civilgoat.com/,failed/no_menu_found,"platform link, not verified",toasttab.com,,423,8,12.9
+B,fsq,12669,Mr Gatti's Pizza,,http://gattispizzaaustin.com,skipped/robots_unavailable,site failure now,skipped/robots_unavailable,,,,0.2
+B,fsq,13488,Kerbey Lane Doll Shoppe,,http://www.kerbeylanedollshop.com,skipped/redirect_refused,site failure now,skipped/redirect_refused,,,,6.6
+B,fsq,13551,Los Pinos Jalisco,,http://www.lospinosrestaurantaustin.com,skipped/robots_unavailable,site failure now,skipped/robots_unavailable,,,,1.4
+B,fsq,13569,Bee Cave BBQ,,http://www.schmidtfamilybarbecue.com,skipped/redirect_refused,site failure now,skipped/redirect_refused,,,,9.9
+B,fsq,13815,Musashino Sushi Dokoro,,http://www.musashinosushi.com,failed/no_menu_found,JS-only (needs render),homepage,,0,0,7.5
+B,osm-menu-tag,13887,Nori,,https://noriaustin.com/order,failed/http_403,site failure now,failed/http_403,,,,6.6
+B,osm-menu-tag,14457,Panda Express,,https://www.pandaexpress.com/?showMenu=true,failed/http_403,site failure now,failed/http_403,,,,6.4
+B,overture,14619,Goodall's,,http://goodallskitchen.com,failed/http_404,site failure now,failed/http_404,,,,6.4
+B,fsq,14895,Texas Chili Parlor,,http://txchiliparlor.com/,failed/no_menu_found,JS-only (needs render),homepage,,0,0,7.5
+B,fsq,15387,Sky Asian Fusion,,https://www.skyasianfusionleander.com,failed/dns_unresolved,site failure now,failed/dns_unresolved,,,,0.0
+B,osm,15537,Jardin Del Rey Mexican Restaurant,,https://jardindelreyleander.com/,skipped/robots_unavailable,site failure now,skipped/robots_unavailable,,,,0.6
+B,fsq,15738,Dairy Queen,,https://www.dairyqueen.com/en-us/locations/tx/leander/highway-183-metro-way/15584/,failed/http_403,site failure now,failed/http_403,,,,6.2
+B,fsq,15777,5th Element Brewing,,http://5thelementbrewing.com,found,found now,well_known,https://5thelementbrewing.com/menu,497,0,25.2
+B,osm-menu-tag,15777,5th Element Brewing,,https://5thelementbrewing.com/menu,found,found now,website,https://5thelementbrewing.com/menu,1124,10,0.3
+B,overture,16047,Freebirds World Burrito,,https://locations.freebirds.com/tx/cedar-park/20751,failed/http_403,site failure now,failed/http_403,,,,0.1
+B,fsq,16359,Orange Julius,,https://www.orangejulius.com,failed/http_403,site failure now,failed/http_403,,,,6.3
+B,fsq,17109,IHOP,,https://restaurants.ihop.com/tx/austin/1477/,failed/no_menu_found,off-site menu/order link,ihop.com,,457,0,4.0
+B,fsq,17262,Bush's Chicken,,http://www.bushschicken.com,failed/no_menu_found,no menu content found,223 words,,223,0,21.8
+B,fsq,17931,Chicken Express,,http://www.chickenexpress.us,skipped/robots_unavailable,site failure now,skipped/robots_unavailable,,,,0.1
+B,fsq,18903,IHOP,,https://restaurants.ihop.com/tx/austin/1439/,failed/no_menu_found,off-site menu/order link,ihop.com,,457,0,3.9
+B,fsq,19773,Tso Chinese Takeout and Delivery,,http://www.tsodelivery.com,skipped/robots_unavailable,site failure now,skipped/robots_unavailable,,,,0.3
+B,overture,19809,Freebirds World Burrito,,https://locations.freebirds.com/tx/austin/20603,failed/http_403,site failure now,failed/http_403,,,,0.1
+B,fsq,19875,"Pieology Pizzeria, Austin, TX",,https://www.pieology.com/locations/TX/austin-mueller,found,found now,"crawled,well_known",https://pieology.com/menu/;https://pieology.com/menu/craft-your-own-pizza/;https://pieology.com/menu/gluten-free-custom-pizza/;https://pieology.com/menu/vegan-custom-pizza/;https://pieology.com/menu/dairy-free-custom-pizza/;https://pieology.com/menu/bbq-chicken-pizza/;https://pieology.com/menu/chick,,,24.3
+B,fsq,20079,Meyer's Elgin Smokehouse,,http://cuetopiatexas.com,skipped/robots_unavailable,site failure now,skipped/robots_unavailable,,,,0.2
+B,fsq,20088,Jalisco Mexican Restaurant,,http://jaliscomexicanrestaurant.biz,failed/dns_unresolved,site failure now,failed/dns_unresolved,,,,0.0
+B,fsq,20169,Counter Culture,,https://countercultureaustin.com,failed/http_403,site failure now,failed/http_403,,,,6.8
+B,osm-menu-tag,20406,Double Trouble,,https://order.toasttab.com/online/doubletroubleatx,failed/http_403,site failure now,failed/http_403,,,,0.1
+B,fsq,20748,IHOP,,https://restaurants.ihop.com/tx/austin/1359/,failed/no_menu_found,off-site menu/order link,ihop.com,,457,0,3.9
+B,fsq,21114,Applebee's Grill + Bar,,https://restaurants.applebees.com/tx/austin-80009.html,failed/no_menu_found,off-site menu/order link,applebees.com,,361,0,41.6
+B,fsq,21147,Denny's Restaurant,,https://locations.dennys.com/TX/AUSTIN/200686,failed/no_menu_found,off-site menu/order link,dennys.com,,260,0,1.7
+B,fsq,21300,Kura Revolving Sushi Bar,,https://kurausa.com,skipped/robots_unavailable,site failure now,skipped/robots_unavailable,,,,0.2
+B,fsq,21309,Oh K-dog,,http://www.ohkdog.com,found,found now,well_known,https://www.ohkdog.com/menu,182,0,12.6
+B,fsq,21735,Cafe 290,,http://texascafe290.com,failed/dns_unresolved,site failure now,failed/dns_unresolved,,,,0.0
+B,fsq,21798,Dairy Queen,,https://dqtexas.com,failed/http_403,site failure now,failed/http_403,,,,0.1
+B,fsq,22131,Dairy Queen,,https://www.mayfielddq.com/location/austin-north-lamar,found,found now,well_known,https://www.mayfielddq.com/menu/;https://www.mayfielddq.com/menus/,172,0,4.2
+B,fsq,22404,Julie's Noodles,,https://www.juliesnoodle.com,failed/no_menu_found,no menu content found,2279 words,,2279,0,7.5
+B,fsq,22461,Mi Tradición,,http://mitradicionatx.com,failed/dns_unresolved,site failure now,failed/dns_unresolved,,,,0.0
+B,fsq,22836,Emerald Tavern Games and Cafe,,http://www.emeraldtaverngames.com,failed/http_403,site failure now,failed/http_403,,,,14.5
+B,fsq,24627,Denny's Restaurant,,https://locations.dennys.com/TX/AUSTIN/249512,failed/no_menu_found,off-site menu/order link,dennys.com,,1250,0,2.8
+B,fsq,24651,Bep Saigon,,https://www.bepsaigonaustin.com/#/,skipped/robots_unavailable,site failure now,skipped/robots_unavailable,,,,15.2
+B,osm,24651,Bep Saigon,,https://mybepsaigon.com/,found,found now,well_known,https://mybepsaigon.com/menu;https://mybepsaigon.com/our-menu,561,29,8.2
+B,overture,24657,Freebirds World Burrito,,https://locations.freebirds.com/tx/austin/20608,failed/http_403,site failure now,failed/http_403,,,,0.1
+B,fsq,24717,Ka-Prow Thai and Sushi Bistro,,http://kaprowbistro.com,skipped/robots_unavailable,site failure now,skipped/robots_unavailable,,,,1.4
+B,fsq,25812,Austins Pizza,,https://locations.austinspizza.com/tx/austin/3750-gattis-school-rd-.html,failed/dns_unresolved,site failure now,failed/dns_unresolved,,,,0.1
+B,fsq,25857,Denny's Restaurant,,https://locations.dennys.com/TX/HUTTO/249553,failed/no_menu_found,off-site menu/order link,dennys.com,,1276,0,1.8
+B,osm-menu-tag,25917,The Kebab Shop,yes,https://thekebabshop.com/menu/,failed/http_403,site failure now,failed/http_403,,,,5.3
+B,fsq,26148,CAJUN CRABS & SHRIMP 2,,https://www.ordercajuncrabsshrimp2.com,failed/http_403,site failure now,failed/http_403,,,,7.9
+B,overture,26631,Denny's Restaurant,,https://locations.dennys.com/TX/AUSTIN/247356,failed/no_menu_found,off-site menu/order link,dennys.com,,1250,0,1.7
+B,fsq,26676,Waffle Love,,http://www.waffluv.com,skipped/redirect_refused,site failure now,skipped/redirect_refused,,,,8.2
+B,fsq,26715,Cafe Java,,http://www.cafejava.info/,failed/dns_unresolved,site failure now,failed/dns_unresolved,,,,0.3
+B,overture,27021,Dairy Queen,,https://www.ubereats.com/austin/food-delivery/dairy-queen-309-w-palm-valley-blvd/INqziaiaSkaQHPiI8TlRng/,failed/http_403,site failure now,failed/http_403,,,,0.1
+B,fsq,27081,Louisiana Longhorn Cafe,,http://louisianalonghorncafe.com/,failed/dns_unresolved,site failure now,failed/dns_unresolved,,,,0.1
+B,osm,27192,Sichuan Garden,,https://www.sichuangardenaustin.com/,skipped/robots_unavailable,site failure now,skipped/robots_unavailable,,,,0.2
+B,fsq,27333,Sirloin Stockade,,http://www.stockadecompanies.com/ourrestaurants/sirloinstockade/,failed/http_404,site failure now,failed/http_404,,,,21.2
+B,osm,27333,Sirloin Stockade,,https://sirloinstockade.com/,failed/http_403,site failure now,failed/http_403,,,,11.3
+B,fsq,27387,IHOP,,https://restaurants.ihop.com/tx/round-rock/1467/,failed/no_menu_found,off-site menu/order link,ihop.com,,457,0,5.8
+B,overture,28098,Freebirds World Burrito,,https://locations.freebirds.com/tx/round-rock/20628,failed/http_403,site failure now,failed/http_403,,,,0.1
+B,osm,28767,Mr Gatti's Pizza,,https://www.gattispizza.com/,skipped/robots_unavailable,site failure now,skipped/robots_unavailable,,,,15.2
+B,fsq,29166,Liberty Hill Beer Market,,https://www.libertyhillbeermarketmenu.com,failed/dns_unresolved,site failure now,failed/dns_unresolved,,,,0.0
+B,fsq,29595,Dairy Queen,,http://blog.dairyqueen.com,failed/dns_unresolved,site failure now,failed/dns_unresolved,,,,0.0
+B,osm,29595,Dairy Queen,,https://www.mayfielddq.com/location/mayfield-dairy-queen-georgetown/,found,found now,well_known,https://www.mayfielddq.com/menu/;https://www.mayfielddq.com/menus/,175,0,2.9
+B,fsq,29814,Denny's Restaurant,,https://locations.dennys.com/TX/JARRELL/247915,failed/no_menu_found,off-site menu/order link,dennys.com,,1207,0,2.3
+C,random,15519,Pizza Hut,,https://locations.pizzahut.com/tx/leander/1395-hwy-183?utm_medium=organic&utm_source=local&utm_campaign=yextpowerlistings&utm_content=website&utm_term=307744,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/pizza,,,
+C,random,15519,Pizza Hut,,https://locations.pizzahut.com/tx/leander/1395-hwy-183?utm_medium=organic&utm_source=local&utm_campaign=yextpowerlistings&utm_content=website&utm_term=307744,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/wings,,,
+C,random,15519,Pizza Hut,,https://locations.pizzahut.com/tx/leander/1395-hwy-183?utm_medium=organic&utm_source=local&utm_campaign=yextpowerlistings&utm_content=website&utm_term=307744,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/sides,,,
+C,random,3723,Little Texas Bistro,,https://www.littletexas.jp/,,off-site link,other-host status=403 menu=None address=None js_only=None,https://www.kxan.com/sports-general/japan-2020/tokyo-bar-celebrates-all-things-texas/,,,
+C,random,13284,Tien Jin Chinese Restaurant,,http://www.tienjin.blogspot.com/,,off-site link,other-host status=404 menu=None address=None js_only=None,https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEirzFeF3z7qlYWf_DdwO0GyEoH7cSNKN2ZzYVflYyQ,,,
+C,random,13284,Tien Jin Chinese Restaurant,,http://www.tienjin.blogspot.com/,,off-site link,other-host status=None menu=None address=None js_only=None,http://www.tienjinrestaurant.com/ChineseMenu.htm,,,
+C,random,13284,Tien Jin Chinese Restaurant,,http://www.tienjin.blogspot.com/,,off-site link,other-host status=None menu=None address=None js_only=None,http://www.tienjinrestaurant.com/Menu1.htm,,,
+C,random,13968,Whataburger,,https://locations.whataburger.com/tx/austin/2800-guadalupe-st.html/?utm_source=yextpages&utm_medium=locallistings&utm_campaign=yextpages,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://whataburger.com/locations/menu,,,
+C,random,13968,Whataburger,,https://locations.whataburger.com/tx/austin/2800-guadalupe-st.html/?utm_source=yextpages&utm_medium=locallistings&utm_campaign=yextpages,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://order.whataburger.com/,,,
+C,random,13968,Whataburger,,https://locations.whataburger.com/tx/austin/2800-guadalupe-st.html/?utm_source=yextpages&utm_medium=locallistings&utm_campaign=yextpages,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://whataburger.com/menu?unitNum=992,,,
+C,random,1329,Villa Fresh Italian Kitchen,,https://locations.villaitaliankitchen.com/en-us/tx/austin/2901-capitol-of-texas-hwy/,,off-site link,other-host status=403 menu=None address=None js_only=None,https://order.online/store/-266688/?pickup=true&hideModal=true,,,
+C,random,1329,Villa Fresh Italian Kitchen,,https://locations.villaitaliankitchen.com/en-us/tx/austin/2901-capitol-of-texas-hwy/,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.villaitaliankitchen.com/menu,,,
+C,random,24117,Perry’s Steakhouse & Grille,,https://perryssteakhouse.com/locations/tx/austin/domain-northside/,,off-site link,other-host status=None menu=None address=None js_only=None,https://photos.singleplatform.com/19518dc4090502e468f8a6ac3c93a7f31fda8f99.jpg,,,
+C,random,24117,Perry’s Steakhouse & Grille,,https://perryssteakhouse.com/locations/tx/austin/domain-northside/,,off-site link,other-host status=None menu=None address=None js_only=None,https://photos.singleplatform.com/d968069d472f65746735047ea377c68d10f76ee2.jpg,,,
+C,random,24117,Perry’s Steakhouse & Grille,,https://perryssteakhouse.com/locations/tx/austin/domain-northside/,,off-site link,other-host status=None menu=None address=None js_only=None,https://photos.singleplatform.com/c77cc944aa54ef5aad2e65d39fd771dec300f6cd.jpg,,,
+C,random,14349,Ko Stop,,https://www.leftwingbar.com/,,off-site link,other-host status=None menu=None address=None js_only=None,https://postmates.com/merchant/left-wing-bar-austin,,,
+C,random,9009,Central District Brewing,,http://centraldistrictbrewing.com/,,off-site link,other-host status=200 menu=False address=False js_only=True,https://commerce.arryved.com/location/Ba94b5sy/,,,
+C,random,17310,Bombay Walaa Chaat,,https://www.bombaywalaachaat.com/,,off-site link,other-host status=200 menu=True address=False js_only=False,https://order.boons.io/site/bombay-wala-chaat/335/y,,,
+C,random,11013,Old Thousand,,https://oldthousandatx.com/?y_source=1_MjM1NDQyMjMtNTU5LWxvY2F0aW9uLndlYnNpdGU%3D,,off-site link,other-host status=403 menu=None address=None js_only=None,https://o.spoton.com/BL-C931-54CC-7402,,,
+C,random,11013,Old Thousand,,https://oldthousandatx.com/?y_source=1_MjM1NDQyMjMtNTU5LWxvY2F0aW9uLndlYnNpdGU%3D,,off-site link,other-host status=200 menu=True address=True js_only=False,https://order.spoton.com/so-old-thousand-29243/austin-tx/69bc2e5887a4323b7fcfa104,,,
+C,random,28101,Summer Moon Coffee,,https://locations.summermooncoffee.com/locations/university-blvd-round-rock/,,off-site link,other-host status=200 menu=False address=False js_only=True,https://order.summermoon.com/,,,
+C,random,28101,Summer Moon Coffee,,https://locations.summermooncoffee.com/locations/university-blvd-round-rock/,,off-site link,other-host status=200 menu=False address=False js_only=True,https://order.incentivio.com/c/summermoon/locations/roundrocktx,,,
+C,random,381,Papa John's Pizza,,https://locations.papajohns.com/united-states/tx/78737/austin/11601-us-highway-290?utm_source=facebook-store-pages&utm_medium=referral&y_source=1_MTA2OTA2MDgtNTU5LWxvY2F0aW9uLndlYnNpdGU%3D,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.papajohns.com/order/viewStoreMenu/CARRYOUT/BUSINESS/4750,,,
+C,random,381,Papa John's Pizza,,https://locations.papajohns.com/united-states/tx/78737/austin/11601-us-highway-290?utm_source=facebook-store-pages&utm_medium=referral&y_source=1_MTA2OTA2MDgtNTU5LWxvY2F0aW9uLndlYnNpdGU%3D,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=False,https://www.papajohns.com/order/stores-near-me?searchType=DELIVERY,,,
+C,random,381,Papa John's Pizza,,https://locations.papajohns.com/united-states/tx/78737/austin/11601-us-highway-290?utm_source=facebook-store-pages&utm_medium=referral&y_source=1_MTA2OTA2MDgtNTU5LWxvY2F0aW9uLndlYnNpdGU%3D,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=False,https://www.papajohns.com/specials/,,,
+C,random,3375,Whataburger,,https://locations.whataburger.com/tx/austin/9300-s-interstate-35-bldg-h.html/?utm_source=yextpages&utm_medium=locallistings&utm_campaign=yextpages,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://whataburger.com/locations/menu,,,
+C,random,3375,Whataburger,,https://locations.whataburger.com/tx/austin/9300-s-interstate-35-bldg-h.html/?utm_source=yextpages&utm_medium=locallistings&utm_campaign=yextpages,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://order.whataburger.com/,,,
+C,random,3375,Whataburger,,https://locations.whataburger.com/tx/austin/9300-s-interstate-35-bldg-h.html/?utm_source=yextpages&utm_medium=locallistings&utm_campaign=yextpages,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://whataburger.com/menu?unitNum=884,,,
+C,random,25557,Whataburger,,https://locations.whataburger.com/tx/austin/14310-n-interstate-35-ste-a.html/?utm_source=yextpages&utm_medium=locallistings&utm_campaign=yextpages,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://whataburger.com/locations/menu,,,
+C,random,25557,Whataburger,,https://locations.whataburger.com/tx/austin/14310-n-interstate-35-ste-a.html/?utm_source=yextpages&utm_medium=locallistings&utm_campaign=yextpages,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://order.whataburger.com/,,,
+C,random,25557,Whataburger,,https://locations.whataburger.com/tx/austin/14310-n-interstate-35-ste-a.html/?utm_source=yextpages&utm_medium=locallistings&utm_campaign=yextpages,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://whataburger.com/menu?unitNum=736,,,
+C,random,855,Golden Chick,,https://locations.goldenchick.com/tx/austin/1056/,,off-site link,other-host status=403 menu=None address=None js_only=None,https://order.online/business/21696,,,
+C,random,855,Golden Chick,,https://locations.goldenchick.com/tx/austin/1056/,,off-site link,other-host status=406 menu=None address=None js_only=None,https://www.ezcater.com/brand/pvt/golden-chick-1,,,
+C,random,855,Golden Chick,,https://locations.goldenchick.com/tx/austin/1056/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://goldenchick.com/menus/,,,
+C,random,25851,Subway,,https://restaurants.subway.com/united-states/tx/hutto/4510-gattis-school-rd?utm_source=yext-other&utm_medium=local&utm_term=acq&utm_content=72816&utm_campaign=evergreen-2020&y_source=1_MTA1NjgzMTY1My00ODMtbG9jYXRpb24ud2Vic2l0ZQ%3D%3D,,off-site link,sibling-subdomain status=200 menu=True address=False js_only=False,https://www.subway.com/en-us/menunutrition/menu,,,
+C,random,25851,Subway,,https://restaurants.subway.com/united-states/tx/hutto/4510-gattis-school-rd?utm_source=yext-other&utm_medium=local&utm_term=acq&utm_content=72816&utm_campaign=evergreen-2020&y_source=1_MTA1NjgzMTY1My00ODMtbG9jYXRpb24ud2Vic2l0ZQ%3D%3D,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=False,https://www.subway.com/en-us/catering,,,
+C,random,25851,Subway,,https://restaurants.subway.com/united-states/tx/hutto/4510-gattis-school-rd?utm_source=yext-other&utm_medium=local&utm_term=acq&utm_content=72816&utm_campaign=evergreen-2020&y_source=1_MTA1NjgzMTY1My00ODMtbG9jYXRpb24ud2Vic2l0ZQ%3D%3D,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://www.subway.com/en-us/locator?mode=pickup,,,
+C,random,29100,Pizza Hut Express,,https://locations.pizzahut.com/tx/bertram/2829-w-sh-29,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/pizza,,,
+C,random,29100,Pizza Hut Express,,https://locations.pizzahut.com/tx/bertram/2829-w-sh-29,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/wings,,,
+C,random,29100,Pizza Hut Express,,https://locations.pizzahut.com/tx/bertram/2829-w-sh-29,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/sides,,,
+C,random,10068,Hard Rock Cafe,,http://www.hardrock.com/,,off-site link,sibling-subdomain status=200 menu=True address=False js_only=False,https://cafe.hardrock.com/menu.aspx,,,
+C,random,27357,Via 313 Pizza,,https://locations.via313.com/locations/2111-north-interstate-highyway-35/,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://order.via313.com,,,
+C,random,27357,Via 313 Pizza,,https://locations.via313.com/locations/2111-north-interstate-highyway-35/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.via313.com/menu/,,,
+C,random,27357,Via 313 Pizza,,https://locations.via313.com/locations/2111-north-interstate-highyway-35/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.via313.com/catering/,,,
+C,random,29586,KFC,,https://locations.kfc.com/tx/georgetown/500-w-morrow,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.kfc.com/menu,,,
+C,random,29586,KFC,,https://locations.kfc.com/tx/georgetown/500-w-morrow,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.kfc.com/menu?utm_source=yext&utm_medium=referral&utm_campaign=kfclocations&utm_content=s,,,
+C,random,29586,KFC,,https://locations.kfc.com/tx/georgetown/500-w-morrow,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.kfc.com/restaurant/G135698?utm_source=yext&utm_medium=referral&utm_campaign=kfclocations,,,
+C,random,15603,PJ's Coffee,,https://locations.pjscoffee.com/tx/leander/coffee-shop-tx0039.html,,off-site link,sibling-subdomain status=200 menu=True address=False js_only=False,https://www.pjscoffee.com/menu/,,,
+C,random,15603,PJ's Coffee,,https://locations.pjscoffee.com/tx/leander/coffee-shop-tx0039.html,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=False,https://www.pjscoffee.com/food/,,,
+C,random,15603,PJ's Coffee,,https://locations.pjscoffee.com/tx/leander/coffee-shop-tx0039.html,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=False,https://www.pjscoffee.com/catering,,,
+C,random,16260,IHOP,,https://restaurants.ihop.com/en-us/tx/cedar-park/breakfast-800-east-whitestone-blvd-3025,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.ihop.com/en/menu,,,
+C,random,16260,IHOP,,https://restaurants.ihop.com/en-us/tx/cedar-park/breakfast-800-east-whitestone-blvd-3025,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.ihop.com/en/specials,,,
+C,random,16260,IHOP,,https://restaurants.ihop.com/en-us/tx/cedar-park/breakfast-800-east-whitestone-blvd-3025,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.ihop.com/en/catering,,,
+C,random,17643,Hwy 183 & Discovery,,https://locations.whataburger.com/tx/cedar-park/500-n-bell-blvd.html,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://whataburger.com/locations/menu,,,
+C,random,17643,Hwy 183 & Discovery,,https://locations.whataburger.com/tx/cedar-park/500-n-bell-blvd.html,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://order.whataburger.com/,,,
+C,random,17643,Hwy 183 & Discovery,,https://locations.whataburger.com/tx/cedar-park/500-n-bell-blvd.html,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://whataburger.com/menu?unitNum=417,,,
+C,random,28596,Coming Soon - Chipotle Mexican Grill,,https://locations.chipotle.com/tx/georgetown/1312-w-university-ave,,off-site link,sibling-subdomain status=200 menu=True address=False js_only=False,https://www.chipotle.com/order#menu,,,
+C,random,28596,Coming Soon - Chipotle Mexican Grill,,https://locations.chipotle.com/tx/georgetown/1312-w-university-ave,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://catering.chipotle.com,,,
+C,random,28596,Coming Soon - Chipotle Mexican Grill,,https://locations.chipotle.com/tx/georgetown/1312-w-university-ave,,off-site link,sibling-subdomain status=200 menu=True address=False js_only=False,https://www.chipotle.com/#menu?utm_source=locationpage&utm_medium=yext&utm_campaign=order_online_her,,,
+C,random,23316,Pho Hong,,http://pho-hoang.com/,,off-site link,other-host status=403 menu=None address=None js_only=None,https://order.online/store/pho-hoang-arcata-25053872/?hideModal=true&pickup=true&redirected=true,,,
+C,random,23784,E Parmer Ln & Dessau Rd,,https://locations.whataburger.com/tx/austin/1719-e-parmer-ln.html,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://whataburger.com/locations/menu,,,
+C,random,23784,E Parmer Ln & Dessau Rd,,https://locations.whataburger.com/tx/austin/1719-e-parmer-ln.html,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://order.whataburger.com/,,,
+C,random,23784,E Parmer Ln & Dessau Rd,,https://locations.whataburger.com/tx/austin/1719-e-parmer-ln.html,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://whataburger.com/menu?unitNum=1191,,,
+C,random,8373,Counter Cafe,,http://countercafe.com/,,off-site link,other-host status=200 menu=True address=True js_only=False,https://www.countercafetogo.com/tx1914/menu.php,,,
+C,random,8373,Counter Cafe,,http://countercafe.com/,,off-site link,other-host status=200 menu=True address=False js_only=False,https://www.countercafetogo.com/tx603,,,
+C,random,411,Via 313 Pizza,,https://locations.via313.com/locations/12005-us-290,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://order.via313.com,,,
+C,random,411,Via 313 Pizza,,https://locations.via313.com/locations/12005-us-290,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.via313.com/menu/,,,
+C,random,411,Via 313 Pizza,,https://locations.via313.com/locations/12005-us-290,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.via313.com/catering/,,,
+C,random,28479,Golden Chick,,https://locations.goldenchick.com/tx/georgetown/1013/,,off-site link,other-host status=403 menu=None address=None js_only=None,https://order.online/business/21696,,,
+C,random,28479,Golden Chick,,https://locations.goldenchick.com/tx/georgetown/1013/,,off-site link,other-host status=406 menu=None address=None js_only=None,https://www.ezcater.com/brand/pvt/golden-chick-1,,,
+C,random,28479,Golden Chick,,https://locations.goldenchick.com/tx/georgetown/1013/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://goldenchick.com/menus/,,,
+C,random,3528,Krispy Krunchy Chicken,,https://locations.krispykrunchy.com/tx/buda/2335-main-st,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.krispykrunchy.com/menu/,,,
+C,random,3528,Krispy Krunchy Chicken,,https://locations.krispykrunchy.com/tx/buda/2335-main-st,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://order.krispykrunchy.com/,,,
+C,random,3123,Pizza Hut Express,,https://locations.pizzahut.com/tx/austin/500-farm-to-market-1626,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/pizza,,,
+C,random,3123,Pizza Hut Express,,https://locations.pizzahut.com/tx/austin/500-farm-to-market-1626,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/wings,,,
+C,random,3123,Pizza Hut Express,,https://locations.pizzahut.com/tx/austin/500-farm-to-market-1626,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/sides,,,
+C,random,26805,Pizza Takeout & Delivery,,https://locations.papamurphys.com/tx/round-rock/1700-east-palm-valley-boulevard,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.papamurphys.com/order/?utm_source=yext&amp;utm_medium=LocationPage&amp;utm_campaign=sec1,,,
+C,random,26805,Pizza Takeout & Delivery,,https://locations.papamurphys.com/tx/round-rock/1700-east-palm-valley-boulevard,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,http://www.papamurphys.com/menu,,,
+C,random,26805,Pizza Takeout & Delivery,,https://locations.papamurphys.com/tx/round-rock/1700-east-palm-valley-boulevard,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.papamurphys.com/menu/?utm_source=yext&amp;utm_medium=LocationPage&amp;utm_campaign=sec3S,,,
+C,random,28449,Kilwins Ice Cream - Chocolate - Fudge,,https://www.kilwins.com/pages/stores-near-me-georgetown-tx-78626-0213,,off-site link,other-host status=200 menu=False address=False js_only=True,https://www.grcloud.com/apps/kilwins_store/mcards/menu_card_0213.htm,,,
+C,random,7614,Merit Coffee,,https://meritcoffee.com/,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://order.meritcoffee.com/coffee/order/menu?type=standard,,,
+C,random,9948,Black Sheep Coffee Austin,,https://blacksheepcoffee.co.uk/blogs/locations/little-elm-university-drive,,off-site link,other-host status=None menu=None address=None js_only=None,https://leavetheherdbehind.com/pages/order-online,,,
+C,random,29070,Pizza Hut Express,,https://locations.pizzahut.com/tx/bertram/107-castleberry-court,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/pizza,,,
+C,random,29070,Pizza Hut Express,,https://locations.pizzahut.com/tx/bertram/107-castleberry-court,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/wings,,,
+C,random,29070,Pizza Hut Express,,https://locations.pizzahut.com/tx/bertram/107-castleberry-court,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/sides,,,
+C,random,18774,Parmer & McNeil,,https://locations.whataburger.com/tx/austin/6301-w-parmer-ln-bldg-3.html,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://whataburger.com/locations/menu,,,
+C,random,18774,Parmer & McNeil,,https://locations.whataburger.com/tx/austin/6301-w-parmer-ln-bldg-3.html,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://order.whataburger.com/,,,
+C,random,18774,Parmer & McNeil,,https://locations.whataburger.com/tx/austin/6301-w-parmer-ln-bldg-3.html,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://whataburger.com/menu?unitNum=907,,,
+C,random,3996,Via 313 Pizza,,https://locations.via313.com/locations/19230-ih-35/,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://order.via313.com,,,
+C,random,3996,Via 313 Pizza,,https://locations.via313.com/locations/19230-ih-35/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.via313.com/menu/,,,
+C,random,3996,Via 313 Pizza,,https://locations.via313.com/locations/19230-ih-35/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.via313.com/catering/,,,
+C,random,20661,Cameron & Hwy 290,,https://locations.whataburger.com/tx/austin/6106-cameron-rd.html,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://whataburger.com/locations/menu,,,
+C,random,20661,Cameron & Hwy 290,,https://locations.whataburger.com/tx/austin/6106-cameron-rd.html,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://order.whataburger.com/,,,
+C,random,20661,Cameron & Hwy 290,,https://locations.whataburger.com/tx/austin/6106-cameron-rd.html,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://whataburger.com/menu?unitNum=84,,,
+C,random,23781,Whataburger,,https://locations.whataburger.com/tx/austin/1719-e-parmer-ln.html/?utm_source=yextpages&utm_medium=locallistings&utm_campaign=yextpages,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://whataburger.com/locations/menu,,,
+C,random,23781,Whataburger,,https://locations.whataburger.com/tx/austin/1719-e-parmer-ln.html/?utm_source=yextpages&utm_medium=locallistings&utm_campaign=yextpages,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://order.whataburger.com/,,,
+C,random,23781,Whataburger,,https://locations.whataburger.com/tx/austin/1719-e-parmer-ln.html/?utm_source=yextpages&utm_medium=locallistings&utm_campaign=yextpages,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://whataburger.com/menu?unitNum=1191,,,
+C,pf,14160,Michi Ramen,,http://michiramen.com/,,off-site link,other-host status=403 menu=None address=None js_only=None,https://order.online/store/michi-ramen-more-spicewood-springs-635565,,,
+C,pf,14160,Michi Ramen,,http://michiramen.com/,,off-site link,other-host status=403 menu=None address=None js_only=None,https://order.online/store/michi-ramen-more-oak-hill-66560,,,
+C,pf,14160,Michi Ramen,,http://michiramen.com/,,off-site link,other-host status=403 menu=None address=None js_only=None,https://order.online/store/michi-ramen-more-north-lamar-61413,,,
+C,pf,25455,Los Magueyes Taqueria,yes,http://orderlosmagueyestaqueria.com/,,off-site link,other-host status=None menu=None address=None js_only=None,https://themenustar8.com/webspace/menus.php?code=orderlosmagueyestaqueria.com,,,
+C,pf,25944,Chipotle Mexican Grill,yes,https://locations.chipotle.com/tx/pflugerville/2424-fm-685?utm_source=facebook&utm_medium=yext&utm_campaign=yext_listings%3Frestaurant%3D2634,,off-site link,sibling-subdomain status=200 menu=True address=False js_only=False,https://www.chipotle.com/order#menu,,,
+C,pf,25944,Chipotle Mexican Grill,yes,https://locations.chipotle.com/tx/pflugerville/2424-fm-685?utm_source=facebook&utm_medium=yext&utm_campaign=yext_listings%3Frestaurant%3D2634,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://catering.chipotle.com,,,
+C,pf,25944,Chipotle Mexican Grill,yes,https://locations.chipotle.com/tx/pflugerville/2424-fm-685?utm_source=facebook&utm_medium=yext&utm_campaign=yext_listings%3Frestaurant%3D2634,,off-site link,sibling-subdomain status=200 menu=True address=False js_only=False,https://www.chipotle.com/#menu?utm_source=locationpage&utm_medium=yext&utm_campaign=order_online_her,,,
+C,pf,25338,Golden Chick,yes,https://locations.goldenchick.com/tx/pflugerville/1033/,,off-site link,other-host status=403 menu=None address=None js_only=None,https://order.online/business/21696,,,
+C,pf,25338,Golden Chick,yes,https://locations.goldenchick.com/tx/pflugerville/1033/,,off-site link,other-host status=406 menu=None address=None js_only=None,https://www.ezcater.com/brand/pvt/golden-chick-1,,,
+C,pf,25338,Golden Chick,yes,https://locations.goldenchick.com/tx/pflugerville/1033/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://goldenchick.com/menus/,,,
+C,pf,25962,In-N-Out Burger,yes,https://locations.in-n-out.com/316,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://www.in-n-out.com/menu,,,
+C,pf,25962,In-N-Out Burger,yes,https://locations.in-n-out.com/316,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://in-n-out.com/menu.aspx,,,
+C,pf,25887,MOD Pizza,yes,https://locations.modpizza.com/usa/tx/pflugerville/18817-limestone-commercial-dr?utm_source=facebook&utm_medium=yext,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://modpizza.com/menu/,,,
+C,pf,25887,MOD Pizza,yes,https://locations.modpizza.com/usa/tx/pflugerville/18817-limestone-commercial-dr?utm_source=facebook&utm_medium=yext,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://orders.modpizza.com/store/4233/pflugerville,,,
+C,pf,25887,MOD Pizza,yes,https://locations.modpizza.com/usa/tx/pflugerville/18817-limestone-commercial-dr?utm_source=facebook&utm_medium=yext,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://orders.modpizza.com/store/4233,,,
+C,pf,25593,Papa Johns Pizza,yes,https://locations.papajohns.com/united-states/tx/78660/pflugerville/900-pecan-st-e?utm_source=facebook-store-pages&utm_medium=referral&y_source=1_MTA2OTE5NjItNTU5LWxvY2F0aW9uLndlYnNpdGU%3D,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.papajohns.com/order/viewStoreMenu/CARRYOUT/BUSINESS/1127,,,
+C,pf,25593,Papa Johns Pizza,yes,https://locations.papajohns.com/united-states/tx/78660/pflugerville/900-pecan-st-e?utm_source=facebook-store-pages&utm_medium=referral&y_source=1_MTA2OTE5NjItNTU5LWxvY2F0aW9uLndlYnNpdGU%3D,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=False,https://www.papajohns.com/order/stores-near-me?searchType=DELIVERY,,,
+C,pf,25593,Papa Johns Pizza,yes,https://locations.papajohns.com/united-states/tx/78660/pflugerville/900-pecan-st-e?utm_source=facebook-store-pages&utm_medium=referral&y_source=1_MTA2OTE5NjItNTU5LWxvY2F0aW9uLndlYnNpdGU%3D,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=False,https://www.papajohns.com/specials/,,,
+C,pf,25335,Pizza Hut,yes,https://locations.pizzahut.com/tx/pflugerville/100-12th-st?utm_medium=organic&utm_source=local&utm_campaign=yextpowerlistings&utm_content=website&utm_term=286866,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/pizza,,,
+C,pf,25335,Pizza Hut,yes,https://locations.pizzahut.com/tx/pflugerville/100-12th-st?utm_medium=organic&utm_source=local&utm_campaign=yextpowerlistings&utm_content=website&utm_term=286866,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/wings,,,
+C,pf,25335,Pizza Hut,yes,https://locations.pizzahut.com/tx/pflugerville/100-12th-st?utm_medium=organic&utm_source=local&utm_campaign=yextpowerlistings&utm_content=website&utm_term=286866,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/sides,,,
+C,pf,25092,Pizza Hut Express,yes,https://locations.pizzahut.com/tx/pflugerville/15436-fm-1825,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/pizza,,,
+C,pf,25092,Pizza Hut Express,yes,https://locations.pizzahut.com/tx/pflugerville/15436-fm-1825,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/wings,,,
+C,pf,25092,Pizza Hut Express,yes,https://locations.pizzahut.com/tx/pflugerville/15436-fm-1825,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/sides,,,
+C,pf,25683,Pizza Hut,yes,https://locations.pizzahut.com/tx/pflugerville/1713-fm-685?utm_medium=organic&utm_source=local&utm_campaign=yextpowerlistings&utm_content=website&utm_term=314125,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/pizza,,,
+C,pf,25683,Pizza Hut,yes,https://locations.pizzahut.com/tx/pflugerville/1713-fm-685?utm_medium=organic&utm_source=local&utm_campaign=yextpowerlistings&utm_content=website&utm_term=314125,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/wings,,,
+C,pf,25683,Pizza Hut,yes,https://locations.pizzahut.com/tx/pflugerville/1713-fm-685?utm_medium=organic&utm_source=local&utm_campaign=yextpowerlistings&utm_content=website&utm_term=314125,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/sides,,,
+C,pf,25908,Pizza Hut Express,yes,https://locations.pizzahut.com/tx/pflugerville/18700-limestone-commerical-drive,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/pizza,,,
+C,pf,25908,Pizza Hut Express,yes,https://locations.pizzahut.com/tx/pflugerville/18700-limestone-commerical-drive,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/wings,,,
+C,pf,25908,Pizza Hut Express,yes,https://locations.pizzahut.com/tx/pflugerville/18700-limestone-commerical-drive,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/sides,,,
+C,pf,25686,Pizza Hut Express,yes,https://locations.pizzahut.com/tx/pflugerville/3607-kelly-lane,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/pizza,,,
+C,pf,25686,Pizza Hut Express,yes,https://locations.pizzahut.com/tx/pflugerville/3607-kelly-lane,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/wings,,,
+C,pf,25686,Pizza Hut Express,yes,https://locations.pizzahut.com/tx/pflugerville/3607-kelly-lane,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://www.pizzahut.com/menu/sides,,,
+C,pf,25959,Raising Cane's,yes,https://locations.raisingcanes.com/tx/pflugerville/2408-farm-to-market-road-685,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://raisingcanes.com/menu/,,,
+C,pf,25959,Raising Cane's,yes,https://locations.raisingcanes.com/tx/pflugerville/2408-farm-to-market-road-685,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://order.raisingcanes.com/,,,
+C,pf,25959,Raising Cane's,yes,https://locations.raisingcanes.com/tx/pflugerville/2408-farm-to-market-road-685,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://raisingcanes.com/menu,,,
+C,pf,25971,Limestone & Town Center,yes,https://locations.whataburger.com/tx/pflugerville/18609-limestone-commercial-dr.html,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://whataburger.com/locations/menu,,,
+C,pf,25971,Limestone & Town Center,yes,https://locations.whataburger.com/tx/pflugerville/18609-limestone-commercial-dr.html,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://order.whataburger.com/,,,
+C,pf,25971,Limestone & Town Center,yes,https://locations.whataburger.com/tx/pflugerville/18609-limestone-commercial-dr.html,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://whataburger.com/menu?unitNum=982,,,
+C,pf,25968,Whataburger,yes,https://locations.whataburger.com/tx/pflugerville/18609-limestone-commercial-dr.html/?utm_source=yextpages&utm_medium=locallistings&utm_campaign=yextpages,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://whataburger.com/locations/menu,,,
+C,pf,25968,Whataburger,yes,https://locations.whataburger.com/tx/pflugerville/18609-limestone-commercial-dr.html/?utm_source=yextpages&utm_medium=locallistings&utm_campaign=yextpages,,off-site link,sibling-subdomain status=None menu=None address=None js_only=None,https://order.whataburger.com/,,,
+C,pf,25968,Whataburger,yes,https://locations.whataburger.com/tx/pflugerville/18609-limestone-commercial-dr.html/?utm_source=yextpages&utm_medium=locallistings&utm_campaign=yextpages,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://whataburger.com/menu?unitNum=982,,,
+C,pf,25119,Pint Sized Ice Cream LLC,yes,https://pintsizedicecream.com/,,off-site link,other-host status=200 menu=False address=False js_only=True,https://hotplate.com/pintsizedicecream,,,
+C,pf,25947,Five Guys,yes,https://restaurants.fiveguys.com/2424-fm-685,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://order.fiveguys.com/,,,
+C,pf,25947,Five Guys,yes,https://restaurants.fiveguys.com/2424-fm-685,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.fiveguys.com/menu/,,,
+C,pf,25947,Five Guys,yes,https://restaurants.fiveguys.com/2424-fm-685,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.fiveguys.com/our-food/,,,
+C,pf,25932,IHOP,yes,https://restaurants.ihop.com/en-us/tx/pflugerville/breakfast-18709-limestone-commercial-dr-3415,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.ihop.com/en/menu,,,
+C,pf,25932,IHOP,yes,https://restaurants.ihop.com/en-us/tx/pflugerville/breakfast-18709-limestone-commercial-dr-3415,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.ihop.com/en/specials,,,
+C,pf,25932,IHOP,yes,https://restaurants.ihop.com/en-us/tx/pflugerville/breakfast-18709-limestone-commercial-dr-3415,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.ihop.com/en/catering,,,
+C,pf,25653,Destiny Foods DBA Subway,yes,https://restaurants.subway.com/united-states/tx/pflugerville/1552-fm-685-suite108,,off-site link,sibling-subdomain status=200 menu=True address=False js_only=False,https://www.subway.com/en-us/menunutrition/menu,,,
+C,pf,25653,Destiny Foods DBA Subway,yes,https://restaurants.subway.com/united-states/tx/pflugerville/1552-fm-685-suite108,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=False,https://www.subway.com/en-us/catering,,,
+C,pf,25653,Destiny Foods DBA Subway,yes,https://restaurants.subway.com/united-states/tx/pflugerville/1552-fm-685-suite108,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://www.subway.com/en-us/locator?mode=pickup,,,
+C,pf,25164,Habibi Bros Mediterranean Cuisine,yes,https://sites.google.com/view/habibibrosmediterranean/home,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=True,https://www.google.com/url?q=https%3A%2F%2Fsites.google.com%2Fview%2Fhabibibrosmediterranean%2Fmenu&,,,
+C,pf,25236,Cafe 1,yes,https://www.cafe1bychefjuan.com/,,off-site link,other-host status=200 menu=False address=False js_only=False,https://cbsaustin.com/news/local/local-army-veteran-picked-as-contestant-on-food-network-show?fbclid,,,
+C,overture,1770,Denny's Restaurant,,https://locations.dennys.com/TX/AUSTIN/201008,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/#top-menu-section,,,
+C,overture,1770,Denny's Restaurant,,https://locations.dennys.com/TX/AUSTIN/201008,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/business/43294,,,
+C,overture,1770,Denny's Restaurant,,https://locations.dennys.com/TX/AUSTIN/201008,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/location/denny-s-5138-102649,,,
+C,fsq,3447,IHOP,,https://restaurants.ihop.com/tx/austin/3000/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.ihop.com/en/menu,,,
+C,fsq,3447,IHOP,,https://restaurants.ihop.com/tx/austin/3000/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.ihop.com/en/specials,,,
+C,fsq,3447,IHOP,,https://restaurants.ihop.com/tx/austin/3000/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.ihop.com/en/catering,,,
+C,fsq,4005,Denny's Restaurant,,https://locations.dennys.com/TX/KYLE/249653,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/#top-menu-section,,,
+C,fsq,4005,Denny's Restaurant,,https://locations.dennys.com/TX/KYLE/249653,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/business/43294,,,
+C,fsq,4005,Denny's Restaurant,,https://locations.dennys.com/TX/KYLE/249653,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/location/denny-s-9653-24592565,,,
+C,fsq,5646,Denny's Restaurant,,https://locations.dennys.com/TX/AUSTIN/248535,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/#top-menu-section,,,
+C,fsq,5646,Denny's Restaurant,,https://locations.dennys.com/TX/AUSTIN/248535,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/business/43294,,,
+C,fsq,5646,Denny's Restaurant,,https://locations.dennys.com/TX/AUSTIN/248535,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/location/denny-s-8535-587664,,,
+C,fsq,9672,Edge Rooftop,,https://www.edgerooftop.com,,off-site link,other-host status=None menu=None address=None js_only=None,https://www.opentable.com/r/edge-rooftop-bar-reservations-austin-2?restref=442909&lang=en-US&ot_sour,,,
+C,fsq,17109,IHOP,,https://restaurants.ihop.com/tx/austin/1477/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.ihop.com/en/menu,,,
+C,fsq,17109,IHOP,,https://restaurants.ihop.com/tx/austin/1477/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.ihop.com/en/specials,,,
+C,fsq,17109,IHOP,,https://restaurants.ihop.com/tx/austin/1477/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.ihop.com/en/catering,,,
+C,fsq,18903,IHOP,,https://restaurants.ihop.com/tx/austin/1439/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.ihop.com/en/menu,,,
+C,fsq,18903,IHOP,,https://restaurants.ihop.com/tx/austin/1439/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.ihop.com/en/specials,,,
+C,fsq,18903,IHOP,,https://restaurants.ihop.com/tx/austin/1439/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.ihop.com/en/catering,,,
+C,fsq,20748,IHOP,,https://restaurants.ihop.com/tx/austin/1359/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.ihop.com/en/menu,,,
+C,fsq,20748,IHOP,,https://restaurants.ihop.com/tx/austin/1359/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.ihop.com/en/specials,,,
+C,fsq,20748,IHOP,,https://restaurants.ihop.com/tx/austin/1359/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.ihop.com/en/catering,,,
+C,fsq,21114,Applebee's Grill + Bar,,https://restaurants.applebees.com/tx/austin-80009.html,,off-site link,sibling-subdomain status=200 menu=False address=False js_only=False,https://www.applebees.com/en/menu,,,
+C,fsq,21114,Applebee's Grill + Bar,,https://restaurants.applebees.com/tx/austin-80009.html,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.applebees.com/en/catering/holiday,,,
+C,fsq,21114,Applebee's Grill + Bar,,https://restaurants.applebees.com/tx/austin-80009.html,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.applebees.com/en/order/startyourorder,,,
+C,fsq,21147,Denny's Restaurant,,https://locations.dennys.com/TX/AUSTIN/200686,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/#top-menu-section,,,
+C,fsq,21147,Denny's Restaurant,,https://locations.dennys.com/TX/AUSTIN/200686,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/business/43294,,,
+C,fsq,21147,Denny's Restaurant,,https://locations.dennys.com/TX/AUSTIN/200686,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/location/denny-s-5138-102649,,,
+C,fsq,24627,Denny's Restaurant,,https://locations.dennys.com/TX/AUSTIN/249512,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/#top-menu-section,,,
+C,fsq,24627,Denny's Restaurant,,https://locations.dennys.com/TX/AUSTIN/249512,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/business/43294,,,
+C,fsq,24627,Denny's Restaurant,,https://locations.dennys.com/TX/AUSTIN/249512,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/location/denny-s-9512-2464714,,,
+C,fsq,25857,Denny's Restaurant,,https://locations.dennys.com/TX/HUTTO/249553,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/#top-menu-section,,,
+C,fsq,25857,Denny's Restaurant,,https://locations.dennys.com/TX/HUTTO/249553,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/business/43294,,,
+C,fsq,25857,Denny's Restaurant,,https://locations.dennys.com/TX/HUTTO/249553,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/location/denny-s-9553-1672877,,,
+C,overture,26631,Denny's Restaurant,,https://locations.dennys.com/TX/AUSTIN/247356,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/#top-menu-section,,,
+C,overture,26631,Denny's Restaurant,,https://locations.dennys.com/TX/AUSTIN/247356,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/business/43294,,,
+C,overture,26631,Denny's Restaurant,,https://locations.dennys.com/TX/AUSTIN/247356,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/location/denny-s-7356-61917,,,
+C,fsq,27387,IHOP,,https://restaurants.ihop.com/tx/round-rock/1467/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.ihop.com/en/menu,,,
+C,fsq,27387,IHOP,,https://restaurants.ihop.com/tx/round-rock/1467/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.ihop.com/en/specials,,,
+C,fsq,27387,IHOP,,https://restaurants.ihop.com/tx/round-rock/1467/,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://www.ihop.com/en/catering,,,
+C,fsq,29814,Denny's Restaurant,,https://locations.dennys.com/TX/JARRELL/247915,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/#top-menu-section,,,
+C,fsq,29814,Denny's Restaurant,,https://locations.dennys.com/TX/JARRELL/247915,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/business/43294,,,
+C,fsq,29814,Denny's Restaurant,,https://locations.dennys.com/TX/JARRELL/247915,,off-site link,sibling-subdomain status=403 menu=None address=None js_only=None,https://dennys.com/location/denny-s-7915-29665193,,,

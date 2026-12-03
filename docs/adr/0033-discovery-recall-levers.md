@@ -30,9 +30,10 @@ not into this ADR.
 
 **Measured.** Of the 864 bot-blocked venues, 760 (88 %) have no other link in any source
 (Foursquare, OSM, the November Overture release, a second Overture website, an OSM
-`website:menu` tag). 104 have one. The probe (record §4) fetched all 98 distinct alternatives
+`website:menu` tag). 104 have one. The probe (record §2) fetched all 98 distinct alternatives
 with the discovery User-Agent: **10 venues** get a verified menu page with current code, 26
-alternatives answer 403 too (the same CDN or brand), 26 are dead, moved or refuse robots.txt,
+alternatives answer 403 too (the same CDN or brand), 35 are dead, moved or refuse robots.txt,
+15 are chain location pages that link only the brand-wide menu,
 and the rest have no menu. Many of the blocked "websites" are not the venue's own: Overture
 gives a Groupon, eventseeker, Hyatt, Marriott, Tock or `order.online` page, while Foursquare or
 OSM has the restaurant's own domain (Sugar Mama's Bakeshop, Tony's Jamaican Food, Supper
@@ -56,9 +57,9 @@ Friends). In Pflugerville, 0 of the 20 bot-blocked venues gain a menu. The Kebab
 
 ## D2. Rendering in Pi discovery
 
-**Measured.** In the probe's 150 random stuck `no_menu_found` sites, ⟨A_JS⟩ (⟨A_JS_PCT⟩) are
+**Measured.** In the probe's 150 random stuck `no_menu_found` sites, 39 (26 %) are
 JavaScript-only (the homepage or a menu-named candidate has under 300 characters of text behind
-scripts, `looks_js_only`). Catalog-wide that is about ⟨A_JS_CAT⟩ of the 2,063 `no_menu_found`
+scripts, `looks_js_only`). Catalog-wide that is about 540 of the 2,063 `no_menu_found`
 websites. The laptop's rendered discovery of 2026-10-28 shows what rendering buys: 460 of the
 3,122 resolved menu-URL records were verified from a render (393 platform pages for 309 venues,
 67 own-site pages), from 2,339 renders. On the Pi, the P8-23 fetch measured a median 52 s per
@@ -78,44 +79,47 @@ its own.
 3. ADR-0013 §4's Pi gate is closed by recording the first run's render success rate, median and
    peak time, and peak RAM in the run report.
 
-**Expected.** The ⟨A_JS_CAT⟩ JS-only websites need 1–2 renders each (≈ ⟨A_RENDER_H⟩ h on the
+**Expected.** The 540 JS-only websites need 1–2 renders each (≈ 8–16 h on the
 Pi). The laptop pass's own-site yield was 67 menus from its renders. Platform pages are the
 larger gain: 309 venues' platform menus were verified from a render.
 
 ## D3. Menu links that leave the website's host
 
-**Measured** (probe, 150 random stuck sites): ⟨A_OFF⟩ homepages link a menu- or order-named
-page on another host that discovery never tries. Two kinds:
+**Measured** (record §4). 46 of 150 random stuck sites (31 %) link a menu- or order-named page
+on another host that discovery never tries. Probe C fetched those links (194 links on 50 hosts)
+and ran the page check and `address_on_page` on them:
 
-- **A sibling subdomain of the same domain** (⟨A_SIB⟩): chain location pages
+- **A sibling subdomain of the same domain** (31 of 150, 29 of them chains): chain location pages
   (`locations.whataburger.com`, `restaurants.subway.com`, `locations.pizzahut.com`, KFC, Papa
-  John's, Via 313, Golden Chick) link the brand's menu on `www.<brand>.com`. These are chain
-  menus, often price-less or gated by location, but they are the brand's own pages.
-- **Another host** (⟨A_OTHER⟩): independents' ordering or menu hosts outside the nine-platform
-  list, such as SpotOn, `order.online`, Boons, Arryved, Incentivio, Thanx, Postmates, and in
-  Pflugerville leonpos.com, themenustar8.com and kwickmenu.com (audit §2a).
+  John's, Via 313, Denny's, IHOP) link the brand's menu on `www.<brand>.com`. Of 59 such sites
+  (with probe B's chain pages), 6 pass the page check: Subway, Chipotle, Hard Rock Cafe, PJ's
+  Coffee. All are the brand-wide national menu, and **none shows the venue's address**. Most of
+  the rest answer 403 (dennys.com, whataburger.com), are disallowed, or are script shells.
+- **Another host** (23 of 150, 13 of them chains): ordering or menu hosts outside the
+  nine-platform list, such as SpotOn, `order.online`, Boons, Arryved, Incentivio, Thanx,
+  Postmates, ezCater, and in Pflugerville themenustar8.com and hotplate.com. Of 21 sites, 3 pass
+  the page check, and **2 show the venue's address**: Old Thousand (SpotOn) and Counter Cafe (its
+  own `countercafetogo.com`). About 28 websites catalog-wide.
 
 **Proposal.**
 
-1. **Same site = same registrable domain, for candidate links only.** A homepage link to
-   another subdomain of the website's domain (the host minus its first label, when that leaves
-   at least two labels) is an own-site candidate. Records stay per venue (`<gers>|<path>`,
-   ADR-0022), and the place check's other-location rule (ADR-0025 D2′) applies. No public-suffix
-   dependency: two-label domains cover the catalog.
+1. **Not proposed: same site = same registrable domain.** The measurement shows that sibling
+   subdomains lead to brand-wide chain menus, not venue menus. Exact-host matching (ADR-0010
+   Amendment 3) stays.
 2. **Off-site menu links without a host list.** A homepage anchor whose text or path is
-   menu-named (`looks_like_menu`) or says "order", and that points to any other public host, is
-   a candidate. At most `MAX_PLATFORM_CANDIDATES` (3) are tried per site, as for platforms. It
-   is accepted only when the page passes the page check **and** shows the venue's street
-   address (`address_on_page`, the chain guard of ADR-0015 item 5), or the host serves only this
-   one venue in the catalog. Records are keyed `<gers>|<host>` like platforms (ADR-0011 §7).
-   The nine-host list stays as is. This adds a path for hosts nobody listed and adds no host to
-   any list.
-3. Social and review hosts (`facebook.com`, `instagram.com`, `linktr.ee`, `yelp.com`) stay
-   excluded, as today.
+   menu-named (`looks_like_menu`) or says "order", and that points to another public host (not
+   a sibling subdomain), is a candidate. At most `MAX_PLATFORM_CANDIDATES` (3) are tried per
+   site, as for platforms. It is accepted only when the page passes the page check **and** shows
+   the venue's street address (`address_on_page`, the chain guard of ADR-0015 item 5), then the
+   place check. Records are keyed `<gers>|<host>` like platforms (ADR-0011 §7). The nine-host
+   list stays as is. This adds a path for hosts nobody listed and adds no host to any list.
+3. Social, review, news and app-store hosts never qualify: social and review hosts as today
+   (`facebook.com`, `instagram.com`, `linktr.ee`, `yelp.com`), and other pages fail the page
+   check anyway (the probe saw KXAN, CBS Austin, Apple and Samsung links).
 
 **Risk.** Off-site pages bring wrong-place menus (a franchisor's page, another location). The
-address requirement is the guard, and the place check still runs. ⟨A_OFF_ADDR⟩ of the probe's
-off-site pages show the venue's address on the page.
+address requirement is the guard, and the place check still runs. The requirement costs one
+probe find (Bombay Walaa Chaat's Boons page, no address).
 
 ## Owner questions
 
@@ -125,10 +129,11 @@ off-site pages show the venue's address on the page.
   stuck venues carry one.
 - **Q3 (D2).** Render in Pi discovery with a 600-render budget (recommended), or keep discovery
   static and render only in fetch.
-- **Q4 (D3.1).** Sibling subdomains as own-site candidates (recommended), or exact host only.
+- **Q4 (D3.1).** Keep exact-host matching (recommended: siblings gave only brand-wide chain
+  menus), or treat sibling subdomains as the same site.
 - **Q5 (D3.2).** Off-site menu-named links with the address guard (recommended), or keep the
   nine-host list only.
-- **Q6. Order.** #234 first, then ADR-0030 Amendment 3, then D2, D1 and D3 as separate build PRs
+- **Q6. Order.** #234 first, then ADR-0030 Amendment 3, then D2, D1 and D3.2 as separate build PRs
   (recommended). Each is measured on the next monthly run's report.
 
 ## References

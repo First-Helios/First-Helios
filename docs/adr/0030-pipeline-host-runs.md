@@ -801,14 +801,16 @@ of 2026-10-28. On the Pi master (read-only, 2026-12-03):
 - A plain retry with unchanged code yields little. Of the websites that failed on 2026-10-01,
   67 (about 1.1 %) succeeded on 2026-10-28, and that run also had `--render` and new
   several-pages code. A probe of 150 of the stuck `no_menu_found` sites with current main
-  (static, the discovery User-Agent) found a menu for ⟨A_FOUND⟩ (⟨A_FOUND_PCT⟩). The value of a
+  (static, the discovery User-Agent) found a menu for 6 (4.0 %, 95 % CI 1.8–8.5 %), 4 of them
+  through the homepage rule that never ran catalog-wide. The value of a
   scheduled discovery is that **every discovery fix reaches the catalog without a hand step**,
   not the retry itself.
 
 ### Proposal
 
 1. **A `discover` step before batch 001 of a `full` run.** `batch_loop` runs
-   `python -m apps.discovery.resolve_urls --base-dir <deploy dir>` once, in the worker, against
+   `python -m apps.discovery.resolve_urls --base-dir <deploy dir>` (with `--follow-menu-hubs` if
+   Q3 is answered on) once, in the worker, against
    the master (`with_db`), before the first fetch. URLs it finds are due at once, so the same
    run fetches and extracts them. `loop.env` gains `--discover` (on in `loop.env.example` for
    monthly runs). A manual `fetch`, `extract` or `extract-no-model` run never discovers.
@@ -833,7 +835,7 @@ of 2026-10-28. On the Pi master (read-only, 2026-12-03):
 ### Cost on the Pi
 
 - **First run: about 22 hours.** The probe's static attempts took a median of 11.4 s and a mean
-  of ⟨A_MEAN⟩ s per site on the laptop. That time is network-bound: 1 request/s per host,
+  of 13.7 s per site on the laptop. That time is network-bound: 1 request/s per host,
   sequential sites, and the `potion-base-8M` classifier is cheap on the Pi's CPU. So 5,200
   websites × ~15 s ≈ 22 h, and dead domains (ADR-0027) and refused robots.txt end in a few
   seconds. The P5 pass measured 5–9 venues/min, which is the same order.
@@ -855,7 +857,10 @@ of 2026-10-28. On the Pi master (read-only, 2026-12-03):
   ~1 day). The alternative is a backoff (e.g. after three identical failures, retry every
   90 days, reset by a discovery code change). That needs a discovery version on failure
   Captures, which don't exist today.
-- **Q3. `--follow-menu-hubs`.** Off (recommended). The 2026-11-24 replay showed no gain (11 of
-  37 pages either way). The probe counts hub finds separately: ⟨A_HUB⟩.
+- **Q3. `--follow-menu-hubs`.** On (recommended, weakly). The 2026-11-24 replay showed no gain
+  (11 of 37 pages either way). In the P8-43 probe, which ran with hubs on, 2 of 7 finds came
+  through a hub page: Terry Black's (`/catering` → `/austin#menu`) and Jefes Tacos (P8-18's New
+  Jersey case, probably `wrong_place`). Whether they would be found without hubs was not
+  measured. The cost is a few requests per site. The first run report measures it.
 - **Q4. Order of work.** #234 merged and deployed first, then the build PR, first run
   2027-01-10. The 2026-12-10 run stays as Amendment 1 built it.
