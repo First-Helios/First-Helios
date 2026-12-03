@@ -201,9 +201,11 @@ against a copy of the refreshed catalog, carrying `decisions.csv` forward.
   operator's job.
 - Nothing here changes schema, the resolver, or the API.
 
-## Amendment 1 (2026-12-03, Proposed): secondary websites for catalog venues
+## Amendment 1 (2026-12-03, Accepted): secondary websites for catalog venues
 
-**Status:** Proposed. Stop for owner review before building.
+**Status:** Accepted 2026-12-03. The owner answered Q1–Q3 as recommended, and
+added that a crawl of fewer than 200 websites may run directly on the Pi or the
+laptop.
 
 ### Context
 
@@ -270,6 +272,17 @@ right, and some are wrong (a gift-card page, a parent company).
 3. **Scope.** Build for the whole catalog, with Pflugerville as the first
    measured slice. *Recommendation:* yes. Rules stay universal, and
    Pflugerville is only how the result is reported.
+
+### Owner decision (2026-12-03)
+
+- Q1: OSM websites are crawl seeds only, ranked after Foursquare. The OSM URL
+  itself is never stored as a served value or returned by the API.
+- Q2: decision 2's triggers, plus `no_menu_found` when the source URL is a
+  branch path on the same host as the failed Overture website.
+- Q3: built catalog-wide. Pflugerville is the first measured slice.
+- Run size: a re-resolution of fewer than 200 websites may run directly on the
+  Pi or the laptop. Pi database writes keep the runbook rules (fresh dump,
+  loop stopped, code merged to main and deployed).
 
 ### Measured yield (Pflugerville, 2026-12-03)
 

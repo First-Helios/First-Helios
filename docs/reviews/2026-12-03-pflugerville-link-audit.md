@@ -155,6 +155,34 @@ The 35 dead domains and the 41 venues with no website anywhere have no
 automated source of links. They are likely closed or offline. Delivery-app
 listings were judged unusable on 2026-12-02 (licence and terms).
 
+## 5. Owner case: Russell's Bakery & Genuine Joe Coffeehouse (North Austin)
+
+The owner asked why this coffee shop (2525 W Anderson Ln #270, menu at
+`russellsbakeryanderson.square.site/s/order`) has no menu. It is outside
+Pflugerville, but it shows a fourth failure mode:
+
+1. **It is in the catalog:** venue 12618, "Genuine Joe Coffeehouse (russell's
+   Bakery)", from Overture.
+2. **Its website blocks us.** Overture's website is `genuinejoecoffee.com`,
+   which is behind Cloudflare and returns 403 to the discovery User-Agent,
+   **including for robots.txt**. Captures 2026-10-01, 10-02, and 10-21 twice
+   failed with `http_403`, and it still did on 2026-12-03, so the site was
+   skipped.
+3. **No source has the Square storefront.** It is absent from Overture
+   (August and November), OSM and Foursquare. Foursquare has "Russell's Bakery &
+   Genuine Joe's Coffee, 2525 W Anderson Ln Ste 270" with no website.
+   Amendment 1 would not help here.
+4. **The storefront needs rendering.** `/s/order` returns 8 words and no prices
+   without JavaScript. A bare `*.square.site` root is skipped as
+   `platform_root`.
+5. **The sister site is no help either.** `russellsbakery.com` (the Hancock Dr bakery, a
+   separate venue) links a *different* Square store
+   (`russells-bakery-cake-pie.square.site`), not the Anderson one.
+
+What would find it: a way past bot-blocked own sites, and a rendered or
+structured read of Square Online storefronts. Both belong to the
+investigation (levers L4/L5 plus a 403 lever).
+
 ## Method notes
 
 - Funnel export: one JSON row per venue from `helios_work` inside a
