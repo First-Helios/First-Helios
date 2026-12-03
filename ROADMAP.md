@@ -820,10 +820,12 @@ was replaced by [ADR-0031](./docs/adr/0031-phase8-operations-basics.md) (accepte
 Pi is production for now, with exit triggers that reopen hosting (§4.2). Containerization landed
 early ([ADR-0002](./docs/adr/0002-containerization.md)).
 
-**Status (2026-11-30):** ADR-0031 D1–D5 and Amendment 1's A1–A3 are built and merged; none is
-deployed. The deploy waits for the 2026-12-10 monthly run's swap and the owner's go-ahead, then
-D4's tunnel cutover. Still to do: drill B (D2) on a microSD, A4 with ADR-0019 Q6b, and D3's GHCR
-step if Q13 calls for it.
+**Status (2026-12-03):** ADR-0031 D1–D5 and Amendment 1's A1–A3 are built and merged. Live on
+the Pi (`DEPLOYED_COMMIT` `fab16aa`, the PR #213 deploy of 2026-12-02): D3's image `HEALTHCHECK`
+and A1 and A2. The rest (D1 backups, D5 alerting, D4's `web` and A3's nginx limits) waits for the
+2026-12-10 monthly run's swap and the owner's go-ahead, then D4's tunnel cutover
+([deploy plan](./docs/plans/2026-12-adr0031-deploy.md)). Still to do: drill B (D2) on a microSD,
+A4 with ADR-0019 Q6b, and D3's GHCR step if Q13 calls for it.
 
 **Deliverables**
 
