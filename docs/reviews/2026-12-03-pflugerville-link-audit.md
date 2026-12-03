@@ -135,8 +135,8 @@ Land, A Touch by Tonya, Zaxby's (OSM, replacing a Facebook link) and Cranky
 Granny's (OSM). Some are wrong: a gift-card reseller page and a parent company.
 So a source website can only ever be a candidate for the existing verifier and
 place check, never a trusted value. 15 of the 22 come from Foursquare and 7 only
-from OSM. [ADR-0032 Amendment 1](../adr/0032-inspection-leads-and-secondary-discovery-sources.md#amendment-1-2026-12-03-proposed-secondary-websites-for-catalog-venues)
-proposes this.
+from OSM. [ADR-0032 Amendment 1](../adr/0032-inspection-leads-and-secondary-discovery-sources.md#amendment-1-2026-12-03-accepted-secondary-websites-for-catalog-venues)
+decides this.
 
 ## 4. Levers, ranked by Pflugerville venues they could move
 

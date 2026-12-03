@@ -48,7 +48,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING, Literal, Protocol
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import aliased
@@ -100,7 +100,7 @@ from packages.helios_core.provenance.models import (
 from packages.helios_parsing.segment import segment
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Collection, Iterator
     from datetime import datetime
 
     from sqlalchemy.orm import Session
@@ -143,6 +143,20 @@ PAGES_VERSION = "pages-v1"
 # A further page whose block-text set has at least this Jaccard with a kept page's
 # is a duplicate of it, and is not stored (ADR-0022 point 3).
 DUPLICATE_PAGE_JACCARD = 0.9
+# (ADR-0032 Amendment 1) Secondary website sources, tried after the registry/Overture website
+# in this order; the value is the website payload's ``origin``.
+SECONDARY_WEBSITE_ORIGINS = {"foursquare-os-places": "foursquare", "openstreetmap": "openstreetmap"}
+# The OSM tags the leads staging reads a website from, in its coalesce order.
+_OSM_WEBSITE_TAGS = ("website", "contact:website", "brand:website")
+# (Amendment 1 decision 2) A candidate website's discovery verdicts that say the link is wrong,
+# so the next candidate is tried. 403, 429, 5xx, network errors and robots_disallowed are the
+# site's state or wish, and keep the candidate. An old ``non_public_host`` capture is retried
+# after the cooldown, and a name with no DNS is then recorded as ``dns_unresolved``.
+FALLBACK_REASONS = frozenset(
+    {"dns_unresolved", "redirect_refused", "social_link", "http_404", "robots_unavailable"}
+)
+# Query parameters that don't make a different website (Amendment 1 decision 3).
+_TRACKING_PARAMETERS = ("utm_", "y_source")
 
 _Outcome = Literal["assigned", "updated", "unchanged", "needs_review"]
 
@@ -163,6 +177,23 @@ class MenuUrlResolver(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
+class SecondaryWebsite:
+    """A website from a Foursquare/OSM record assigned to the venue (ADR-0032 Amendment 1).
+
+    Only a crawl seed: it is tried after the registry/Overture website, and only
+    what verifies on that site is kept.
+    """
+
+    origin: str  # foursquare | openstreetmap
+    website: str  # as the source has it
+    namespace: str
+    external_key: str
+    locator: str  # where in the record's payload the website is
+    source_url: str  # the record version's Capture endpoint (the snapshot)
+    content_hash: str  # the record version's content hash
+
+
+@dataclass(frozen=True, slots=True)
 class VenueToResolve:
     """A current venue and the Overture signal available to resolve its URLs."""
 
@@ -175,6 +206,19 @@ class VenueToResolve:
     content_hash: str
     address: str | None = None
     place: VenuePlace | None = None  # the Overture address fields (ADR-0015 Amendment 2)
+    secondary_websites: tuple[SecondaryWebsite, ...] = ()  # Foursquare first, then OSM
+
+
+@dataclass(frozen=True, slots=True)
+class _WebsiteCandidate:
+    """One website to try for a venue, with what its website payload records."""
+
+    website: str
+    origin: str  # registry | overture | foursquare | openstreetmap
+    entry: RegistryEntry | None  # the registry entry for the Overture website's host
+    derived_from: dict[str, object] | None
+    source_url: str | None  # None only for a registry entry without provenance (rejected)
+    capture_hash: str | None
 
 
 @dataclass(slots=True)
@@ -210,6 +254,7 @@ class UrlDiscoveryReport:
     org_not_current: int = 0
     cooldown_skipped: int = 0
     dns_unresolved_skipped: int = 0  # (ADR-0027 Q4) a dead domain's website, not retried
+    website_fallbacks: int = 0  # (ADR-0032 Am 1) moved past a failed website to the next one
 
 
 @dataclass(frozen=True, slots=True)
@@ -256,8 +301,136 @@ def _coerce_website(value: str) -> str | None:
     return canonical
 
 
+def _is_tracking(name: str) -> bool:
+    return name.lower().startswith(_TRACKING_PARAMETERS)
+
+
+def _without_tracking(url: str) -> str:
+    """``url`` without ``utm_*``/``y_source`` query parameters (other parameters keep order)."""
+    split = urlsplit(url)
+    pairs = parse_qsl(split.query, keep_blank_values=True)
+    kept = [(name, value) for name, value in pairs if not _is_tracking(name)]
+    if len(kept) == len(pairs):
+        return url
+    return urlunsplit(split._replace(query=urlencode(kept)))
+
+
+def website_identity(url: str) -> str:
+    """What makes two website URLs the same site page (ADR-0032 Amendment 1 decision 3).
+
+    Scheme, ``www.``, a trailing slash and ``utm_*``/``y_source`` parameters don't count.
+    """
+    split = urlsplit(url)
+    query = urlencode(
+        sorted(
+            (name, value)
+            for name, value in parse_qsl(split.query, keep_blank_values=True)
+            if not _is_tracking(name)
+        )
+    )
+    path = split.path.rstrip("/")
+    return f"{_host_of(url)}{path}" + (f"?{query}" if query else "")
+
+
+def _branch_path_of(candidate: str, failed: str) -> bool:
+    """``candidate`` is a page path (a branch page) on the host of the ``failed`` website."""
+    return (
+        _host_of(candidate) == _host_of(failed)
+        and urlsplit(candidate).path.strip("/") != ""
+        and website_identity(candidate) != website_identity(failed)
+    )
+
+
+def moves_on(reason_code: str | None, failed: str, candidate: str) -> bool:
+    """Whether a website's discovery verdict sends the venue to ``candidate`` (Amendment 1).
+
+    A wrong link (:data:`FALLBACK_REASONS`) moves on to any later website;
+    ``no_menu_found`` only to a branch path on the failed website's host (owner Q2).
+    """
+    if reason_code in FALLBACK_REASONS:
+        return True
+    return reason_code == "no_menu_found" and _branch_path_of(candidate, failed)
+
+
+def _secondary_website(namespace: str, payload: object) -> tuple[str, str] | None:
+    """A Foursquare/OSM record's website and its payload locator, as the leads staging reads it."""
+    if not isinstance(payload, dict):
+        return None
+    if namespace == "openstreetmap":
+        tags = payload.get("tags")
+        if not isinstance(tags, dict):
+            return None
+        for tag in _OSM_WEBSITE_TAGS:
+            value = tags.get(tag)
+            if isinstance(value, str) and value.strip():
+                return value, f"$.tags['{tag}']"
+        return None
+    value = payload.get("website")
+    return (value, "$.website") if isinstance(value, str) and value.strip() else None
+
+
+def _secondary_websites(
+    session: Session, subject_ids: list[int]
+) -> dict[int, tuple[SecondaryWebsite, ...]]:
+    """Websites of the Foursquare/OSM records resolved to each Establishment, Foursquare first."""
+    if not subject_ids:
+        return {}
+    rows = session.execute(
+        select(
+            CurrentResolution.subject_id,
+            Source.namespace,
+            SourceRecord.external_key,
+            SourceRecordVersion.source_payload,
+            SourceEndpoint.canonical_uri,
+            SourceRecordVersion.content_hash,
+        )
+        .select_from(CurrentResolution)
+        .join(SourceRecord, SourceRecord.id == CurrentResolution.source_record_id)
+        .join(Source, Source.id == SourceRecord.source_id)
+        .join(SourceRecordVersion, SourceRecordVersion.source_record_id == SourceRecord.id)
+        .join(Capture, Capture.id == SourceRecordVersion.capture_id)
+        .join(SourceEndpoint, SourceEndpoint.id == Capture.source_endpoint_id)
+        .where(
+            CurrentResolution.subject_id.in_(subject_ids),
+            CurrentResolution.state == "resolved",
+            Source.namespace.in_(SECONDARY_WEBSITE_ORIGINS),
+            Capture.outcome == "succeeded",
+        )
+        .distinct(SourceRecordVersion.source_record_id)
+        .order_by(
+            SourceRecordVersion.source_record_id,
+            SourceRecordVersion.observed_at.desc(),
+            SourceRecordVersion.id.desc(),
+        )
+    ).all()
+    order = list(SECONDARY_WEBSITE_ORIGINS)
+    found: dict[int, list[SecondaryWebsite]] = {}
+    for subject_id, namespace, key, payload, source_url, content_hash in rows:
+        website = _secondary_website(namespace, payload)
+        if website is None:
+            continue
+        found.setdefault(subject_id, []).append(
+            SecondaryWebsite(
+                SECONDARY_WEBSITE_ORIGINS[namespace],
+                website[0],
+                namespace,
+                key,
+                website[1],
+                source_url,
+                content_hash,
+            )
+        )
+    return {
+        subject_id: tuple(sorted(items, key=lambda s: (order.index(s.namespace), s.external_key)))
+        for subject_id, items in found.items()
+    }
+
+
 def iter_venues_to_resolve(session: Session, *, page_size: int = 100) -> Iterator[VenueToResolve]:
     """Yield each current Establishment once, with its latest Overture websites.
+
+    It also carries the websites of the Foursquare/OSM records resolved to the
+    Establishment (ADR-0032 Amendment 1), the fallbacks :func:`_resolve_venue` tries.
 
     An Establishment deduped from several Overture records yields one venue: the
     most recently observed version wins (by ``observed_at``, not id, so a
@@ -312,6 +485,7 @@ def iter_venues_to_resolve(session: Session, *, page_size: int = 100) -> Iterato
     while True:
         page = statement if after is None else statement.where(Establishment.subject_id > after)
         rows = session.execute(page).all()
+        secondary = _secondary_websites(session, [row[0] for row in rows])
         for (
             subject_id,
             org_subject_id,
@@ -349,6 +523,7 @@ def iter_venues_to_resolve(session: Session, *, page_size: int = 100) -> Iterato
                 content_hash=content_hash,
                 address=freeform if isinstance(freeform, str) else None,
                 place=venue_place(payload) if isinstance(payload, dict) else None,
+                secondary_websites=secondary.get(subject_id, ()),
             )
         if len(rows) < page_size:
             return
@@ -1050,22 +1225,176 @@ def _resolve_venue(
     With ``place_area``, a verified page ``place-v3`` rejects (a store catalog, another
     metro's, or an own-site page whose URL names another location) is not the venue's menu: a
     re-check withdraws it like a failed one, and discovery drops it.
+
+    (ADR-0032 Amendment 1) The websites are tried in order: registry or Overture, then
+    the Foursquare and OSM records resolved to the venue. The next one is tried only when
+    the current one's discovery acquired nothing for a reason :func:`moves_on` accepts.
+    A website whose last recorded verdict already moves on is not crawled again while it
+    is cooling down, a dead domain never is, and neither is one whose later website holds
+    the venue's verified menu. Every website gets the same crawl, page verifier and place
+    check, and the website record names the last one tried.
     """
     if not venue.organization_is_current:
         report.org_not_current += 1  # e.g. merged/retired; venue lifecycle fixes it
         return False
-
-    overture_website = _first_overture_website(venue.overture_websites)
-    entry = registry.get(_host_of(overture_website)) if overture_website else None
-
-    if entry is not None and entry.website is not None:
-        website, origin = entry.website, "registry"
-    elif overture_website is not None:
-        website, origin = overture_website, "overture"
-    else:
+    candidates = _website_candidates(venue, registry)
+    if not candidates:
         report.without_website += 1
         return False
+    held = _menu_websites(session, venue) if len(candidates) > 1 else frozenset[str]()
+    worked = False
+    index = 0
+    while True:
+        candidate, later = candidates[index], candidates[index + 1 :]
+        reason = (
+            None
+            if candidate.website in held
+            else _known_wrong_link(session, candidate, later, held, observed_at=observed_at)
+        )
+        if reason is None:
+            crawled, reason = _resolve_with_website(
+                session,
+                venue,
+                candidate,
+                resolver=resolver,
+                decided_at=decided_at,
+                observed_at=observed_at,
+                report=report,
+                place_area=place_area,
+            )
+            worked |= crawled
+        elif reason == "dns_unresolved":
+            report.dns_unresolved_skipped += 1
+        step = next(
+            (i for i, c in enumerate(later) if moves_on(reason, candidate.website, c.website)),
+            None,
+        )
+        if reason is None or step is None:
+            return worked
+        report.website_fallbacks += 1
+        index += 1 + step
 
+
+def _website_candidates(
+    venue: VenueToResolve, registry: dict[str, RegistryEntry]
+) -> list[_WebsiteCandidate]:
+    """The venue's websites in trial order, each site page once (ADR-0032 Amendment 1).
+
+    The registry's website for the Overture website's host replaces it. Foursquare and
+    OSM websites follow, without ``utm_*``/``y_source`` parameters, unless an earlier one
+    is the same page (:func:`website_identity`).
+    """
+    overture_website = _first_overture_website(venue.overture_websites)
+    entry = registry.get(_host_of(overture_website)) if overture_website else None
+    candidates: list[_WebsiteCandidate] = []
+    if entry is not None and entry.website is not None:
+        candidates.append(
+            _WebsiteCandidate(
+                entry.website, "registry", entry, None, entry.source_url, entry.content_hash or None
+            )
+        )
+    elif overture_website is not None:
+        index = next(
+            i
+            for i, raw in enumerate(venue.overture_websites)
+            if _coerce_website(raw) == overture_website
+        )
+        derived: dict[str, object] = {
+            "namespace": "overture",
+            "external_key": venue.gers_id,
+            "locator": f"$.websites[{index}]",
+        }
+        candidates.append(
+            _WebsiteCandidate(
+                overture_website, "overture", entry, derived, venue.source_url, venue.content_hash
+            )
+        )
+    seen = {website_identity(c.website) for c in candidates}
+    for secondary in venue.secondary_websites:
+        coerced = _coerce_website(secondary.website)
+        if coerced is None:
+            continue
+        website = _without_tracking(coerced)
+        if (identity := website_identity(website)) in seen:
+            continue
+        seen.add(identity)
+        candidates.append(
+            _WebsiteCandidate(
+                website,
+                secondary.origin,
+                None,
+                {
+                    "namespace": secondary.namespace,
+                    "external_key": secondary.external_key,
+                    "locator": secondary.locator,
+                },
+                secondary.source_url,
+                secondary.content_hash,
+            )
+        )
+    return candidates
+
+
+def _menu_websites(session: Session, venue: VenueToResolve) -> frozenset[str]:
+    """The websites the venue's verified menu-URL records were found on."""
+    found: set[str] = set()
+    for key in _menu_keys(session, venue.gers_id):
+        saved = _saved_record(session, namespace=MENU_URL_NAMESPACE, external_key=key)
+        if (
+            saved is not None
+            and saved.state == "resolved"
+            and saved.subject_id == venue.organization_subject_id
+            and isinstance(website := saved.payload.get("website"), str)
+        ):
+            found.add(website)
+    return frozenset(found)
+
+
+def _known_wrong_link(
+    session: Session,
+    candidate: _WebsiteCandidate,
+    later: list[_WebsiteCandidate],
+    held: frozenset[str],
+    *,
+    observed_at: datetime,
+) -> str | None:
+    """The website's last verdict when it already sends the venue on, so it isn't crawled.
+
+    Only a verdict that moves on to a later website counts, and only while it is
+    cooling down, for a dead domain (never retried, ADR-0027 Q4), or when a later
+    website holds the venue's verified menu. Otherwise the website is crawled again.
+    """
+    latest = latest_capture_at(session, MENU_URL_NAMESPACE, candidate.website)
+    if latest is None or latest.outcome not in {"failed", "skipped"}:
+        return None
+    if not any(moves_on(latest.reason_code, candidate.website, c.website) for c in later):
+        return None
+    if (
+        latest.reason_code == "dns_unresolved"
+        or observed_at - latest.fetched_at < RECRAWL_WINDOW
+        or any(c.website in held for c in later)
+    ):
+        return latest.reason_code
+    return None
+
+
+def _resolve_with_website(
+    session: Session,
+    venue: VenueToResolve,
+    candidate: _WebsiteCandidate,
+    *,
+    resolver: MenuUrlResolver,
+    decided_at: datetime,
+    observed_at: datetime,
+    report: UrlDiscoveryReport,
+    place_area: PlaceArea | None = None,
+) -> tuple[bool, str | None]:
+    """Resolve the venue's website record and menu-URL from one candidate website.
+
+    Returns whether it wrote or crawled, and the site's discovery verdict when
+    discovery ran and acquired nothing (``None`` otherwise).
+    """
+    website, origin, entry = candidate.website, candidate.origin, candidate.entry
     saved_website = _saved_record(session, namespace=WEBSITE_NAMESPACE, external_key=venue.gers_id)
     transition_at = _transition_at(session, venue)
     if (
@@ -1078,13 +1407,11 @@ def _resolve_venue(
         or not _predecessor_organization(session, venue, saved_website.subject_id)
     ):
         report.needs_review += 1
-        return False
+        return False, None
     if saved_website is not None and saved_website.state == "needs_review":
         report.needs_review += 1  # a human disputed this website: don't write or crawl
-        return False
-    if origin == "registry" and (
-        entry is None or not entry.content_hash or entry.source_url is None
-    ):
+        return False, None
+    if candidate.source_url is None or candidate.capture_hash is None:
         raise ValueError("registry provenance requires file bytes and a repo-relative path")
     website_payload: dict[str, object] = {
         "website": website,
@@ -1092,15 +1419,8 @@ def _resolve_venue(
         "host": _host_of(website),
         "location_unique": entry.location_unique if entry else False,
     }
-    if origin == "overture":
-        index = next(
-            i for i, raw in enumerate(venue.overture_websites) if _coerce_website(raw) == website
-        )
-        website_payload["derived_from"] = {
-            "namespace": "overture",
-            "external_key": venue.gers_id,
-            "locator": f"$.websites[{index}]",
-        }
+    if candidate.derived_from is not None:
+        website_payload["derived_from"] = candidate.derived_from
     website_outcome = _persist_and_assign(
         session,
         saved=saved_website,
@@ -1110,12 +1430,8 @@ def _resolve_venue(
             external_key=venue.gers_id,
             payload=website_payload,
             locator="$.website",
-            source_url=entry.source_url
-            if origin == "registry" and entry and entry.source_url
-            else venue.source_url,
-            capture_hash=entry.content_hash
-            if origin == "registry" and entry
-            else venue.content_hash,
+            source_url=candidate.source_url,
+            capture_hash=candidate.capture_hash,
             fetched_at=observed_at,
             observed_at=observed_at,
         ),
@@ -1126,7 +1442,7 @@ def _resolve_venue(
     )
     if website_outcome == "needs_review":
         report.needs_review += 1
-        return True
+        return True, None
     if website_outcome == "assigned":
         report.websites_resolved += 1
     elif website_outcome == "updated":
@@ -1172,9 +1488,9 @@ def _resolve_venue(
             )
         ).all()
         for key in sorted(platform_keys):
-            candidate = _saved_record(session, namespace=MENU_URL_NAMESPACE, external_key=key)
-            if candidate and candidate.payload.get("website") == website:
-                menu_key, saved_menu = key, candidate
+            platform_saved = _saved_record(session, namespace=MENU_URL_NAMESPACE, external_key=key)
+            if platform_saved and platform_saved.payload.get("website") == website:
+                menu_key, saved_menu = key, platform_saved
                 break
     # A <gers> record from before several-pages discovery is re-discovered once (ADR-0022).
     pages_due = (
@@ -1202,7 +1518,7 @@ def _resolve_venue(
             )
         ):
             report.needs_review += 1
-            return worked
+            return worked, None
     elif (
         saved_menu
         and saved_menu.subject_id != venue.organization_subject_id
@@ -1212,7 +1528,7 @@ def _resolve_venue(
         )
     ):
         # An unchanged site's failed verification was already attempted per-key.
-        return worked
+        return worked, None
     acquired: tuple[MenuUrlDiscovery, ...]
     failed: dict[str, CaptureFailure] = {}
     # Rule-withdrawn own-site keys this run's discovery retries (ADR-0015): due path
@@ -1254,7 +1570,7 @@ def _resolve_venue(
             if not failed and not pages_due and not retry_keys:
                 if not reverified:
                     report.menu_urls_reused += 1
-                return worked
+                return worked, None
             # A saved URL failed its re-check, a withdrawn further page is due, or the
             # venue predates several-pages discovery: re-discover, whatever the cooldown.
         elif saved_menu is None or saved_menu.state != "needs_review":
@@ -1264,14 +1580,14 @@ def _resolve_venue(
                 # (ADR-0027 Q4) a dead domain is not retried on the cooldown; a changed
                 # Overture website is another URL, so its first attempt is never skipped
                 report.dns_unresolved_skipped += 1
-                return worked
+                return worked, None
             if (
                 latest
                 and latest.outcome in {"failed", "skipped"}
                 and observed_at - latest.fetched_at < RECRAWL_WINDOW
             ):
                 report.cooldown_skipped += 1
-                return worked
+                return worked, None
         discovery = resolver.discover_menu_attempt(website, address=venue.address)
         worked = True
         # The own-site menu (if any) plus one per ordering platform (S6b).
@@ -1386,7 +1702,11 @@ def _resolve_venue(
                 _mark_withdrawn_retried(
                     session, key, page_verdict, verifier=resolver.verifier, observed_at=observed_at
                 )
-    return worked
+    # (ADR-0032 Amendment 1) the site's verdict when discovery acquired nothing: the caller
+    # may try the venue's next website
+    if registry_source_url is None and not acquired:
+        return worked, page_verdict.reason_code
+    return worked, None
 
 
 def _withdrawn_pages_due(
@@ -1545,6 +1865,7 @@ def resolve_urls(
     batch_size: int = 100,
     on_batch: Callable[[], None] | None = None,
     place_area: PlaceArea | None = None,
+    venue_ids: Collection[int] | None = None,
 ) -> UrlDiscoveryReport:
     """Resolve website + menu-URL for current venues. Flushes; caller commits.
 
@@ -1559,6 +1880,9 @@ def resolve_urls(
 
     ``place_area`` turns on the place check ``place-v3`` (ADR-0015 Amendments 2 and 4,
     ADR-0025 D2′; :func:`apps.discovery.place_check.load_place_area`).
+
+    ``venue_ids`` (Establishment subject ids) limits the run to those venues, e.g. one
+    measured slice; the others are not counted.
     """
     from apps.discovery.lifecycle import lock_lifecycle
 
@@ -1568,6 +1892,8 @@ def resolve_urls(
     for venue in iter_venues_to_resolve(session, page_size=batch_size):
         if limit is not None and worked >= limit:
             break
+        if venue_ids is not None and venue.establishment_subject_id not in venue_ids:
+            continue
         report.venues += 1
         if _resolve_venue(
             session,
