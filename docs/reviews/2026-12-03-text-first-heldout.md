@@ -280,6 +280,12 @@ The owner's frame is to beat the LLM, with 0.85 of it acceptable for the speed g
 - t = 0.5: about the LLM's recall at about 10 %.
 - Any unclaimed block: best recall at about 40 %.
 
+### Owner answer (2026-12-03)
+
+**t = 0.25, as recommended.** The cascade sends a chunk to the LLM when at least a quarter of
+its in-scope price blocks are unclaimed by the toolkit. It is re-checked on dev after the
+precision work, and on this draw only as a regression check.
+
 ## Next steps (unchanged order)
 
 1. **Precision work on dev** (the held-out is spent). Two items:

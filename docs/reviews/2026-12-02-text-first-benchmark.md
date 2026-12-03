@@ -301,7 +301,7 @@ blind-labelled pages:
 - the toolkit alone reaches 0.96 of the LLM's usable prices (0.871 against 0.907);
 - the cascade at t = 0.25 beats the LLM (0.922) with about a fifth to a third of the chunks.
 
-Question 2 (t) is open, with t = 0.25 recommended.
+Question 2: the owner chose t = 0.25 (2026-12-03).
 
 ## Reproduction
 
