@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 BACKUP_DIR = Path(__file__).resolve().parent.parent / "infra" / "backup"
 SCRIPTS = sorted(BACKUP_DIR.glob("*.sh"))
@@ -82,6 +84,21 @@ def test_the_backup_locks_dumps_safely_and_writes_the_manifest_last() -> None:
     assert files < text.index("--stdin-filename manifest.json"), "a night with a manifest is whole"
 
 
+def test_retention_keeps_or_forgets_whole_nights() -> None:
+    # restic's default grouping (host, paths) would apply the policy to each kind of snapshot
+    # apart and can keep a night's manifest without its dumps. The policy runs over the
+    # manifests alone, and the forget keeps every snapshot of the nights it picked.
+    text = (BACKUP_DIR / "backup.sh").read_text(encoding="utf-8")
+    dry_run = text.index("--path /manifest.json")
+    assert "--dry-run --json" in text[dry_run : dry_run + 200]
+    assert "python -m apps.menu_pipeline.backup_retention" in text
+    forget = '--group-by host "${KEEP[@]/#/--keep-tag=}"'
+    assert forget in text
+    assert dry_run < text.index(forget)
+    assert 'grep -qxF "$TAG"' in text, "tonight's night must be among the kept"
+    assert text.count("restic forget") == 2, "no forget by host and paths remains"
+
+
 def test_the_example_env_holds_no_values() -> None:
     for line in _lines("r2.env.example"):
         key, value = line.split("=", 1)
@@ -97,9 +114,22 @@ def test_the_example_env_holds_no_values() -> None:
         (("fetch-night.sh", "{tmp}/out", "night-yesterday"), "not a night tag"),
         (("bootstrap.sh",), "usage"),
         (("bootstrap.sh", "zz"), "not a commit"),
+        (("bootstrap.sh", "fab16aa", "8000"), "expected tunnel port"),
     ],
 )
 def test_guards(tmp_path: Path, args: tuple[str, ...], message: str) -> None:
     script, *rest = args
     result = _bash(str(BACKUP_DIR / script), *(a.format(tmp=tmp_path) for a in rest))
     assert result.returncode != 0 and message in result.stderr
+
+
+def test_bootstrap_makes_the_directory_web_serves() -> None:
+    """The frontend archive lands in the web service's bind mount."""
+    compose = yaml.safe_load((BACKUP_DIR.parent / "docker-compose.yml").read_text(encoding="utf-8"))
+    mounts = [v.split(":") for v in compose["services"]["web"]["volumes"]]
+    site = next(source for source, target, *_ in mounts if target == "/srv/site")
+    # Relative to infra/: the deploy directory's sibling, which bootstrap.sh makes as the user
+    # (a bind-mount source Docker has to create is owned by root, and the user's copy fails).
+    assert os.path.normpath(f"/home/u/First-Helios/infra/{site}") == "/home/u/First-Helios_Frontend"
+    lines = _lines("bootstrap.sh")
+    assert 'install -d -o "$OWNER" -g "$OWNER" "$HOME_DIR/First-Helios_Frontend"' in lines

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # A freshly flashed Orange Pi OS (Ubuntu 22.04) to a host that can restore and serve Helios
 # (ADR-0031 D2, drill B; a real loss of the Pi too). The runbook is infra/backup/README.md.
-#   curl -fsSLO https://raw.githubusercontent.com/First-Helios/First-Helios/<commit>/infra/backup/bootstrap.sh
-#   sudo bash bootstrap.sh <commit>
+#   curl -fsSLO https://raw.githubusercontent.com/First-Helios/First-Helios/<runbook-commit>/infra/backup/bootstrap.sh
+#   sudo bash bootstrap.sh <commit> [8080|8081]
 # <commit> is the night's manifest "commit". In order:
 #   1. Docker Engine and the Compose plugin, from Docker's apt repository;
 #   2. cloudflared, from Cloudflare's apt repository (the tunnel token is a later, manual step);
@@ -10,16 +10,24 @@
 #      an empty .env (mode 0600) when there is none;
 #   4. the pinned restic (install-restic.sh, from that tarball);
 #   5. ~/.config/helios-ops/ (mode 0700) for r2.env and restic-password;
-#   6. helios-frontend.service (dev_server.py on 127.0.0.1:8080, as on the Pi since 2026-10-26),
-#      installed and enabled but not started: the frontend files come from the laptop later.
+#   6. ~/First-Helios_Frontend, empty and owned by the user: the Compose `web` service (nginx,
+#      ADR-0031 D4) bind-mounts it and serves the frontend from it, and the laptop copies the
+#      files into it later. Made here, because a missing bind-mount source is created by Docker
+#      as root. For a tunnel still on 8080, also install the legacy frontend unit.
+#      The default (8081) serves through Compose web. Start the selected origin after copying files.
 # The user is the one running sudo (orangepi on a stock image), added to the docker group.
-# Nothing here starts a database, restores data or touches the tunnel.
+# Nothing here starts a container, restores data or touches the tunnel.
 set -euo pipefail
-COMMIT=${1:?usage: sudo bash bootstrap.sh <commit>}
+COMMIT=${1:?usage: sudo bash bootstrap.sh <commit> [8080|8081]}
 [[ "$COMMIT" =~ ^[0-9a-f]{7,40}$ ]] || {
   echo "error: not a commit: '$COMMIT'" >&2
   exit 1
 }
+PORT=${2-8081}
+if [[ $# -gt 2 || ( "$PORT" != 8080 && "$PORT" != 8081 ) ]]; then
+  echo "error: expected tunnel port 8080 or 8081" >&2
+  exit 1
+fi
 [ "$(id -u)" = 0 ] || {
   echo "error: run with sudo" >&2
   exit 1
@@ -72,8 +80,11 @@ bash "$DEPLOY/infra/backup/install-restic.sh"
 log "5. ~/.config/helios-ops"
 install -d -m 0700 -o "$OWNER" -g "$OWNER" "$HOME_DIR/.config" "$HOME_DIR/.config/helios-ops"
 
-log "6. helios-frontend.service (enabled, not started)"
-cat >/etc/systemd/system/helios-frontend.service <<UNIT
+log "6. ~/First-Helios_Frontend (the web service's files; filled from the laptop later)"
+install -d -o "$OWNER" -g "$OWNER" "$HOME_DIR/First-Helios_Frontend"
+
+if [[ "$PORT" == 8080 ]]; then
+  cat >/etc/systemd/system/helios-frontend.service <<UNIT
 [Unit]
 Description=Helios frontend (dev_server.py on 127.0.0.1:8080; Cloudflare Tunnel serves it as firsthelios.com)
 After=network-online.target docker.service
@@ -89,8 +100,9 @@ RestartSec=3
 [Install]
 WantedBy=multi-user.target
 UNIT
-systemctl daemon-reload
-systemctl enable helios-frontend.service
+  systemctl daemon-reload
+  systemctl enable helios-frontend.service
+fi
 
 log "bootstrap done in $((SECONDS - start)) s: docker $(docker --version | cut -d' ' -f3 | tr -d ,), $(cloudflared --version | head -n 1)"
-log "next: log out and back in (docker group), then infra/backup/README.md, drill B step 3"
+log "next: log out and back in (docker group), then continue with the same recovery runbook, drill B step 3"
