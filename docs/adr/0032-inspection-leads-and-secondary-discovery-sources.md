@@ -201,6 +201,97 @@ against a copy of the refreshed catalog, carrying `decisions.csv` forward.
   operator's job.
 - Nothing here changes schema, the resolver, or the API.
 
+## Amendment 1 (2026-12-03, Accepted): secondary websites for catalog venues
+
+**Status:** Accepted 2026-12-03. The owner answered Q1–Q3 as recommended, and
+added that a crawl of fewer than 200 websites may run directly on the Pi or the
+laptop.
+
+### Context
+
+The Pflugerville link audit ([record](../reviews/2026-12-03-pflugerville-link-audit.md))
+found that 212 of 267 current Pflugerville venues never get a menu URL. 44 have
+no website, and 168 have an Overture website that discovery could not use: 35
+dead domains, sites moved to another domain, social links, bot blocks, and
+sites without a findable menu. The base decision above uses Foursquare and OSM
+only for APH leads. Matching them to *catalog* venues as well gives 22 of the
+212 a different website: 15 from Foursquare, 7 only from OSM. About half look
+right, and some are wrong (a gift-card page, a parent company).
+
+### Decision (proposed)
+
+1. **Match catalog venues too.** Run the §2 strong rule (name ≥ 0.85; an
+   address match, inside the OSM area, or ≤ 75 m; chains ≤ 40 m) between current
+   catalog Establishments and the staged Foursquare and OSM records. Persist a
+   strong match's record in its §1 namespace and assign it to the
+   Establishment (`actor_class="rule"`, Evidence on the observation), like
+   `assign_to_existing`. A venue with two strong candidates from one source
+   gets neither.
+2. **Website candidates in order.** For each venue, `resolve_urls` tries
+   registry → Overture → Foursquare → OSM. It moves to the next only when the
+   current one is absent or failed terminally:
+   - `dns_unresolved` (or the old `non_public_host` label for a name with no DNS);
+   - `redirect_refused` to another site;
+   - `social_link`;
+   - HTTP 404 on the homepage;
+   - `robots_unavailable`. The whole site is already skipped, and a different
+     host has its own robots.txt.
+
+   It does not move on for 403, 429, 5xx, network errors or
+   `robots_disallowed` (the site's state or wish, not a wrong link), or for
+   `no_menu_found` (the same site, see question 2). In Pflugerville these
+   triggers reach 17 of the 22 candidates: 3 with no website, 4 dead domains,
+   2 refused redirects, 1 social link and 7 with robots unavailable.
+3. **Same checks as any website.** A source website is a candidate only. It
+   goes through the same crawl, page verifier (classifier-v2 AND v3) and place
+   check (place-v3) as an Overture one. Nothing is published that didn't
+   verify. Variants that differ only in `utm_*`/`y_source` parameters, scheme
+   or `www.` are the same website and are not tried again.
+4. **Provenance.** The `website-resolution` payload's existing `origin` field
+   takes `foursquare` or `openstreetmap`, `derived_from` points at that
+   observation, and the decision method is `website-foursquare` /
+   `website-openstreetmap`. No schema change.
+5. **Schedule.** Runs whenever `resolve_urls` runs. Making that monthly is a
+   separate ADR-0030 question (audit lever L1).
+
+### Stop-and-ask (owner)
+
+1. **OSM websites (ODbL).** The base Q1 recommendation is that OSM is evidence
+   only, never the source of a published value. Using an OSM website as a crawl
+   seed publishes only the verified page found on the restaurant's own site,
+   never the OSM value. *Recommendation:* allow OSM as a crawl seed, ranked
+   after Foursquare, and never store or serve the OSM URL itself in the API.
+   The alternative is Foursquare only, which drops 7 of the 22 Pflugerville
+   candidates.
+2. **Fallback triggers.** Is the list in decision 2 right? Adding
+   `no_menu_found` would try the other 5 Pflugerville candidates (mostly a
+   branch page for a brand root: Jack in the Box, Domino's, Baskin-Robbins,
+   Wingstop; plus El Rincon), at the cost of a second crawl per venue. Phoenix
+   Grille's `robots_disallowed` stays excluded. *Recommendation:* add it only when the source URL is a branch path on
+   the same host.
+3. **Scope.** Build for the whole catalog, with Pflugerville as the first
+   measured slice. *Recommendation:* yes. Rules stay universal, and
+   Pflugerville is only how the result is reported.
+
+### Owner decision (2026-12-03)
+
+- Q1: OSM websites are crawl seeds only, ranked after Foursquare. The OSM URL
+  itself is never stored as a served value or returned by the API.
+- Q2: decision 2's triggers, plus `no_menu_found` when the source URL is a
+  branch path on the same host as the failed Overture website.
+- Q3: built catalog-wide. Pflugerville is the first measured slice.
+- Run size: a re-resolution of fewer than 200 websites may run directly on the
+  Pi or the laptop. Pi database writes keep the runbook rules (fresh dump,
+  loop stopped, code merged to main and deployed).
+
+### Measured yield (Pflugerville, 2026-12-03)
+
+22 candidates for 212 stuck venues, ~11 plausible, 17 reached by decision 2's
+triggers. This is modest. The audit's
+larger levers are a monthly `resolve_urls`, homepage and `/menu` verification,
+off-site menu hosts, and rendering. This amendment is the part that uses the
+new sources.
+
 ## References
 
 - Tooling: `apps/discovery/leads/` (`stage`, `review`, `match`, `text`, `bronze`); tests `test/test_discovery_leads.py`

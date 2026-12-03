@@ -33,10 +33,10 @@ from apps.menu_pipeline.menu_writes import ROOT_KEY, _native
 from apps.menu_pipeline.spot_check import EXTRACTOR_PARTS
 from packages.helios_core.db.session import get_sessionmaker
 from packages.helios_parsing.chunking import chunks
-from packages.helios_parsing.jsonld import menu_items, validator_rows
+from packages.helios_parsing.jsonld import menu_items, validate_menu_items
 from packages.helios_parsing.output import parse_output, rows_of
 from packages.helios_parsing.page_template import llm_stream
-from packages.helios_parsing.validator import Row, parse_amount, validate
+from packages.helios_parsing.validator import Row, parse_amount
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -221,9 +221,8 @@ def trace_page(
         _GOLD, {"record": record.record_id, "venue": scopes[0], "organization": scopes[1]}
     ):
         trace.selected.add((normalized(name), normalized(variant), amount))
-    structured = validator_rows(menu_items(html))
-    trace.proposed.extend(structured)
-    verdicts = list(validate(blocks, structured).verdicts)
+    verdicts = list(validate_menu_items(html, blocks, menu_items(html)).verdicts)
+    trace.proposed.extend(v.row for v in verdicts)
     for head in session.execute(_HEADS, {"record": record.record_id, "root": ROOT_KEY}):
         if head.source_record_version_id != record.version_id or head.state != "published":
             continue
