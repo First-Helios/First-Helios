@@ -1,7 +1,7 @@
 # ADR-0013: Phase 5 menu pipeline — page classifier, on-device LLM extraction, validator
 
 **Status:** Accepted 2026-09-29 (owner, session P5-0), as amended by Amendments 1–38, each with
-its own status below (30 accepted in part; 32 not adopted; 38 proposed).
+its own status below (30 accepted in part; 32 not adopted; 38 accepted 2026-12-03, not yet built).
 The page classifier parts were accepted earlier the same day (session S6d;
 [Amendment 1](#amendment-1-2026-09-29-page-classifier-accepted-early-rendering-decision)).
 Rendering for discovery was built in session S6f and open question 3 decided
@@ -3563,8 +3563,9 @@ and page-level reuse handled those with no model call.
 
 ## Amendment 38 (2026-12-03, proposed): toolkit-first extraction on new pages
 
-**Status: Proposed 2026-12-03 (session P8-39), for owner review. Nothing is built or wired
-into production.**
+**Status: Proposed 2026-12-03 (session P8-39). Accepted 2026-12-03 by the owner, Q1–Q7 as
+recommended (see [Owner decision](#owner-decision-amendment-38)). To be built; no production
+run before the §8 gate passes.**
 
 Records (every figure below, the scripts):
 
@@ -3748,3 +3749,39 @@ The validator bars (catch rate, false rejects) are unchanged: the validator is u
     costs no model calls: dev +0.043 usable, held-out +0.020, item recall −0.058.
   - **Recommended:** new and changed pages first (this amendment). Existing pages only after
     the §8 gate passes, as a separate go-ahead, since it rewrites laptop and Pi data.
+
+### Owner decision (Amendment 38)
+
+**Answered by the owner on 2026-12-03, all as recommended:**
+
+- **Q1:** adopt the text route for new and changed pages at t = 0.25, behind the §8 gate (Q5).
+- **Q2:** a new source kind `text`, ranked `jsonld` 0, `dom` 1, `pdf` 2, `text` 3, `llm` 4.
+  - The migration of `ck_menu_page_kind` and the `SourceKind` / `KIND_RANK` changes go in
+    their own PR on the reviewed migration path.
+  - Writing a `text` head withdraws the page's `llm` head in the same transaction.
+- **Q3:** pages with saved answers also take the chunk rule. Only the selected chunks' saved
+  answers are used.
+- **Q4:** accept the cascade's item recall as measured, and gate on the fresh draw's item
+  recall ≥ 0.85. If it fails, the next work is a toolkit change (rows for unpriced items under
+  a section price), not a lower t.
+- **Q5:** a fresh blind held-out draw before any production run:
+  - about 35 pages, from texts with saved answers;
+  - dev and P8-38 venues excluded;
+  - seed recorded;
+  - v7 and t frozen.
+- **Q6:** the spot check as written:
+  - 10 toolkit-only pages per run, every chunk sent;
+  - trigger above 0.08;
+  - half of Amendment 3's monthly labelled sample drawn from toolkit-only pages.
+- **Q7:** new and changed pages first. Existing pages only after the §8 gate passes, as a
+  separate go-ahead.
+
+Also settled by this answer: the repeated-price-block variant (v7r) is not adopted (Proposal
+item 1.3; precision record Q1).
+
+**Owner direction, same day: share the work between the laptop and the Pi.** The route's model
+work, and the pipeline's model work in general, is split between the laptop GPU (2/3) and the
+Pi CPU (1/3), with both hosts working at once and their results merged. ADR-0030 keeps one
+master database, so the merge goes through the saved-answer store, not the database. The
+mechanism is proposed as
+[ADR-0030 Amendment 2](./0030-pipeline-host-runs.md#amendment-2-2026-12-03-proposed-the-laptop-and-the-pi-share-one-runs-model-work).
