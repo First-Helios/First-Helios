@@ -292,6 +292,17 @@ Questions:
    This goes in as text-toolkit-v6, measured on dev, then frozen before the held-out draw, so
    the held-out scores the version that would ship.
 
+### Blind held-out (P8-38, 2026-12-03)
+
+Done; see [2026-12-03-text-first-heldout.md](./2026-12-03-text-first-heldout.md).
+text-toolkit-v6 (wine sections out of scope) was frozen at `680d1c5` before the draw. On 32
+blind-labelled pages:
+
+- the toolkit alone reaches 0.96 of the LLM's usable prices (0.871 against 0.907);
+- the cascade at t = 0.25 beats the LLM (0.922) with about a fifth to a third of the chunks.
+
+Question 2 (t) is open, with t = 0.25 recommended.
+
 ## Reproduction
 
 From a worktree with the toolkit, against the main checkout's corpora:
