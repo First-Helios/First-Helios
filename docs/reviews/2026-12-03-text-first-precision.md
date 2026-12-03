@@ -276,6 +276,10 @@ calls for the 2,805 texts instead of 20,922.
 
 ## Open questions for the owner
 
+**Answered 2026-12-03:** Amendment 38 was accepted with Q1–Q7 as recommended, so v7r is not
+adopted (Q1 below). The owner also directed that model work be shared between the laptop
+(2/3) and the Pi (1/3), proposed as ADR-0030 Amendment 2.
+
 1. **v7r (repeated price blocks out of the self-check)?**
    - **Recommended: no, keep v7.** It fails the keep rule on dev (−1 gold price for −0.1 pt
      of chunks). On the held-out draw it saves 2.5 pt of chunks at no price cost, almost all

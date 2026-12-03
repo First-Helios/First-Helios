@@ -6,6 +6,9 @@ your answers"). Proposed 2026-11-22 (session P8-26). Q1–Q8 all take the recomm
 [Amendment 1](#amendment-1-2026-11-24-phase-6-monthly-runs) (Phase 6 monthly runs: the timer, the
 stop at the gate, the run report and the spot check) accepted 2026-11-24 under the owner's
 delegation (session P8-29).
+[Amendment 2](#amendment-2-2026-12-03-proposed-the-laptop-and-the-pi-share-one-runs-model-work)
+(the laptop and the Pi share one run's model work, 2/3 and 1/3) was proposed 2026-12-03 on the
+owner's direction (session P8-39); its mechanism awaits the owner's answers.
 **Date:** 2026-11-22
 
 ## Context
@@ -674,3 +677,106 @@ observations and no extraction". The build PR proves it two ways:
 - An unattended swap, or a dump taken before a reader asks for one.
 - Labelling the spot check automatically.
 - Off-box copies of reports or dumps (Phase 8).
+
+## Amendment 2 (2026-12-03, proposed): the laptop and the Pi share one run's model work
+
+**Status:** Proposed 2026-12-03 (session P8-39) on the owner's direction. The owner fixed the
+direction: the laptop takes 2/3 of the work and the Pi 1/3, both work at once, and their
+results merge. The mechanism (Q1–Q5) is for owner review. Nothing is built.
+
+**The direction.** The owner asked (2026-12-03) to split the pipeline's workload between the
+laptop GPU (2/3) and the Pi CPU (1/3), "with the express intention of merging them together so
+we can do the tasks in parallel (or make a system that allows for both to work on this task
+together)".
+
+Today one run uses one model endpoint: the Pi's CPU `llama-server`, or the laptop GPU's over
+the LAN (Decision 3).
+
+**What stays.**
+
+- **One master database (D1).** Two masters merged later stays rejected (Alternatives): serial
+  ids diverge, and nothing merges Bronze, Menu or Gold.
+- So the hosts share the work that writes no database, which is the model calls. The merge
+  goes through the saved-answer store:
+  - answers are files keyed by (extractor version, text hash), or by chunk text
+    (ADR-0013 Amendment 37);
+  - they are written once and never rewritten;
+  - a union of two hosts' answers cannot conflict.
+- **Answers from either host are interchangeable.** Both hosts serve the same model file
+  (`model_tag` holds its sha256), so the extractor key does not depend on the host.
+  - P8-23's 20-page check: the Pi's 944 accepted prices against the laptop's 961 (0.982).
+  - Swap 4 already shipped GPU answers on a Pi master.
+- **Fetch, re-interpretation, sweeps, rescore, Gold and the swap stay on the master** (the D2
+  table): they write the database, or need the Pi's IP.
+
+**The speed gap.** The GPU ran 180.5 model pages/h in swap 4. The Pi's CPU runs about 6.4.
+
+- With fixed shares, the Pi's third would take about 14× as long as the laptop's two
+  thirds, and the run would wait for it.
+- So the 2/3–1/3 split is how pages are **dealt**. A host that runs out of its own pages takes
+  the other's (**work stealing**).
+- While both run, the laptop does most model pages (about 96 % at these rates). When the owner
+  takes the GPU back, the Pi carries on alone with nothing lost.
+- Under ADR-0013 Amendment 38, only the chunks the toolkit leaves unclaimed go to a model. The
+  dealing is the same.
+
+### Proposal (recommended: one extract, two endpoints)
+
+1. **`apps.menu_pipeline.extract` takes several model endpoints with shares:**
+
+   ```
+   --server laptop=http://<laptop>:8083@2 --server pi=<the Pi's own server>@1
+   ```
+
+   One endpoint, today's form, is unchanged.
+2. **Dealing.** A page goes to the endpoint picked by `sha256(page key)` against the shares:
+   with 2:1, residues 0 and 1 go to the laptop and 2 to the Pi. The deal is deterministic, so
+   a re-run deals the same way. A page's chunks all go to one endpoint.
+3. **Stealing.** Each endpoint has a worker per server slot that takes the next page from its
+   own queue. When that queue is empty, it takes the last page of the other's.
+4. **Failures.**
+   - An endpoint with three consecutive chunk failures, or a timeout, is **parked**. Its
+     unfinished page goes back to the front of the other queue.
+   - A parked endpoint is probed on `/health` every 5 minutes and rejoins when healthy.
+   - The extract ends with today's stop only when **every** endpoint is parked. Pages left
+     unanswered stay due.
+   - A laptop `docker pause` for GPU heat (`gpu-watch`) shows up as a slow request, not a
+     failure. Park on timeout, and set the per-chunk timeout above the pause rule's usual
+     length.
+5. **Saved answers.** Each chunk record gains `"host": "<endpoint name>"` (provenance only, not
+   in the key). The extraction report counts pages, chunks and model seconds per endpoint. The
+   run report shows the real split.
+6. **No new service, dependency or schema change.**
+   - The laptop's `llama-server` binds its LAN address with the API key only while a run uses
+     it (Decision 3 of the original questions, unchanged).
+   - `batch_loop` passes the endpoint list through from `loop.env`.
+
+### The offline alternative (not recommended now)
+
+This is for runs where the laptop cannot stay on the LAN:
+
+1. The master writes a due manifest (page key, text hash, bundle path, dealt host).
+2. `replay-sync pi-to-laptop` copies the bundles.
+3. The laptop runs `extract --answer-only --manifest …`. It writes answer files only, never a
+   database.
+4. `replay-sync laptop-to-pi` merges them.
+5. The master runs `extract --no-model` to write the Menu rows.
+
+Pages the laptop did not finish stay due for the Pi. It needs a manifest format and two sync
+steps per batch.
+
+### Owner questions (Amendment 2)
+
+- **Q1. Mechanism.** One extract with two endpoints (recommended: one process, one writer, no
+  sync step), or the offline answer shards.
+- **Q2. Shares.** Deal 2:1 with work stealing (recommended), or fixed shares, where the run
+  waits for the Pi's third.
+- **Q3. Unit of work.** Whole pages (recommended: one host per page keeps the provenance simple
+  and matches page-level reuse), or single chunks.
+- **Q4. Fetch.** It stays on the Pi (recommended: residential IP, Chromium on arm64, Bronze
+  writes on the master). Splitting it would need a second database writer over the LAN.
+- **Q5. Build order.** Build it before the next model-heavy run (recommended):
+  - the first extraction of the venues ADR-0032 adds;
+  - the first text-route run under ADR-0013 Amendment 38.
+
+  Until then, runs use one endpoint as today.
