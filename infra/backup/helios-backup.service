@@ -4,7 +4,8 @@
 # infra/backup/README.md for the one-time setup.
 #   sudo cp infra/backup/helios-backup.service infra/backup/helios-backup.timer /etc/systemd/system/
 #   sudo systemctl daemon-reload
-#   sudo systemctl start helios-backup        # the first run, by hand: journalctl -u helios-backup -f
+#   sudo systemctl start --no-block helios-backup   # the first run, by hand: journalctl -u helios-backup -f
+#   (--no-block: for a Type=oneshot unit a plain start waits until the backup ends)
 #   sudo systemctl enable --now helios-backup.timer
 [Unit]
 Description=Helios nightly off-box backup to R2 (ADR-0031 D1)

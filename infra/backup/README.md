@@ -56,8 +56,8 @@ nano ~/.config/helios-ops/restic-password                   # paste from the pas
 bash infra/backup/restic.sh init                            # once: creates the repository in R2
 sudo cp infra/backup/helios-backup.service infra/backup/helios-backup.timer /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl start helios-backup                          # the first run, watched:
-journalctl -u helios-backup -f
+sudo systemctl start --no-block helios-backup               # the first run, watched:
+journalctl -u helios-backup -f                              # until "backup exit 0"
 bash infra/backup/restic.sh stats --mode raw-data           # record the real first-snapshot size
 sudo systemctl enable --now helios-backup.timer
 systemctl list-timers helios-backup.timer                   # next firing (the Pi shows local time)
