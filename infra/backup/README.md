@@ -56,8 +56,8 @@ nano ~/.config/helios-ops/restic-password                   # paste from the pas
 bash infra/backup/restic.sh init                            # once: creates the repository in R2
 sudo cp infra/backup/helios-backup.service infra/backup/helios-backup.timer /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl start helios-backup                          # the first run, watched:
-journalctl -u helios-backup -f
+sudo systemctl start --no-block helios-backup               # the first run, watched:
+journalctl -u helios-backup -f                              # until "backup exit 0"
 bash infra/backup/restic.sh stats --mode raw-data           # record the real first-snapshot size
 sudo systemctl enable --now helios-backup.timer
 systemctl list-timers helios-backup.timer                   # next firing (the Pi shows local time)
@@ -118,12 +118,13 @@ drill** (about 30–40 minutes), so pick a quiet hour.
   `commit` and `tag`. Have the password manager open (restic password, R2 keys) and the tunnel's
   connector token from the Zero Trust dashboard (Networks → Tunnels → the tunnel → install
   connector).
-- **The drill serves through `web` (nginx, ADR-0031 D4), so two things must already hold.**
-  The tunnel's routes must point at `localhost:8081`: D4's cutover is done (ADR-0031 D4, cutover
-  step 3, the owner's route change in the dashboard). The tunnel's routes live in the
-  dashboard, so the drill host gets them as they are, and a route still on `localhost:8080`
-  answers 502. And the night's `commit` must contain the `web` service (#211, `76f082d` or later);
-  every night since the 2026-12-02 deploy (`fab16aa`) does. If either is missing, don't drill.
+- In the owner's Cloudflare dashboard, read the origin for **both** the apex and `www`.
+  If both use 8080 (before cutover or after rollback), recover `dev_server.py`. If both
+  use 8081, recover Compose `web` and confirm the manifest commit defines that service
+  (#211 or later). Resolve unknown or mixed routes with the owner before taking the Pi offline.
+- Record the reviewed, merged SHA of **this runbook** and use its bootstrap with the
+  night's **manifest SHA** as the deploy argument. An older manifest can contain the
+  right API and schema but an older bootstrap that only knows one origin.
 - Power off the Pi (`sudo poweroff`), insert the card, power on.
 - First boot: log in as `ubuntu` / `ubuntu` (it asks for a new password at once). Then create the
   user the units and paths expect (`/home/orangepi`), and log in as it:
@@ -135,19 +136,31 @@ time.
 | # | Step | Budget |
 |---|---|---|
 | 1 | Network: Wi-Fi (`sudo nmcli dev wifi connect <SSID> password <…>`) or a cable. Any address works; the tunnel is outbound | 1 min |
-| 2 | `curl -fsSLO https://raw.githubusercontent.com/First-Helios/First-Helios/<commit>/infra/backup/bootstrap.sh && sudo bash bootstrap.sh <commit>`, then log out and back in (docker group) | 8 min |
+| 2 | Bootstrap the host (below), then log out and back in for the Docker group | 8 min |
 | 3 | Secrets: `~/.config/helios-ops/r2.env` and `restic-password`, mode 0600, from the password manager (as in setup) | 1 min |
 | 4 | Images and data, in two terminals (below) | 7–8 min |
-| 5 | Frontend and `web` (below) | 1 min |
+| 5 | Frontend and selected origin (below) | 1 min |
 | 6 | Tunnel: `sudo cloudflared service install <token>` | 2 min |
 | 7 | Checks (below) | 1 min |
+
+Step 2, on the drill host in bash (set the three values from preparation):
+
+```bash
+RUNBOOK=<reviewed-runbook-sha>
+COMMIT=<nightly-manifest-sha>
+PORT=<dashboard-origin-port>     # 8080 or 8081; keep for steps 4–7 after logging back in
+curl -fsSLo bootstrap.sh "https://raw.githubusercontent.com/First-Helios/First-Helios/$RUNBOOK/infra/backup/bootstrap.sh" &&
+  sudo bash bootstrap.sh "$COMMIT" "$PORT"
+```
 
 Step 4, from `~/First-Helios`:
 
 ```bash
 DC="docker compose -f infra/docker-compose.yml -f infra/docker-compose.pi.yml --env-file .env"
-# terminal 1: images (Postgres and nginx pulled, the API built natively)
-$DC up -d postgres && $DC build api migrate && $DC pull web
+# terminal 1: set PORT again after logging back in
+PORT=<dashboard-origin-port>
+$DC up -d postgres && $DC build api migrate
+if [ "$PORT" = 8081 ]; then $DC pull web; fi
 # terminal 2: the night's dumps, into var/ so the API container can read the manifest
 bash infra/backup/fetch-night.sh var/recover <tag>
 # then, once both are done:
@@ -163,30 +176,46 @@ git -C <frontend checkout> fetch origin
 git -C <frontend checkout> archive origin/main | ssh orangepi@<drill host address> tar -x -C First-Helios_Frontend
 ```
 
-`helios-deploy-frontend` does the same, but only to `192.168.1.191`, and its live-site checks fail
-until step 6. Then, on the drill host:
+On the drill host, start the origin matching the routes. Use the same shell for the checks.
 
 ```bash
-$DC up -d web                                               # nginx on 127.0.0.1:8081
-curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8081/    # 200
+case "$PORT" in
+  8080) sudo systemctl start helios-frontend ;;
+  8081) $DC up -d --no-deps web ;;
+  *) echo "Set PORT from the dashboard before continuing" >&2; exit 1 ;;
+esac
+check_origin() (
+  set -uo pipefail
+  base=$1
+  headers=$(curl -fsSI "$base/" | tr -d '\r') || exit 1
+  case "$PORT" in
+    8080) grep -ix 'cache-control: no-store' <<<"$headers" || exit 1 ;;
+    8081) grep -ix 'cache-control: no-cache' <<<"$headers" || exit 1
+          grep -ix 'x-content-type-options: nosniff' <<<"$headers" || exit 1 ;;
+  esac
+  for path in / /healthz /readyz /v1/price-index/cells; do
+    test "$(curl -sS -o /dev/null -w '%{http_code}' "$base$path")" = 200 || exit 1
+  done
+  venue=$(curl -fsS "$base/v1/venues?has_menu=true&limit=1" |
+    python3 -c 'import json,sys; print(json.load(sys.stdin)["items"][0]["id"])') || exit 1
+  curl -fsS "$base/v1/venues/$venue/menu" |
+    python3 -c 'import json,sys; m=json.load(sys.stdin); sys.exit(0 if m["venue_id"] == int(sys.argv[1]) and m["menus"] else 1)' "$venue"
+)
+check_origin "http://127.0.0.1:$PORT"
 ```
 
-Step 7, the clock stops when all of these pass:
+Proceed to the connector install only when the local check exits zero. For step 7,
+stop the clock when the manifest matches and both public origins pass:
 
 ```bash
 $DC run --rm --no-deps -T api python -m apps.menu_pipeline.backup_manifest \
-  --db helios --expect var/recover/manifest.json            # "match": rows, venues, alembic (Q10)
-for u in https://firsthelios.com/ https://firsthelios.com/healthz \
-  'https://firsthelios.com/v1/venues?has_menu=true&limit=1' https://firsthelios.com/v1/price-index/cells; do
-  curl -s -o /dev/null -w "%{http_code} $u\n" "$u"
-done                                                        # all 200
-curl -sI https://firsthelios.com/ | grep -i '^x-content-type-options'   # nosniff: nginx serves it
+  --db helios --expect var/recover/manifest.json &&
+  check_origin https://firsthelios.com && check_origin https://www.firsthelios.com
 ```
 
-The API has no count endpoint, so the manifest's counts are compared in the database the public
-API serves. The public URLs prove the tunnel, `web` (nginx and the frontend) and the API serve
-it. `bash infra/nginx/check.sh` is the full check of `web`; run it after the clock if there is
-time.
+The manifest compares counts in the restored database. The HTTP checks also read a menu
+through the selected frontend. On 8081, run `bash infra/nginx/check.sh` after the clock
+for the full nginx checks.
 
 **After the clock:** record the step times in `docs/reviews/` (Phase 8's bar is met only under
 30 minutes; ADR-0031 exit trigger 4 if it misses for reasons a hosted box would avoid). Then

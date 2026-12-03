@@ -23,9 +23,10 @@ CLIs in `apps/menu_pipeline/`, and the host glue lives here.
 | `helios-pipeline-loop.service`, `loop.env.example` | The loop under systemd on the Pi (never enabled at boot) |
 | `helios-pipeline-monthly.timer` | Phase 6: starts the loop on the 10th of each month, 18:00 UTC (ADR-0030 Amendment 1) |
 
-Stage 1 is deployed on the Pi (`d2cadea`, 2026-11-24): the unit is installed and `MASTER` names
-the Pi. Amendment 1's pieces (the run's end steps, the report, the spot check, the timer) reach
-the Pi with the next deploy, and the timer needs the owner's `sudo` install below.
+On the Pi (read 2026-12-03): stage 1 and Amendment 1 are deployed (`DEPLOYED_COMMIT` `fab16aa`,
+2026-12-02), the loop unit is installed, `MASTER` names the Pi at the same commit, and
+`helios-pipeline-monthly.timer` has been enabled since 2026-11-24. Its first firing is the
+2026-12-10 run.
 
 ## Roles
 
@@ -39,8 +40,9 @@ the Pi with the next deploy, and the timer needs the owner's `sudo` install belo
 ## One-time setup on the Pi (owner)
 
 1. Deploy a commit that contains this directory (the usual `git archive`, rsync and
-   `DEPLOYED_COMMIT` steps; README "Staging (Pi)"), then rebuild the worker image, because
-   `extract --no-model` and `with_db` are new code.
+   `DEPLOYED_COMMIT` steps, written out in step 2 of the
+   [deploy plan](../../docs/plans/2026-12-adr0031-deploy.md#2-deploy-main-to-the-pi)), then
+   rebuild the worker image, because `extract --no-model` and `with_db` are new code.
 2. Install the unit: see the header of `helios-pipeline-loop.service`. Copy
    `loop.env.example` to `var/pipeline-host/loop.env`.
 3. Mark the master: `bash infra/pipeline-host/mark-master.sh pi <DEPLOYED_COMMIT>

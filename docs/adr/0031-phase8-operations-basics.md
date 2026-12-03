@@ -3,11 +3,19 @@
 **Status:** Accepted 2026-11-28 (session P8-31). The owner answered Q6a, Q7/Q9, Q19 and Q24.
 The rest were decided under the owner's delegation ("ask the questions you need answered if you
 can't come to a good decision on them"), and the owner may overturn any of them before this PR
-merges. See [Decisions](#decisions-2026-11-28). Proposed 2026-11-27. Built: D3 (#201), D1 and D2
-(#202), D5 (#203, #205), merged and not deployed; D4 built in session P8-34 (see
-[its build notes](#build-notes-d4-2026-11-30)), not deployed; D6's doc changes made in session
-P8-34 (ROADMAP §4.2 and Phase 8, ADR-0019 Amendment 2, the README, ADR-0002). Each build step touching `infra/` is
-its own reviewed PR, and nothing reaches the Pi without the owner's go-ahead.
+merges. See [Decisions](#decisions-2026-11-28). Proposed 2026-11-27. Built and merged: D3 (#201),
+D1 and D2 (#202, #214, #216), D5 (#203, #205), D4 (session P8-34, #211; see
+[its build notes](#build-notes-d4-2026-11-30)); D6's doc changes made in session P8-34 (ROADMAP
+§4.2 and Phase 8, ADR-0019 Amendment 2, the README, ADR-0002). **On the Pi** (read 2026-12-03):
+D3's image `HEALTHCHECK` is deployed, in the API image since the #204 deploy (`15f9723`,
+2026-11-29). The deploy directory, at `fab16aa` since the PR #213 deploy (2026-12-02), holds the
+D1, D4 and D5 files, but none is installed or started: no restic, no backup or watch units, no
+loop-unit pings, `web` not running (#214 and #216 are not there yet). They deploy after the
+2026-12-10 run's swap, by the [deploy plan](../plans/2026-12-adr0031-deploy.md). The #213 deploy
+also put Amendment 1's A1 and A2 live, so Q26's "nothing changes on the Pi until that run's swap" no
+longer describes the Pi; see [Amendment 1's decisions](#decisions-amendment-1-2026-11-30) (a
+record of fact, not a new decision). Each build step touching `infra/` is its own reviewed PR, and
+nothing reaches the Pi without the owner's go-ahead.
 **Date:** 2026-11-27
 **Phase:** 8 (Operations: Prod & Resilience)
 **Builds on:** [ADR-0002](./0002-containerization.md) (one image, Compose; the publishing and
@@ -349,7 +357,9 @@ paths itself. But:
 - **Image:** the official multi-arch `nginx` stable Alpine image, pinned by digest (R90 style).
 - **Config:** `infra/nginx/firsthelios.conf`, mounted read-only.
 - **Static files:** `~/First-Helios_Frontend` bind-mounted read-only. `helios-deploy-frontend`
-  keeps rsyncing there and no longer restarts anything.
+  keeps rsyncing there. (Checked 2026-12-03: the script is on the laptop, in no repo, and still
+  restarts `dev_server.py` when that file changes. After cutover step 4 it finds nothing to
+  restart, which is harmless.)
 - **Behaviour:**
   - Serves only `/`, `/index.html`, `/css/`, `/js/`, `/vendor/` (as `dev_server.py` does); 404
     for everything else, no directory listings.
@@ -418,7 +428,9 @@ above is unchanged and is the owner's.
   15 s timeout plus its 10 s slot wait. nginx's `$request_id` goes to the API as `X-Request-ID`,
   so one id greps across both logs.
 - **Not changed yet:** `helios-frontend.service`, `infra/backup/bootstrap.sh` and the recovery
-  runbook still describe `dev_server.py`. They change after cutover step 4, with D6.
+  runbook still describe `dev_server.py`. They change after cutover step 4, with D6. (Since
+  changed: #216, merged 2026-12-02, moved `bootstrap.sh` and the drill B runbook to `web`.
+  `helios-frontend.service` stays until cutover step 4.)
 
 **Checks, on the laptop** (a disposable stack: the course-swap dump, the API with Amendment 1 A1
 and A2, this config, the frontend checkout):
@@ -749,9 +761,10 @@ path is given with the setting's name.
 **Status:** Accepted 2026-11-30 by the owner, Q27–Q30 as recommended (see
 [Decisions](#decisions-amendment-1-2026-11-30)). Proposed 2026-11-28 (session P8-33, from the
 2026-11-28 project review). A1 and A2 (#209) and A3's nginx limits (in D4, #211) built and merged
-in session P8-34, not deployed; A3's Cloudflare part changed by the owner (Q29 below); A4 not
-built. Each build step is its own reviewed PR, and nothing reaches the Pi without the
-owner's go-ahead.
+in session P8-34. **A1 and A2 are live on the Pi** since the PR #213 deploy (`fab16aa`, the API
+restarted at 07:30 UTC on 2026-12-02); A3's nginx limits wait for D4's `web`, which is not started.
+A3's Cloudflare part changed by the owner (Q29 below); A4 not built. Each build step is its own
+reviewed PR, and nothing reaches the Pi without the owner's go-ahead.
 
 ### What was measured
 
@@ -878,3 +891,4 @@ then A4 with Q6b.
 | 30 | A4: a read-only `helios_api` role, grants re-applied by `restore.sh`, built with Q6b after the 2026-12-10 swap | **Owner** |
 | 29, changed 2026-11-30 | **Cloudflare's one free rule stays on `/v1/`, raised from 100 to 300 per 10 s per IP**, instead of moving to `/v1/price-index/area*`. After the deploy the area paths are bounded by D4's nginx limits and A1/A2 in the API; Cloudflare is the outer flood backstop | **Owner** |
 | Interim, 2026-11-30 | Until the post-2026-12-10 deploy, the area paths on the Pi have only that rule (no A1, A2 or nginx there yet). The gap is accepted for those days rather than deploying #209 early, which would change Q26's "nothing changes on the Pi until that run's swap" | Delegated (agent-decided, P8-34) |
+| Interim, overtaken 2026-12-02 | A record of fact, not a decision. The PR #213 deploy put `fab16aa` on the Pi (swap done 07:30 UTC, 99,550 `current_menu` rows; `DEPLOYED_COMMIT` and `MASTER` both `fab16aa`). `fab16aa` contains #205 and #209–#212, so **A1 and A2 went live on 2026-12-02**, before 12-10, and the area paths now have the Cloudflare rule, A1 and A2 (no nginx yet). The 2026-12-10 run runs on `fab16aa`, not on the code deployed on 11-27. Q26 is not re-decided: D1, D5 and the loop-unit pings still deploy after that run's swap ([deploy plan](../plans/2026-12-adr0031-deploy.md)) | Recorded (P8-37) |

@@ -363,11 +363,13 @@ This section is the single current-status page. Other docs link here.
   correspondence is a separate ADR-0005/ADR-0013 question
   ([ADR-0018](./docs/adr/0018-venue-filters-and-item-price-history.md) Q8).
 - Production (ROADMAP Phase 8, [ADR-0031](./docs/adr/0031-phase8-operations-basics.md)): the Pi
-  is production for now (D6). Built and merged, **not deployed** until after the 2026-12-10
-  run's swap: backups and drills (D1, D2), image health (D3), the nginx `web` service and rate
-  limits (D4, Amendment 1 A3), alerting (D5), and the API's statement timeout and area cap
-  (Amendment 1 A1, A2). Not built: drill B on a microSD, the read-only API role with ADR-0019 Q6b
-  (A4), GHCR publishing (Q13). The Pi serves `firsthelios.com` (Production below).
+  is production for now (D6). Live on the Pi (`fab16aa`, 2026-12-02): the image `HEALTHCHECK`
+  (D3) and the API's statement timeout and area cap (Amendment 1 A1, A2). Built and merged, **not
+  deployed** until after the 2026-12-10 run's swap
+  ([deploy plan](./docs/plans/2026-12-adr0031-deploy.md)): backups and drills (D1, D2), the nginx
+  `web` service and rate limits (D4, Amendment 1 A3), and alerting (D5). Not built: drill B on a
+  microSD, the read-only API role with ADR-0019 Q6b (A4), GHCR publishing (Q13). The Pi serves
+  `firsthelios.com` (Production below).
 - The deals layer (ROADMAP Phase 10).
 
 ## Gates
@@ -699,9 +701,17 @@ server gets the A76 cores (4-7) and Postgres and the API the A55s.
   2026-11-24 (P8-23 swap 5, #175/#176 applied), validator-v13 data: 99,408 `current_menu` rows
   and 1,233 venues with a menu. `helios_work` and the laptop hold the same
   ([record](./docs/reviews/2026-11-19-p8-23-pi-long-run.md#swap-5-2026-11-24-175-and-176-applied)).
-  Since then the data was swapped on 2026-11-27 to the course-label data (ADR-0031), and the
-  deploy directory's `DEPLOYED_COMMIT` is `15f9723` (#204; read on the Pi on 2026-12-01).
-  Main's ADR-0031 work deploys after the 2026-12-10 run's swap, on the owner's go-ahead.
+  Since then the data was swapped on 2026-11-27 to the course-label data (ADR-0031), then with
+  the #204 deploy (`15f9723`, 2026-11-29, 99,472 rows) and the PR #213 deploy (`fab16aa`, swap
+  done 07:30 UTC on 2026-12-02: 99,550 `current_menu` rows, 1,233 venues with a menu, median
+  $10.95; backups under `~/helios-backups/pr213-fab16aa/`).
+- **What runs** (read on the Pi on 2026-12-03): `DEPLOYED_COMMIT` and `MASTER` are both
+  `fab16aa`, with the API restarted on an image built from it. Live: ADR-0031 D3's image
+  `HEALTHCHECK` (since `15f9723`) and Amendment 1's A1 statement timeout and A2 area cap. Waiting
+  for the deploy after the 2026-12-10 run's swap, on the owner's go-ahead
+  ([deploy plan](./docs/plans/2026-12-adr0031-deploy.md)): D1 backups and D5 alerting (their
+  files are in the deploy directory, nothing is installed), D4's `web` (defined, not started)
+  and the tunnel cutover, and #214 and later commits on main.
 - Pipeline runs follow the runbook,
   [`infra/pipeline-host/README.md`](./infra/pipeline-host/README.md), with the Pi marked as
   master.
