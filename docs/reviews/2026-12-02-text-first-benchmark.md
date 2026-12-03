@@ -284,6 +284,14 @@ Questions:
 3. **Wine:** may the toolkit skip sections the page itself titles as wine, as the labels do?
    And should that be decided now or later?
 
+### Owner answers (2026-12-02)
+
+1. **The blind held-out comes first**, before more precision work on dev.
+2. Not answered yet. The held-out result informs it.
+3. **Wine: yes.** The toolkit skips sections the page itself titles as wine, as the labels do.
+   This goes in as text-toolkit-v6, measured on dev, then frozen before the held-out draw, so
+   the held-out scores the version that would ship.
+
 ## Reproduction
 
 From a worktree with the toolkit, against the main checkout's corpora:
