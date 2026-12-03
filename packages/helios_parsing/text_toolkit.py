@@ -16,6 +16,17 @@ Processes (one universal set, no per-site or per-platform rules):
   back to the previous price: the candidate sharing the page's dominant name signature (tag
   and classes of names right before their price), else the nearest. Badges (short texts the
   page repeats, "NEW") and repeats of the name are skipped.
+
+(v6) Wine lists are out of scope, as in the labels and the model prompt (ADR-0013
+Amendment 15). A row whose name sits under a heading the page titles as wine
+(``output.wine_section``) is emitted under that heading as its section, as the model does:
+``rows_of`` drops it, and [5d] adds nothing below it (``page_template.raw_sections``).
+A heading is an h1-h6 line or, as in ``page_template``, a short unpriced line no proposal
+names that is not a comma list (an ingredient line, "aperol, la marca prosecco"). A wine
+heading opens a wine section; an h1 never does (it titles the page: "wink wine bar"). An hN
+wine heading is closed by the next h1-hN line (in chrome too); any other wine heading by
+the next heading of any kind. Price blocks inside a wine section are out of the
+self-check's scope too (``scan(...).out_of_scope``).
 """
 
 from __future__ import annotations
@@ -25,7 +36,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from packages.helios_parsing.output import ExtractorOutput, OutputRow, OutputSection
+from packages.helios_parsing.output import ExtractorOutput, OutputRow, OutputSection, wine_section
 from packages.helios_parsing.prices import price_tokens
 
 if TYPE_CHECKING:
@@ -34,11 +45,12 @@ if TYPE_CHECKING:
     from packages.helios_parsing.prices import PriceToken
     from packages.helios_parsing.segment import Block
 
-TOOLKIT_VERSION = "text-toolkit-v5"
+TOOLKIT_VERSION = "text-toolkit-v6"
 NAME_WORDS = 10  # a name prints at most this many words
 LABEL_WORDS = 3  # a price line's label prints at most this many words
 LOOK_BACK = 4  # blocks before a price line searched for its name
 BADGE_REPEATS = 3  # a short text printed this often on the page is a badge, not a name
+SHORT_HEADING_WORDS = 4  # an unpriced line this short, named by no proposal, reads as a heading
 _ALPHA = re.compile(r"[^\W\d_]")
 _TRIM = " \t.·•…-–—|:$€£,/*()[]"
 _SENTENCE_END = re.compile(r"[.!?]\s*$")
@@ -168,8 +180,50 @@ def _signature(block: Block) -> tuple[str, str]:
     return block.tag, block.classes
 
 
+def _level(block: Block) -> int:
+    """1-6 for an h1-h6 line, else 7."""
+    if block.heading and len(block.tag) == 2 and block.tag[0] == "h" and block.tag[1] in "123456":
+        return int(block.tag[1])
+    return 6 if block.heading else 7
+
+
+@dataclass(frozen=True, slots=True)
+class Scan:
+    proposals: list[Proposal]
+    out_of_scope: frozenset[int]  # (v6) indices of price blocks inside a wine section
+
+
+def _wine_blocks(
+    blocks: Sequence[Block], toks: Sequence[Sequence[PriceToken]], named: set[int]
+) -> list[str | None]:
+    """(v6) Per block: the wine heading of the section it sits in, else None."""
+    out: list[str | None] = []
+    wine: int | None = None  # the open wine heading's level (7: not an h1-h6 line)
+    heading = ""
+    for i, b in enumerate(blocks):
+        level = _level(b)
+        if b.in_chrome:
+            if wine is not None and level <= wine:  # an h1-h6 line in chrome only closes
+                wine = None
+        elif (
+            not toks[i]
+            and i not in named
+            and (level < 7 or (_words(b.text) <= SHORT_HEADING_WORDS and "," not in b.text))
+            and (wine is None or wine == 7 or level <= wine)
+        ):
+            wine = level if level > 1 and wine_section(b.text) else None
+            heading = b.text.strip(_TRIM)
+        out.append(heading if wine is not None else None)
+    return out
+
+
 def propose(blocks: Sequence[Block]) -> list[Proposal]:
     """Every process's proposals for one page, in block order."""
+    return scan(blocks).proposals
+
+
+def scan(blocks: Sequence[Block]) -> Scan:
+    """The page's proposals and the price blocks out of the toolkit's scope."""
     toks = price_tokens(list(blocks))
     texts = Counter(b.text.strip().casefold() for b in blocks)
     badge = [
@@ -292,13 +346,22 @@ def propose(blocks: Sequence[Block]) -> list[Proposal]:
     blocks_of = defaultdict(set)
     for p in out:
         blocks_of[p.row.name.casefold()].add(p.row.block)
-    return [
+    kept = [
         p
         for p in out
         if not (
             names[p.row.name.casefold()] and len(blocks_of[p.row.name.casefold()]) >= BADGE_REPEATS
         )
     ]
+    index = {b.id: i for i, b in enumerate(blocks)}
+    wine = _wine_blocks(blocks, toks, {index[p.row.block] for p in out})
+    return Scan(
+        [
+            Proposal(p.process, p.block_index, p.row, wine[index[p.row.block]] or p.section)
+            for p in kept
+        ],
+        frozenset(i for i, w in enumerate(wine) if w and toks[i] and not blocks[i].in_chrome),
+    )
 
 
 def as_output(proposals: Sequence[Proposal]) -> ExtractorOutput:

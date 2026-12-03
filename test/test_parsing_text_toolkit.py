@@ -84,3 +84,45 @@ def test_proposals_are_judged_by_the_pipeline_interpretation() -> None:
         ("Al Pastor", "4.50", "accept"),
         ("Carnitas", "4.25", "accept"),
     ]
+
+
+def test_rows_under_a_heading_the_page_titles_as_wine_are_out_of_scope() -> None:
+    blocks = _blocks(
+        ("h1", "Wink Wine Bar"),  # an h1 is the page's title, not a section
+        ("h2", "Starters"),
+        "Nachos $12",
+        ("h2", "Wines by the Glass"),
+        ("h3", "Oregon"),  # a lower heading inside the wine list does not close it
+        "Pinot Noir $14",
+        "Sauvignon Blanc $11",
+        ("h2", "Desserts"),
+        "Flan $7",
+    )
+    scan = tk.scan(blocks)
+    assert [(p.row.name, p.section) for p in scan.proposals] == [
+        ("Nachos", "Starters"),
+        ("Pinot Noir", "Wines by the Glass"),
+        ("Sauvignon Blanc", "Wines by the Glass"),
+        ("Flan", "Desserts"),
+    ]
+    assert scan.out_of_scope == {5, 6}
+    verdicts = llm_stream(blocks, [tk.as_output(scan.proposals)], "").validation.verdicts
+    assert [v.row.item for v in verdicts if v.decision == "accept"] == ["Nachos", "Flan"]
+
+
+def test_a_short_wine_line_opens_a_section_the_next_heading_closes_and_lists_are_not_headings() -> (
+    None
+):
+    blocks = _blocks(
+        "Red Wine",
+        "Malbec $10",
+        "Cocktails",
+        "Spritz $12",
+        "aperol, prosecco, soda",  # an ingredient list, not a heading
+        "Margarita $11",
+    )
+    assert [(p.row.name, p.section) for p in tk.scan(blocks).proposals] == [
+        ("Malbec", "Red Wine"),
+        ("Spritz", ""),
+        ("Margarita", ""),
+    ]
