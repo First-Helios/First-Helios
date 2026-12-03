@@ -1,0 +1,1467 @@
+page,gold_index,name,block,amount,stage
+00ab3d4b1969,11,Buttermilk Pancakes,b0084,10.00,amount absent on matched rows
+00ab3d4b1969,12,Fried Egg Sandwich,b0088,14.00,amount absent on matched rows
+00ab3d4b1969,13,Lil Kevy’s Chicken Salad Sandwich,b0091,12.00,amount absent on matched rows
+00ab3d4b1969,14,Big Brekkie,b0094,15.00,no matching parsed item
+2a1dd2be611f,34,"(Dinner) Kickin' Kung Pao, Spicy",b0197,13.95,no matching parsed item
+2a1dd2be611f,34,"(Dinner) Kickin' Kung Pao, Spicy",b0197,14.95,no matching parsed item
+2a1dd2be611f,39,"(Dinner) Gen Tso's, Spicy",b0240,13.95,no matching parsed item
+2a1dd2be611f,39,"(Dinner) Gen Tso's, Spicy",b0240,14.95,no matching parsed item
+2a1dd2be611f,39,"(Dinner) Gen Tso's, Spicy",b0240,15.95,no matching parsed item
+2a1dd2be611f,40,"(Dinner) Fiery Jalapeno, Spicy",b0249,13.95,no matching parsed item
+2a1dd2be611f,40,"(Dinner) Fiery Jalapeno, Spicy",b0249,14.95,no matching parsed item
+2a1dd2be611f,42,"(Dinner) Hot Garlic, Spicy",b0267,13.95,no matching parsed item
+2a1dd2be611f,42,"(Dinner) Hot Garlic, Spicy",b0267,14.95,no matching parsed item
+2a1dd2be611f,45,"(Dinner) Fresh Ginger, Spicy",b0294,13.95,no matching parsed item
+2a1dd2be611f,45,"(Dinner) Fresh Ginger, Spicy",b0294,14.95,no matching parsed item
+2a1dd2be611f,50,"(Dinner) Satay Ginger, Spicy",b0339,13.95,no matching parsed item
+2a1dd2be611f,50,"(Dinner) Satay Ginger, Spicy",b0339,14.95,no matching parsed item
+2a1dd2be611f,52,"(Dinner) Chili Lemongrass, Spicy",b0357,13.95,no matching parsed item
+2a1dd2be611f,52,"(Dinner) Chili Lemongrass, Spicy",b0357,14.95,no matching parsed item
+2a1dd2be611f,53,"(Dinner) Thai Basil, Spicy",b0366,13.95,no matching parsed item
+2a1dd2be611f,53,"(Dinner) Thai Basil, Spicy",b0366,14.95,no matching parsed item
+2a1dd2be611f,57,"Lemon Pepper (Rang Muoi), Spicy",b0401,15.95,no matching parsed item
+2a1dd2be611f,59,"Vietnamese Coconut Curry, Spicy",b0411,15.95,no matching parsed item
+2a1dd2be611f,59,"Vietnamese Coconut Curry, Spicy",b0411,16.95,no matching parsed item
+2a1dd2be611f,59,"Vietnamese Coconut Curry, Spicy",b0411,17.95,no matching parsed item
+2a1dd2be611f,60,"Thai Red Curry, Spicy",b0421,15.95,no matching parsed item
+2a1dd2be611f,60,"Thai Red Curry, Spicy",b0421,16.95,no matching parsed item
+2a1dd2be611f,60,"Thai Red Curry, Spicy",b0421,17.95,no matching parsed item
+2a1dd2be611f,64,"Stir-Fried Udon Noodle, Spicy",b0463,15.95,no matching parsed item
+2a1dd2be611f,64,"Stir-Fried Udon Noodle, Spicy",b0463,16.95,no matching parsed item
+2a1dd2be611f,64,"Stir-Fried Udon Noodle, Spicy",b0463,17.95,no matching parsed item
+2a1dd2be611f,69,"Thai Curry Fried Rice, Spicy",b0504,13.95,no matching parsed item
+2a1dd2be611f,69,"Thai Curry Fried Rice, Spicy",b0504,14.95,no matching parsed item
+2a1dd2be611f,69,"Thai Curry Fried Rice, Spicy",b0504,15.95,no matching parsed item
+2a1dd2be611f,80,"Kickin' Kung Pao Veggies, Spicy",b0562,10.00,no matching parsed item
+2a1dd2be611f,81,"Kickin' Kung Pao Tofu, Spicy",b0566,10.00,no matching parsed item
+2a1dd2be611f,82,"Kickin' Kung Pao Chicken, Spicy",b0570,11.00,no matching parsed item
+2a1dd2be611f,83,"Kickin' Kung Pao Pork, Spicy",b0574,11.00,no matching parsed item
+2a1dd2be611f,84,"Kickin' Kung Pao Beef, Spicy",b0578,11.95,no matching parsed item
+2a1dd2be611f,85,"Kickin' Kung Pao Shrimp, Spicy",b0582,11.95,no matching parsed item
+2a1dd2be611f,106,"General Tso's Veggies, Spicy",b0666,10.00,no matching parsed item
+2a1dd2be611f,107,"General Tso's Tofu, Spicy",b0670,10.00,no matching parsed item
+2a1dd2be611f,108,"General Tso's Chicken, Spicy",b0674,12.00,no matching parsed item
+2a1dd2be611f,109,"General Tso's Beef, Spicy",b0678,13.00,no matching parsed item
+2a1dd2be611f,110,"General Tso's Shrimp, Spicy",b0682,12.00,no matching parsed item
+2a1dd2be611f,111,"Fiery Jalapeno Veggies, Spicy",b0686,10.00,no matching parsed item
+2a1dd2be611f,112,"Fiery Jalapeno Tofu, Spicy",b0690,10.00,no matching parsed item
+2a1dd2be611f,113,"Fiery Jalapeno Chicken, Spicy",b0694,11.00,no matching parsed item
+2a1dd2be611f,114,"Fiery Jalapeno Pork, Spicy",b0698,11.00,no matching parsed item
+2a1dd2be611f,115,"Fiery Jalapeno Beef, Spicy",b0702,11.95,no matching parsed item
+2a1dd2be611f,116,"Fiery Jalapeno Shrimp, Spicy",b0706,11.95,no matching parsed item
+2a1dd2be611f,117,"Mongolian Madness Veggies, Spicy",b0710,10.00,no matching parsed item
+2a1dd2be611f,118,"Mongolian Madness Tofu, Spicy",b0714,9.00,no matching parsed item
+2a1dd2be611f,119,"Mongolian Madness Chicken, Spicy",b0718,11.00,no matching parsed item
+2a1dd2be611f,120,"Mongolian Madness Pork, Spicy",b0722,11.00,no matching parsed item
+2a1dd2be611f,121,"Mongolian Madness Beef, Spicy",b0726,11.95,no matching parsed item
+2a1dd2be611f,122,"Mongolian Madness Shrimp, Spicy",b0730,11.95,no matching parsed item
+2a1dd2be611f,123,"Hot Garlic Veggies, Spicy",b0734,10.00,no matching parsed item
+2a1dd2be611f,124,"Hot Garlic Tofu, Spicy",b0738,10.00,no matching parsed item
+2a1dd2be611f,125,"Hot Garlic Chicken, Spicy",b0742,11.00,no matching parsed item
+2a1dd2be611f,126,"Hot Garlic Pork, Spicy",b0746,11.00,no matching parsed item
+2a1dd2be611f,127,"Hot Garlic Beef, Spicy",b0750,11.95,no matching parsed item
+2a1dd2be611f,128,"Hot Garlic Shrimp, Spicy",b0754,11.95,no matching parsed item
+2a1dd2be611f,129,"Tangy Orange Veggies, Spicy",b0758,10.00,no matching parsed item
+2a1dd2be611f,130,"Tangy Orange Tofu, Spicy",b0762,9.00,no matching parsed item
+2a1dd2be611f,131,"Tangy Orange Chicken, Spicy",b0766,12.00,no matching parsed item
+2a1dd2be611f,132,"Tangy Orange Pork, Spicy",b0770,12.00,no matching parsed item
+2a1dd2be611f,133,"Tangy Orange Beef, Spicy",b0774,13.00,no matching parsed item
+2a1dd2be611f,134,"Tangy Orange Shrimp, Spicy",b0778,12.00,no matching parsed item
+2a1dd2be611f,136,"Fresh Ginger Veggies, Spicy",b0786,10.00,no matching parsed item
+2a1dd2be611f,137,"Fresh Ginger Tofu, Spicy",b0790,10.00,no matching parsed item
+2a1dd2be611f,138,"Fresh Ginger Chicken, Spicy",b0794,11.00,no matching parsed item
+2a1dd2be611f,139,"Fresh Ginger Pork, Spicy",b0798,11.00,no matching parsed item
+2a1dd2be611f,140,"Fresh Ginger Beef, Spicy",b0802,11.95,no matching parsed item
+2a1dd2be611f,141,"Fresh Ginger Shrimp, Spicy",b0806,11.95,no matching parsed item
+2a1dd2be611f,142,"Hot Hunan Veggies, Spicy",b0810,10.00,no matching parsed item
+2a1dd2be611f,143,"Hot Hunan Tofu, Spicy",b0814,10.00,no matching parsed item
+2a1dd2be611f,144,"Hot Hunan Chicken, Spicy",b0818,11.00,no matching parsed item
+2a1dd2be611f,145,"Hot Hunan Pork, Spicy",b0822,11.00,no matching parsed item
+2a1dd2be611f,146,"Hot Hunan Beef, Spicy",b0826,11.95,no matching parsed item
+2a1dd2be611f,147,"Hot Hunan Shrimp, Spicy",b0830,11.95,no matching parsed item
+2a1dd2be611f,166,"Satay Ginger Veggies, Spicy",b0906,10.00,no matching parsed item
+2a1dd2be611f,167,"Satay Ginger Tofu, Spicy",b0910,10.00,no matching parsed item
+2a1dd2be611f,168,"Satay Ginger Chicken, Spicy",b0914,11.00,no matching parsed item
+2a1dd2be611f,169,"Satay Ginger Pork, Spicy",b0918,11.00,no matching parsed item
+2a1dd2be611f,170,"Satay Ginger Beef, Spicy",b0922,11.95,no matching parsed item
+2a1dd2be611f,171,"Satay Ginger Shrimp, Spicy",b0926,11.95,no matching parsed item
+2a1dd2be611f,178,"Vegetarian Chili Lemongrass (Xa Ot), Spicy",b0954,10.00,no matching parsed item
+2a1dd2be611f,179,"Lemongrass Tofu, Spicy",b0958,10.00,no matching parsed item
+2a1dd2be611f,180,"Lemongrass Chicken, Spicy",b0962,10.50,no matching parsed item
+2a1dd2be611f,181,"Lemongrass Pork, Spicy",b0966,10.50,no matching parsed item
+2a1dd2be611f,182,"Lemongrass Beef, Spicy",b0970,11.50,no matching parsed item
+2a1dd2be611f,183,"Lemongrass Shrimp, Spicy",b0974,11.50,no matching parsed item
+2a1dd2be611f,184,"Vegetarian Thai Basil, Spicy",b0978,10.00,no matching parsed item
+2a1dd2be611f,185,"Thai Basil Tofu, Spicy",b0982,10.00,no matching parsed item
+2a1dd2be611f,186,"Thai Basil Chicken, Spicy",b0986,10.50,no matching parsed item
+2a1dd2be611f,187,"Thai Basil Pork, Spicy",b0990,10.50,no matching parsed item
+2a1dd2be611f,188,"Thai Basil Beef, Spicy",b0994,11.50,no matching parsed item
+2a1dd2be611f,189,"Thai Basil Shrimp, Spicy",b0998,11.50,no matching parsed item
+2a1dd2be611f,194,Coke,b1041,2.95,no matching parsed item
+2a1dd2be611f,195,Dr Pepper,b1042,2.95,no matching parsed item
+2a1dd2be611f,196,Sprite,b1043,2.95,no matching parsed item
+2a1dd2be611f,197,Fanta Orange,b1044,2.95,no matching parsed item
+2a1dd2be611f,198,Diet Coke,b1045,2.95,no matching parsed item
+2a1dd2be611f,199,Diet Dr Pepper,b1046,2.95,no matching parsed item
+2a1dd2be611f,200,Topo Chico,b1047,2.95,no matching parsed item
+2a1dd2be611f,201,Sweet Green Tea,b1050,2.50,no matching parsed item
+2a1dd2be611f,202,Unsweetened Green Tea,b1051,2.50,no matching parsed item
+2a1dd2be611f,203,Coconut water,b1052,3.50,no matching parsed item
+2a1dd2be611f,208,Red Bull,b1068,3.50,no matching parsed item
+2a1dd2be611f,209,Red Bull Zero,b1069,3.50,no matching parsed item
+2a1dd2be611f,210,Monster,b1070,3.50,no matching parsed item
+2a1dd2be611f,211,Monster Zero,b1071,3.50,no matching parsed item
+2aa22b5d5dc5,15,Kitfo (Rare / Med Rare / Medium / Well Done),b0104,24.99,no matching parsed item
+2db3224b4c66,0,Salade Verte,b0020,10.00,"validation: duplicate_row,price_not_grounded"
+2db3224b4c66,2,French Onion Soup,b0026,12.00,no matching parsed item
+2db3224b4c66,2,French Onion Soup,b0026,18.00,no matching parsed item
+2db3224b4c66,12,Sausage,b0061,6.00,validation: price_not_grounded
+2db3224b4c66,23,Mimosas,b0102,9.00,no matching parsed item
+2db3224b4c66,23,Mimosas,b0102,30.00,no matching parsed item
+3a2e1e53ade0,8,whipped cream,b0064,0.49,no matching parsed item
+3a2e1e53ade0,9,pecans,b0064,0.59,no matching parsed item
+3a2e1e53ade0,14,Bottled Water,b0083,1.29,no matching parsed item
+3a2e1e53ade0,15,ICED TEA,b0084,1.99,matched item without parsed price
+3a2e1e53ade0,15,ICED TEA,b0084,2.29,matched item without parsed price
+3a2e1e53ade0,15,ICED TEA,b0084,2.69,matched item without parsed price
+3a2e1e53ade0,16,SWEET TEA,b0085,1.99,matched item without parsed price
+3a2e1e53ade0,16,SWEET TEA,b0085,2.29,matched item without parsed price
+3a2e1e53ade0,16,SWEET TEA,b0085,2.69,matched item without parsed price
+3a2e1e53ade0,17,COKE,b0086,1.99,matched item without parsed price
+3a2e1e53ade0,17,COKE,b0086,2.29,matched item without parsed price
+3a2e1e53ade0,17,COKE,b0086,2.69,matched item without parsed price
+3a2e1e53ade0,18,DIET COKE,b0087,1.99,matched item without parsed price
+3a2e1e53ade0,18,DIET COKE,b0087,2.29,matched item without parsed price
+3a2e1e53ade0,18,DIET COKE,b0087,2.69,matched item without parsed price
+3a2e1e53ade0,19,DR. PEPPER,b0088,1.99,matched item without parsed price
+3a2e1e53ade0,19,DR. PEPPER,b0088,2.29,matched item without parsed price
+3a2e1e53ade0,19,DR. PEPPER,b0088,2.69,matched item without parsed price
+3a2e1e53ade0,20,DIET DR. PEPPER,b0089,1.99,matched item without parsed price
+3a2e1e53ade0,20,DIET DR. PEPPER,b0089,2.29,matched item without parsed price
+3a2e1e53ade0,20,DIET DR. PEPPER,b0089,2.69,matched item without parsed price
+3a2e1e53ade0,21,SPRITE,b0090,1.99,matched item without parsed price
+3a2e1e53ade0,21,SPRITE,b0090,2.29,matched item without parsed price
+3a2e1e53ade0,21,SPRITE,b0090,2.69,matched item without parsed price
+3a2e1e53ade0,22,ROOT BEER,b0091,1.99,matched item without parsed price
+3a2e1e53ade0,22,ROOT BEER,b0091,2.29,matched item without parsed price
+3a2e1e53ade0,22,ROOT BEER,b0091,2.69,matched item without parsed price
+3a2e1e53ade0,23,LEMONADE,b0092,1.99,matched item without parsed price
+3a2e1e53ade0,23,LEMONADE,b0092,2.29,matched item without parsed price
+3a2e1e53ade0,23,LEMONADE,b0092,2.69,matched item without parsed price
+3bef9c61f1dc,14,Chips & Queso,b0031,10.00,validation: price_not_grounded
+3bef9c61f1dc,15,Chips & Salsa,b0033,6.50,validation: price_not_grounded
+3bef9c61f1dc,16,Chips & Salsa Trio,b0035,12.00,validation: price_not_grounded
+3bef9c61f1dc,52,Breakfast Potatoes,b0090,4.00,validation: price_not_grounded
+4b9d6bb201da,85,Maguro,b0319,18.00,no matching parsed item
+4b9d6bb201da,86,Hon Maguro,b0322,25.00,no matching parsed item
+4b9d6bb201da,88,Hamachi,b0328,18.00,no matching parsed item
+4b9d6bb201da,89,Hama-Toro,b0331,23.00,no matching parsed item
+4b9d6bb201da,90,Sake,b0334,18.00,no matching parsed item
+4b9d6bb201da,91,Sake-Toro,b0337,23.00,no matching parsed item
+4b9d6bb201da,92,Suzuki,b0340,18.00,no matching parsed item
+4b9d6bb201da,93,Aji,b0343,20.00,no matching parsed item
+4b9d6bb201da,94,Tako,b0346,15.00,no matching parsed item
+4b9d6bb201da,95,Ika,b0349,15.00,no matching parsed item
+4b9d6bb201da,97,Natto,b0357,3.00,no matching parsed item
+4b9d6bb201da,126,Natto,b0446,5.00,no matching parsed item
+4b9d6bb201da,129,Avocado,b0455,5.00,no matching parsed item
+4b9d6bb201da,138,Sake,b0481,8.00,no matching parsed item
+4b9d6bb201da,139,Unagi,b0484,8.00,no matching parsed item
+4b9d6bb201da,143,Seaweed Salad,b0499,5.00,no matching parsed item
+4b9d6bb201da,144,Tsukemono,b0501,4.00,no matching parsed item
+4b9d6bb201da,145,Miso Soup,b0503,4.00,no matching parsed item
+4b9d6bb201da,146,Komè Salad,b0506,4.00,no matching parsed item
+4b9d6bb201da,146,Komè Salad,b0506,8.00,no matching parsed item
+4b9d6bb201da,147,Aji Fry,b0516,8.00,no matching parsed item
+4b9d6bb201da,148,Ebi Fry,b0519,9.00,no matching parsed item
+4b9d6bb201da,149,Kaki Fry,b0522,8.00,no matching parsed item
+4b9d6bb201da,150,Kara-Age,b0525,12.00,no matching parsed item
+4b9d6bb201da,151,Komé Wings,b0531,12.00,no matching parsed item
+4b9d6bb201da,152,Komé Fries,b0534,7.00,no matching parsed item
+4b9d6bb201da,153,Edamame,b0537,5.00,no matching parsed item
+4b9d6bb201da,154,Vegetable Tempura,b0540,8.00,no matching parsed item
+4b9d6bb201da,155,Korokke,b0543,7.00,no matching parsed item
+4b9d6bb201da,156,Shumai,b0546,5.00,no matching parsed item
+4b9d6bb201da,157,Takoyaki,b0549,12.00,no matching parsed item
+4b9d6bb201da,159,Gyoza,b0555,8.00,no matching parsed item
+4b9d6bb201da,162,Fan Favorite: Miso Ramen,b0566,13.00,no matching parsed item
+4b9d6bb201da,163,Shoyu Ramen,b0569,13.00,no matching parsed item
+4b9d6bb201da,164,Kitsune Udon,b0572,12.00,no matching parsed item
+4b9d6bb201da,165,Veggie Ramen,b0576,12.00,no matching parsed item
+4b9d6bb201da,166,Tonkotsu Ramen,b0579,14.00,no matching parsed item
+4b9d6bb201da,167,Tantanmen,b0582,13.00,no matching parsed item
+4b9d6bb201da,169,Hiyashi Chuka,b0590,14.00,no matching parsed item
+4b9d6bb201da,170,Buta-Kimchi,b0595,17.00,no matching parsed item
+4b9d6bb201da,171,Yaki-niku,b0598,18.00,no matching parsed item
+4b9d6bb201da,172,Katsu,b0601,18.00,no matching parsed item
+4b9d6bb201da,173,Tofu Steak,b0604,18.00,no matching parsed item
+4b9d6bb201da,174,Kara-Agé,b0607,18.00,no matching parsed item
+4b9d6bb201da,175,Beef Curry,b0614,18.00,no matching parsed item
+4b9d6bb201da,176,Saba Shio,b0620,18.00,no matching parsed item
+4b9d6bb201da,177,Combo Fry,b0623,20.00,no matching parsed item
+4b9d6bb201da,178,Shio-Koji Salmon,b0626,20.00,no matching parsed item
+4b9d6bb201da,179,Kama,b0629,18.00,no matching parsed item
+4b9d6bb201da,180,Midnight Sun,b0633,13.00,no matching parsed item
+4b9d6bb201da,181,Endo in NY,b0636,18.00,no matching parsed item
+4b9d6bb201da,182,Austin FC roll,b0639,15.00,no matching parsed item
+4b9d6bb201da,183,Superstar,b0642,18.00,no matching parsed item
+4b9d6bb201da,184,Tarantula,b0645,22.00,no matching parsed item
+4b9d6bb201da,185,Alone Together,b0648,22.00,no matching parsed item
+4b9d6bb201da,186,Natto,b0652,5.00,no matching parsed item
+4b9d6bb201da,187,Oshinko,b0655,5.00,no matching parsed item
+4b9d6bb201da,188,Kanpyo,b0658,5.00,no matching parsed item
+4b9d6bb201da,189,Avocado,b0661,5.00,no matching parsed item
+4b9d6bb201da,193,Toro-Taku,b0673,13.00,no matching parsed item
+4b9d6bb201da,194,Negi-Hama,b0676,11.00,no matching parsed item
+4b9d6bb201da,195,Negi-Toro,b0679,13.00,no matching parsed item
+4b9d6bb201da,196,Tekka,b0682,8.00,no matching parsed item
+4b9d6bb201da,197,Sake,b0685,7.00,no matching parsed item
+4b9d6bb201da,198,Kappa,b0688,4.00,no matching parsed item
+4b9d6bb201da,199,Unagi,b0691,8.00,no matching parsed item
+4b9d6bb201da,200,BBQ Eel Box,b0696,24.00,no matching parsed item
+4b9d6bb201da,201,Salmon Box,b0699,20.00,no matching parsed item
+4b9d6bb201da,202,Seared Saba Box,b0702,15.00,no matching parsed item
+4b9d6bb201da,203,Koko,b0706,8.00,no matching parsed item
+4b9d6bb201da,204,Mango Avocado,b0709,8.00,no matching parsed item
+4b9d6bb201da,205,Philly,b0712,11.00,no matching parsed item
+4b9d6bb201da,206,Rock-N-Roll,b0715,11.00,no matching parsed item
+4b9d6bb201da,207,Sunshine,b0718,11.00,no matching parsed item
+4b9d6bb201da,208,Veggie,b0721,13.00,no matching parsed item
+4b9d6bb201da,209,Love for Sale,b0724,13.00,no matching parsed item
+4b9d6bb201da,210,Austin,b0727,15.00,no matching parsed item
+4b9d6bb201da,211,Crunchy Dynamite,b0730,15.00,no matching parsed item
+4b9d6bb201da,212,"Earth, Wind & Fire",b0733,15.00,no matching parsed item
+4b9d6bb201da,213,Fat Samurai,b0736,24.00,no matching parsed item
+4b9d6bb201da,214,Go-Go,b0739,15.00,no matching parsed item
+4b9d6bb201da,215,Krab Salad,b0742,9.00,no matching parsed item
+4b9d6bb201da,216,Longhorn,b0745,15.00,no matching parsed item
+4b9d6bb201da,217,Spooky,b0748,15.00,no matching parsed item
+4b9d6bb201da,218,Superfly,b0751,15.00,no matching parsed item
+4b9d6bb201da,219,Summertime,b0754,15.00,no matching parsed item
+4b9d6bb201da,220,Texas Surf-N-Turf,b0757,15.00,no matching parsed item
+4b9d6bb201da,221,Trio,b0760,18.00,no matching parsed item
+4b9d6bb201da,222,Yoshizo,b0763,16.00,no matching parsed item
+4b9d6bb201da,231,Edamame,b0795,5.00,no matching parsed item
+4b9d6bb201da,233,Seaweed Salad,b0801,5.00,no matching parsed item
+4b9d6bb201da,234,Miso Soup,b0803,4.00,no matching parsed item
+4b9d6bb201da,236,Tsukemono,b0808,4.00,no matching parsed item
+4b9d6bb201da,238,Aji Fry,b0815,8.00,no matching parsed item
+4b9d6bb201da,240,Ebi Fry,b0821,9.00,no matching parsed item
+4b9d6bb201da,241,Kaki Fry,b0824,8.00,no matching parsed item
+4b9d6bb201da,242,Korokke,b0827,7.00,no matching parsed item
+4b9d6bb201da,244,Shishito Peppers,b0833,6.00,no matching parsed item
+4b9d6bb201da,246,Shumai,b0839,5.00,no matching parsed item
+4b9d6bb201da,247,Takoyaki,b0842,12.00,no matching parsed item
+4b9d6bb201da,249,Tofu Steak,b0848,12.00,no matching parsed item
+4b9d6bb201da,250,Komé Fries,b0851,7.00,no matching parsed item
+4b9d6bb201da,251,Vegetable Tempura,b0854,8.00,no matching parsed item
+4b9d6bb201da,252,Kara-Age,b0857,16.00,no matching parsed item
+4b9d6bb201da,253,Gyoza,b0865,8.00,no matching parsed item
+4b9d6bb201da,255,Yaki-Niku,b0871,13.00,no matching parsed item
+4b9d6bb201da,258,Saba Shio,b0880,13.00,no matching parsed item
+4b9d6bb201da,259,Shio-Koji Salmon,b0883,15.00,no matching parsed item
+4b9d6bb201da,260,Kama,b0886,15.00,no matching parsed item
+4b9d6bb201da,261,Buta Kimchi,b0889,11.00,no matching parsed item
+4b9d6bb201da,262,Zato-Ichi Bao Bun,b0892,12.00,no matching parsed item
+4b9d6bb201da,266,Tempura Zaru Soba,b0908,14.00,no matching parsed item
+4b9d6bb201da,268,BBQ Eel Box,b0917,24.00,no matching parsed item
+4b9d6bb201da,269,Salmon Box,b0920,20.00,no matching parsed item
+4b9d6bb201da,270,Seared Saba Box,b0923,15.00,no matching parsed item
+4b9d6bb201da,271,Maguro,b0928,4.00,no matching parsed item
+4b9d6bb201da,272,Hon Maguro,b0931,5.00,no matching parsed item
+4b9d6bb201da,274,Hamachi,b0937,4.00,no matching parsed item
+4b9d6bb201da,275,Hama-Toro,b0940,5.00,no matching parsed item
+4b9d6bb201da,276,Sake,b0943,4.00,no matching parsed item
+4b9d6bb201da,277,Sake-Toro,b0946,5.00,no matching parsed item
+4b9d6bb201da,278,Suzuki,b0949,4.00,no matching parsed item
+4b9d6bb201da,279,Aji,b0952,4.00,no matching parsed item
+4b9d6bb201da,280,Tako,b0955,3.00,no matching parsed item
+4b9d6bb201da,281,Ika,b0958,3.00,no matching parsed item
+4b9d6bb201da,282,Ebi,b0961,3.00,no matching parsed item
+4b9d6bb201da,283,Ankimo,b0964,5.00,no matching parsed item
+4b9d6bb201da,284,Anago,b0967,6.00,no matching parsed item
+4b9d6bb201da,285,Hotate,b0970,6.00,no matching parsed item
+4b9d6bb201da,286,Ikura,b0973,5.00,no matching parsed item
+4b9d6bb201da,287,Katsuo,b0976,5.00,no matching parsed item
+4b9d6bb201da,288,Spicy Scallop,b0979,6.00,no matching parsed item
+4b9d6bb201da,289,Tamago,b0982,5.00,no matching parsed item
+4b9d6bb201da,290,Tobiko,b0985,4.00,no matching parsed item
+4b9d6bb201da,291,Unagi,b0988,6.00,no matching parsed item
+4b9d6bb201da,293,Pork Belly,b0994,4.00,no matching parsed item
+4b9d6bb201da,294,Saba,b0997,3.00,no matching parsed item
+4b9d6bb201da,295,Madai,b1000,5.00,no matching parsed item
+4b9d6bb201da,296,Botan Ebi,b1003,15.00,no matching parsed item
+4b9d6bb201da,297,Kome Tamago,b1006,9.00,no matching parsed item
+4b9d6bb201da,303,Aburi Trio,b1025,21.00,no matching parsed item
+4b9d6bb201da,303,Aburi Trio,b1025,40.00,no matching parsed item
+4b9d6bb201da,305,Zato-Ichi Salmon,b1031,5.00,no matching parsed item
+4b9d6bb201da,307,Maguro,b1038,18.00,no matching parsed item
+4b9d6bb201da,308,Hon Maguro,b1041,25.00,no matching parsed item
+4b9d6bb201da,309,Toro,b1044,30.00,no matching parsed item
+4b9d6bb201da,310,Hamachi,b1047,18.00,no matching parsed item
+4b9d6bb201da,311,Hama-Toro,b1050,23.00,no matching parsed item
+4b9d6bb201da,312,Suzuki,b1053,18.00,no matching parsed item
+4b9d6bb201da,316,Yamagobo,b1066,3.00,no matching parsed item
+4b9d6bb201da,317,Natto,b1069,3.00,no matching parsed item
+4b9d6bb201da,318,Inari,b1072,3.00,no matching parsed item
+4b9d6bb201da,319,Avocado,b1075,3.00,no matching parsed item
+4b9d6bb201da,320,Midnight Sun,b1078,13.00,no matching parsed item
+4b9d6bb201da,321,Endo in NY,b1081,18.00,no matching parsed item
+4b9d6bb201da,322,Superstar,b1084,18.00,no matching parsed item
+4b9d6bb201da,324,Alone Together,b1090,22.00,no matching parsed item
+4b9d6bb201da,325,Austin FC Roll,b1093,18.00,no matching parsed item
+4b9d6bb201da,326,Natto,b1097,5.00,no matching parsed item
+4b9d6bb201da,327,Oshinko,b1100,5.00,no matching parsed item
+4b9d6bb201da,328,Kanpyo,b1103,5.00,no matching parsed item
+4b9d6bb201da,329,Avocado,b1106,5.00,no matching parsed item
+4b9d6bb201da,330,Kappa-Ume-Shiso,b1108,5.00,no matching parsed item
+4b9d6bb201da,331,Ume-Gobo,b1111,7.00,no matching parsed item
+4b9d6bb201da,332,Ika-Ume-Shiso,b1114,7.00,no matching parsed item
+4b9d6bb201da,333,Toro-Taku,b1117,13.00,no matching parsed item
+4b9d6bb201da,334,Negi-Hama,b1120,11.00,no matching parsed item
+4b9d6bb201da,335,Tekka,b1123,8.00,no matching parsed item
+4b9d6bb201da,336,Unagi,b1126,8.00,no matching parsed item
+4b9d6bb201da,337,Sake,b1129,6.00,no matching parsed item
+4b9d6bb201da,338,Kappa,b1132,4.00,no matching parsed item
+4b9d6bb201da,339,Austin,b1136,15.00,no matching parsed item
+4b9d6bb201da,340,Crunchy Dynamite,b1139,11.00,no matching parsed item
+4b9d6bb201da,341,"Earth, Wind & Fire",b1142,15.00,no matching parsed item
+4b9d6bb201da,342,Fat Samurai,b1145,24.00,no matching parsed item
+4b9d6bb201da,343,Go-Go,b1148,15.00,no matching parsed item
+4b9d6bb201da,344,Koko,b1151,8.00,no matching parsed item
+4b9d6bb201da,345,Krab Salad,b1154,9.00,no matching parsed item
+4b9d6bb201da,346,Love for Sale,b1157,13.00,no matching parsed item
+4b9d6bb201da,347,Longhorn,b1160,11.00,no matching parsed item
+4b9d6bb201da,348,Philly,b1163,11.00,no matching parsed item
+4b9d6bb201da,349,Rock-N-Roll,b1166,11.00,no matching parsed item
+4b9d6bb201da,350,Spooky,b1169,15.00,no matching parsed item
+4b9d6bb201da,351,Summertime,b1172,15.00,no matching parsed item
+4b9d6bb201da,352,Sunshine,b1175,11.00,no matching parsed item
+4b9d6bb201da,353,Superfly,b1178,15.00,no matching parsed item
+4b9d6bb201da,354,Texas Surf-N-Turf,b1181,15.00,no matching parsed item
+4b9d6bb201da,355,Trio,b1184,18.00,no matching parsed item
+4b9d6bb201da,356,Veggie,b1187,13.00,no matching parsed item
+4b9d6bb201da,392,Sencha,b1347,5.00,matched item without parsed price
+4b9d6bb201da,393,Genmai Cha,b1349,5.00,matched item without parsed price
+4b9d6bb201da,395,Oi Ocha Green Tea,b1353,4.00,matched item without parsed price
+4b9d6bb201da,396,Oolong Tea,b1355,4.00,matched item without parsed price
+4b9d6bb201da,397,Iced Tea,b1357,4.00,matched item without parsed price
+4d4f5a0a16cf,0,"DINNER - DALLAS, PLANO, FT WORTH/HULEN & LAS COLINAS",b0047,12.95,no matching parsed item
+4d4f5a0a16cf,0,"DINNER - DALLAS, PLANO, FT WORTH/HULEN & LAS COLINAS",b0047,25.95,no matching parsed item
+52d5d003b1db,0,Grilled Nuggets Family Style Meal,b0057,44.85,no matching parsed item
+52d5d003b1db,2,Spicy Chicken Sandwich Deluxe Meal,b0063,13.49,"validation: duplicate_row,price_not_grounded"
+52d5d003b1db,5,Chick-fil-A® Sandwich Meal,b0072,11.95,"validation: duplicate_row,price_not_grounded"
+5766f639d1a2,0,Bacon,b0028,4.00,no matching parsed item
+5766f639d1a2,1,Smoked Sausage,b0030,4.00,no matching parsed item
+5766f639d1a2,2,Pulled Pork,b0032,4.50,matched item without parsed price
+5766f639d1a2,3,Chopped Brisket,b0034,5.00,matched item without parsed price
+5766f639d1a2,4,Bacon Bowl,b0048,9.00,no matching parsed item
+5766f639d1a2,5,Smoked Sausage Bowl,b0050,9.00,no matching parsed item
+5766f639d1a2,6,Pulled Pork Bowl,b0052,10.00,no matching parsed item
+5766f639d1a2,7,Chopped Brisket Bowl,b0054,11.00,no matching parsed item
+5766f639d1a2,8,Brisket Plate,b0064,20.00,matched item without parsed price
+5766f639d1a2,9,Sausage Plate,b0067,16.00,matched item without parsed price
+5766f639d1a2,10,Chopped Brisket Plate,b0070,17.00,matched item without parsed price
+5766f639d1a2,11,Rib Plate,b0072,19.00,matched item without parsed price
+5766f639d1a2,12,Pulled Pork Plate,b0075,17.00,matched item without parsed price
+5766f639d1a2,13,Chicken Plate,b0077,16.00,matched item without parsed price
+5766f639d1a2,14,Lil Que Plate,b0080,9.00,matched item without parsed price
+5766f639d1a2,15,Twice as Nice,b0083,22.00,matched item without parsed price
+5766f639d1a2,16,Triple Threat,b0086,27.00,matched item without parsed price
+5766f639d1a2,17,Brisket Mac,b0091,11.00,matched item without parsed price
+5766f639d1a2,18,Chicken Mac,b0094,9.00,matched item without parsed price
+5766f639d1a2,19,Pork Belly Bites,b0097,10.00,matched item without parsed price
+5766f639d1a2,20,Wildfire Pie,b0101,8.00,matched item without parsed price
+5766f639d1a2,21,Wildfire Taco,b0104,4.00,matched item without parsed price
+5766f639d1a2,22,Smoked Wings,b0107,9.00,matched item without parsed price
+5766f639d1a2,23,Sausage Wrap,b0111,4.00,matched item without parsed price
+5766f639d1a2,24,Brisket,b0116,12.00,matched item without parsed price
+5766f639d1a2,25,Pulled Pork,b0119,11.00,no matching parsed item
+5766f639d1a2,26,Chopped Beef,b0121,11.00,matched item without parsed price
+5766f639d1a2,27,Chicken Sandwich,b0124,10.00,matched item without parsed price
+5766f639d1a2,28,Liquid Gold Sandwich,b0127,13.00,matched item without parsed price
+5766f639d1a2,29,Sausage,b0130,10.00,matched item without parsed price
+5766f639d1a2,30,The Double Stack,b0132,14.00,matched item without parsed price
+5766f639d1a2,31,Brisket Mac Stack,b0135,13.00,matched item without parsed price
+5766f639d1a2,32,Stubblefield Stack,b0138,13.00,matched item without parsed price
+5766f639d1a2,33,Stubblefield Pork Stack,b0141,13.00,matched item without parsed price
+5766f639d1a2,34,Brisket,b0147,34.00,no matching parsed item
+5766f639d1a2,35,Chopped Brisket,b0149,26.00,no matching parsed item
+5766f639d1a2,36,Sausage,b0151,16.00,no matching parsed item
+5766f639d1a2,37,Ribs,b0153,24.00,matched item without parsed price
+5766f639d1a2,38,Pulled Pork,b0155,26.00,no matching parsed item
+5766f639d1a2,39,Chicken Breast,b0157,17.00,matched item without parsed price
+5766f639d1a2,40,Mac & Cheese,b0161,4.00,matched item without parsed price
+5766f639d1a2,41,Potato Salad,b0163,4.00,matched item without parsed price
+5766f639d1a2,42,BBQ Beans,b0165,4.00,matched item without parsed price
+5766f639d1a2,43,Smothered Green Beans,b0167,4.00,matched item without parsed price
+5766f639d1a2,44,Spicy Coleslaw,b0170,4.00,matched item without parsed price
+5766f639d1a2,45,Cornbread Muffin,b0172,2.00,matched item without parsed price
+5766f639d1a2,45,Cornbread Muffin,b0172,3.00,matched item without parsed price
+5766f639d1a2,46,Coke,b0176,2.00,matched item without parsed price
+5766f639d1a2,47,Diet Coke,b0178,2.00,matched item without parsed price
+5766f639d1a2,48,Dr Pepper,b0180,2.00,matched item without parsed price
+5766f639d1a2,49,Sprite,b0182,2.00,matched item without parsed price
+5766f639d1a2,50,Water,b0184,2.00,matched item without parsed price
+5766f639d1a2,51,VGS Lemonade,b0186,4.00,matched item without parsed price
+58a3a119e755,0,NEW Kinoko Bowl,b0136,13.95,no matching parsed item
+58a3a119e755,1,Rice Bowl Meal for Two,b0140,29.95,no matching parsed item
+58a3a119e755,2,Smoked Baby Back Pork Ribs,b0144,19.75,amount absent on matched rows
+58a3a119e755,3,Oak-Smoked Brisket,b0148,19.95,no matching parsed item
+58a3a119e755,4,Brussels Sprouts,b0155,9.50,no matching parsed item
+58a3a119e755,5,Chicken Karaage,b0158,11.95,validation: price_not_grounded
+58a3a119e755,7,Oak Grilled Edamame,b0164,7.95,no matching parsed item
+58a3a119e755,8,Pulled Pork Tostadas,b0167,10.95,no matching parsed item
+58a3a119e755,9,Smoked Salmon Dip,b0170,9.50,no matching parsed item
+58a3a119e755,10,Smoked Shishito Queso,b0173,9.75,amount absent on matched rows
+58a3a119e755,11,Wonton Chips & Dip,b0176,8.00,no matching parsed item
+58a3a119e755,12,Loro Smoked Wings,b0179,13.95,no matching parsed item
+58a3a119e755,13,20 Loro Smoked Wings,b0182,39.95,no matching parsed item
+58a3a119e755,14,Arugula & Melon Salad,b0186,12.25,no matching parsed item
+58a3a119e755,15,Crunchy Cabbage Salad,b0189,11.50,no matching parsed item
+58a3a119e755,16,Loro Caesar Salad,b0192,11.50,no matching parsed item
+58a3a119e755,17,Kinoko Bowl,b0197,13.95,no matching parsed item
+58a3a119e755,18,Char Siew Pork Belly Bowl,b0200,15.50,no matching parsed item
+58a3a119e755,19,Chopped Smoked Brisket Bowl,b0203,17.95,no matching parsed item
+58a3a119e755,20,Crispy Szechuan Tofu Bowl,b0206,14.25,no matching parsed item
+58a3a119e755,21,Curry Marinated Shrimp Bowl,b0209,15.75,no matching parsed item
+58a3a119e755,22,Malaysian Curry Chicken Bowl,b0212,14.95,no matching parsed item
+58a3a119e755,23,Oak Smoked Grilled Steak Bowl,b0215,15.95,no matching parsed item
+58a3a119e755,24,Oak Smoked Salmon Bowl,b0218,15.95,no matching parsed item
+58a3a119e755,25,Spicy Bangkok Chicken Bowl,b0221,16.95,no matching parsed item
+58a3a119e755,28,Caramelized Onion-Cheddar Burger,b0233,13.95,no matching parsed item
+58a3a119e755,29,Plain Burger,b0236,13.50,no matching parsed item
+58a3a119e755,30,Crispy Chicken Sandwich,b0239,13.50,no matching parsed item
+58a3a119e755,31,Oak Smoked Pulled Pork Sandwich,b0242,13.50,no matching parsed item
+58a3a119e755,32,Crispy Pork Katsu,b0245,13.95,no matching parsed item
+58a3a119e755,33,Lunch Two Step,b0250,15.00,no matching parsed item
+58a3a119e755,35,Oak Smoked Salmon,b0270,19.75,no matching parsed item
+58a3a119e755,36,Sake Can 1/2 Chicken,b0273,17.50,no matching parsed item
+58a3a119e755,37,Smoked Butcher's Cut,b0276,19.95,no matching parsed item
+58a3a119e755,38,Smoked Turkey Breast,b0279,15.75,no matching parsed item
+58a3a119e755,39,Crispy Potatoes,b0286,7.95,no matching parsed item
+58a3a119e755,40,Rendang Beans & Rice,b0289,6.95,no matching parsed item
+58a3a119e755,41,Sesame Rice Noodles,b0292,8.50,no matching parsed item
+58a3a119e755,42,Charred Broccoli,b0295,7.95,no matching parsed item
+58a3a119e755,43,Coconut Scented Rice,b0298,4.95,no matching parsed item
+58a3a119e755,44,White Rice,b0301,4.50,no matching parsed item
+58a3a119e755,45,Papaya Salad,b0303,6.50,no matching parsed item
+58a3a119e755,46,Seaweed Salad,b0305,4.95,no matching parsed item
+58a3a119e755,47,Chocolate Chip Cookie,b0311,3.95,no matching parsed item
+58a3a119e755,48,Cheesecake,b0314,5.95,no matching parsed item
+58a3a119e755,49,Ginger Old Fashioned,b0333,10.50,no matching parsed item
+58a3a119e755,50,Mandarin Margarita,b0336,11.00,no matching parsed item
+58a3a119e755,51,Kyuri Mule,b0339,10.50,no matching parsed item
+58a3a119e755,52,Lychee Martini,b0342,10.50,no matching parsed item
+58a3a119e755,53,Yuzu Spritz,b0345,8.50,no matching parsed item
+58a3a119e755,54,Mexican Martini,b0348,12.00,no matching parsed item
+58a3a119e755,55,Hai Tai,b0351,10.00,no matching parsed item
+58a3a119e755,56,Lucky Cat Cosmo,b0354,10.50,no matching parsed item
+58a3a119e755,57,Peach Bourbon Smash,b0357,14.00,no matching parsed item
+58a3a119e755,58,Maker's Mark Loro Barrel Select,b0362,13.00,no matching parsed item
+58a3a119e755,59,Frozen Gin & Tonic,b0366,10.00,no matching parsed item
+58a3a119e755,59,Frozen Gin & Tonic,b0366,14.40,no matching parsed item
+58a3a119e755,60,Frozen Espresso Martini,b0369,11.00,no matching parsed item
+58a3a119e755,60,Frozen Espresso Martini,b0369,15.50,no matching parsed item
+58a3a119e755,61,NEW! Dragonade,b0372,12.00,no matching parsed item
+58a3a119e755,61,NEW! Dragonade,b0372,16.00,no matching parsed item
+58a3a119e755,62,NEW! Mango Spirtzy Rice,b0375,11.00,no matching parsed item
+58a3a119e755,62,NEW! Mango Spirtzy Rice,b0375,15.50,no matching parsed item
+58a3a119e755,63,Frozen Spicy Watermelon Margarita,b0378,11.00,no matching parsed item
+58a3a119e755,63,Frozen Spicy Watermelon Margarita,b0378,15.50,no matching parsed item
+58a3a119e755,64,Slushee Flight,b0381,14.25,no matching parsed item
+58a3a119e755,65,Aperol Spritz,b0387,12.00,no matching parsed item
+58a3a119e755,66,Old Fashioned,b0390,12.00,no matching parsed item
+58a3a119e755,67,Margarita,b0393,12.00,no matching parsed item
+58a3a119e755,68,Ranch Water,b0396,12.00,no matching parsed item
+58a3a119e755,69,Bloody Mary,b0399,12.00,no matching parsed item
+58a3a119e755,70,Moscow Mule,b0402,12.00,no matching parsed item
+58a3a119e755,71,Spicy Cucumber,b0406,7.00,no matching parsed item
+58a3a119e755,72,Frozen Pink Lemonade,b0409,7.00,no matching parsed item
+58a3a119e755,73,Ginger Cooler,b0412,7.00,no matching parsed item
+58a3a119e755,74,Strawberry Thai Margarita,b0415,8.50,no matching parsed item
+58a3a119e755,75,K-Tonic Kombucha,b0418,5.00,no matching parsed item
+58a3a119e755,76,Best Day Kolsch N/A,b0421,6.00,no matching parsed item
+58a3a119e755,77,Sapporo Zero N/A,b0424,6.00,no matching parsed item
+58a3a119e755,78,Phony Negroni,b0427,10.00,no matching parsed item
+58a3a119e755,79,Coors Banquet Lager,b0432,5.00,no matching parsed item
+58a3a119e755,80,Ghost Tiger,b0434,6.50,no matching parsed item
+58a3a119e755,81,Jester King Dadcore Pils,b0436,8.00,no matching parsed item
+58a3a119e755,82,Jester King Sasha Hazy IPA,b0438,8.00,no matching parsed item
+58a3a119e755,83,Live Oak Hefeweizen,b0441,7.00,no matching parsed item
+58a3a119e755,84,Meanwhile Oktoberfest Draft,b0443,8.00,no matching parsed item
+58a3a119e755,85,Meanwhile Pilsner Draft,b0445,8.00,no matching parsed item
+58a3a119e755,86,Pint Electric Jellyfish,b0447,8.50,no matching parsed item
+58a3a119e755,87,Sapporo Premium,b0449,6.50,no matching parsed item
+58a3a119e755,88,St Elmo Amber,b0451,7.50,no matching parsed item
+58a3a119e755,89,Texas Keeper No. 1,b0454,8.00,no matching parsed item
+58a3a119e755,90,Vacancy Classic,b0457,7.50,no matching parsed item
+58a3a119e755,91,Zilker Parks and Rec Pale Ale,b0460,7.50,no matching parsed item
+58a3a119e755,92,Michelada,b0463,7.50,no matching parsed item
+58a3a119e755,93,512 Amber Ale Can,b0466,7.50,no matching parsed item
+58a3a119e755,94,Austin Eastciders Blackberry Cider,b0469,7.50,no matching parsed item
+58a3a119e755,95,Best Day Kolsch N/A,b0471,6.00,no matching parsed item
+58a3a119e755,96,Lone Star (Tall Boy),b0474,5.00,no matching parsed item
+58a3a119e755,97,Michelob,b0476,5.00,no matching parsed item
+58a3a119e755,98,Miller High Life (Pony),b0479,3.00,no matching parsed item
+58a3a119e755,99,Modelo Especial,b0481,6.00,no matching parsed item
+58a3a119e755,100,Sapporo Premium Lager Can,b0484,6.00,no matching parsed item
+58a3a119e755,101,St. Elmo Hazy IPA Can,b0486,8.00,no matching parsed item
+58a3a119e755,102,Suntory 196 Grapefruit Vodka Seltzer,b0489,9.00,no matching parsed item
+58a3a119e755,103,Bucket of Beer,b0492,20.00,no matching parsed item
+58a3a119e755,105,Bushido Way of the Warrior (Can - 180ml),b0506,10.00,no matching parsed item
+58a3a119e755,106,Snow Monkey (Can - 12oz),b0509,8.00,no matching parsed item
+58a3a119e755,107,Fountain Soda,b0514,3.75,no matching parsed item
+58a3a119e755,108,Handmade Yuzu Soda,b0516,2.00,no matching parsed item
+58a3a119e755,109,Iced Tea,b0518,3.75,no matching parsed item
+58a3a119e755,110,Housemade Lemonade,b0520,4.00,no matching parsed item
+58a3a119e755,111,Arnold Palmer,b0522,3.75,no matching parsed item
+58a3a119e755,112,Coconut Matcha Limeade,b0524,4.00,no matching parsed item
+58a3a119e755,113,Pretty in Peach,b0527,4.00,no matching parsed item
+58a3a119e755,114,Lonestar Float,b0530,4.00,no matching parsed item
+58a3a119e755,115,Saratoga Sparkling Water,b0533,4.25,no matching parsed item
+58a3a119e755,116,Saratoga Still Water,b0535,4.25,no matching parsed item
+58a3a119e755,117,Orange Juice,b0537,3.50,no matching parsed item
+58a3a119e755,118,Cranberry Juice,b0539,3.50,no matching parsed item
+58a3a119e755,119,Grapefruit Juice,b0541,3.50,no matching parsed item
+58a3a119e755,120,Tasco Thai Tea,b0543,7.00,no matching parsed item
+58a3a119e755,121,Highland Coffee,b0545,7.00,no matching parsed item
+58a3a119e755,122,Oak Grilled Edamame (Happy Hour),b0558,5.00,no matching parsed item
+58a3a119e755,123,Loro Smoked Wings (Happy Hour),b0561,7.00,no matching parsed item
+58a3a119e755,124,Smoked Salmon Dip (Happy Hour),b0564,7.00,no matching parsed item
+58a3a119e755,125,Crunchy Cabbage Salad (Happy Hour),b0567,5.00,no matching parsed item
+58a3a119e755,126,Caramelized Onion-Cheddar Burger (Happy Hour),b0570,8.50,no matching parsed item
+58a3a119e755,127,Pulled Pork Sliders (Happy Hour),b0572,5.00,no matching parsed item
+58a3a119e755,128,Wonton Chips & Dip (Happy Hour),b0575,4.00,no matching parsed item
+58a3a119e755,129,Barkcuterie Box,b0578,8.95,matched item without parsed price
+58a3a119e755,130,Dragonade (HH),b0581,5.00,no matching parsed item
+58a3a119e755,131,Frozen Gin & Tonic (HH),b0584,5.00,no matching parsed item
+58a3a119e755,132,Mango Spritzy Rice (HH),b0587,5.00,no matching parsed item
+58a3a119e755,133,Watermelon Margarita (HH),b0590,5.00,no matching parsed item
+58a3a119e755,134,Frozen Espresso Martini (HH),b0593,5.00,no matching parsed item
+58a3a119e755,135,Frozen Pink Lemonade (HH),b0596,5.00,no matching parsed item
+58a3a119e755,137,Yuzu Spritz,b0601,5.00,no matching parsed item
+58a3a119e755,138,Ginger Cooler,b0604,5.00,no matching parsed item
+58a3a119e755,139,Sapporo Premium (Happy Hour),b0606,5.00,no matching parsed item
+58a3a119e755,140,Coors Banquet Lager (Happy Hour),b0609,4.00,no matching parsed item
+58a3a119e755,141,Pinot Grigio - Caposaldo (Happy Hour),b0612,5.00,no matching parsed item
+58a3a119e755,142,Rose - Perrin Grand Prebois (Happy Hour),b0614,5.00,no matching parsed item
+58a3a119e755,143,Shiraz - Bulletin Place (Happy Hour),b0616,5.00,no matching parsed item
+58a3a119e755,144,Momokawa Junmai Gingo (Happy Hour),b0618,5.00,no matching parsed item
+58a3a119e755,145,Two Trick Pony (Happy Hour),b0621,3.00,no matching parsed item
+58a3a119e755,146,Behind You Lager (Happy Hour),b0623,5.00,no matching parsed item
+58a3a119e755,147,Zilker Parks and Rec Pale Ale (Happy Hour),b0625,5.00,no matching parsed item
+58a3a119e755,148,Barkcuterie Box,b0630,8.95,no matching parsed item
+58a3a119e755,149,LIL' LORO CHEESE BURGER,b0641,9.95,no matching parsed item
+58a3a119e755,150,CRISPY CHICKEN BITES,b0643,9.95,no matching parsed item
+58a3a119e755,151,ROASTED SWEET PORK RICE BOWL*,b0645,9.95,no matching parsed item
+62d73739fe33,5,Mac & Cheese,b0078,5.69,no matching parsed item
+62d73739fe33,17,Chicken & Waffles Sandwich w/ Chick-fil-A® Filet,b0114,11.15,no matching parsed item
+62d73739fe33,20,Chicken & Waffles Sandwich w/ Chick-fil-A® Filet Meal,b0146,16.59,no matching parsed item
+62d73739fe33,21,Chicken & Waffles Sandwich w/ Spicy Filet Meal,b0150,17.09,no matching parsed item
+62d73739fe33,22,Chicken & Waffles Sandwich w/ Grilled Filet Meal,b0154,17.35,no matching parsed item
+62d73739fe33,31,Mac & Cheese Kid’s Meal,b0202,9.29,no matching parsed item
+62d73739fe33,35,Chicken & Waffles Sandwich w/ Spicy Filet,b0227,11.69,no matching parsed item
+62d73739fe33,36,Chicken & Waffles Sandwich w/ Grilled Filet,b0230,11.95,no matching parsed item
+62d73739fe33,63,1/2 Lemonade 1/2 Diet Lemonade,b0329,3.75,validation: price_bound_to_other_item
+62d73739fe33,65,Pineapple Dragonfruit & Sprite®,b0334,4.15,no matching parsed item
+62d73739fe33,81,1% Milk,b0391,2.59,validation: price_bound_to_other_item
+62d73739fe33,85,Cookies & Cream Milkshake,b0412,6.55,no matching parsed item
+62d73739fe33,89,Frosted Lemonade,b0429,6.29,validation: price_not_grounded
+647e79a96085,0,Breakfast Tacos,b0037,2.95,no matching parsed item
+647e79a96085,1,Menudo,b0043,10.50,no matching parsed item
+647e79a96085,2,"Revuelta, Cuerito, Buche, Carnitas, or Al Pastor",b0049,29.00,no matching parsed item
+647e79a96085,3,Barbacoa or Bistec,b0050,29.00,no matching parsed item
+647e79a96085,4,Tacos,b0052,2.95,no matching parsed item
+647e79a96085,5,Tortas,b0054,8.75,no matching parsed item
+647e79a96085,6,Gorditas,b0056,6.75,no matching parsed item
+647e79a96085,7,Quesadillas,b0058,6.75,no matching parsed item
+647e79a96085,8,coca mexicana,b0073,4.00,no matching parsed item
+647e79a96085,9,sidral,b0074,3.25,no matching parsed item
+647e79a96085,10,sangría,b0074,3.25,no matching parsed item
+647e79a96085,11,jarritos,b0074,3.25,no matching parsed item
+647e79a96085,12,topo chico,b0074,3.25,no matching parsed item
+647e79a96085,13,bottled,b0075,2.50,no matching parsed item
+647e79a96085,14,Breakfast Tacos,b0079,3.25,no matching parsed item
+647e79a96085,15,Menudo,b0086,10.50,no matching parsed item
+647e79a96085,16,"Revuelta, Cuerito, Buche, Carnitas, or Pastor",b0092,25.00,no matching parsed item
+647e79a96085,17,Barbacoa or Bistec,b0094,30.00,no matching parsed item
+647e79a96085,18,Salsas,b0096,0.30,matched item without parsed price
+647e79a96085,19,House Salsa & Chips,b0101,6.25,no matching parsed item
+647e79a96085,20,Guacamole & Chips,b0102,8.50,no matching parsed item
+647e79a96085,21,Tortilla Chips,b0103,4.00,no matching parsed item
+647e79a96085,22,Queso Blanco & Chips,b0104,7.00,no matching parsed item
+647e79a96085,23,Taco De Verduras,b0108,3.75,no matching parsed item
+647e79a96085,24,Torta De Hongos,b0110,10.50,no matching parsed item
+647e79a96085,25,Tacos,b0113,3.00,no matching parsed item
+647e79a96085,25,Tacos,b0113,3.50,no matching parsed item
+647e79a96085,26,Tortas,b0115,8.75,no matching parsed item
+647e79a96085,26,Tortas,b0115,9.50,no matching parsed item
+647e79a96085,27,Gorditas,b0117,6.75,no matching parsed item
+647e79a96085,27,Gorditas,b0117,7.50,no matching parsed item
+647e79a96085,28,Quesadillas,b0119,6.75,no matching parsed item
+647e79a96085,28,Quesadillas,b0119,7.50,no matching parsed item
+647e79a96085,29,Taco de Pescado,b0132,4.50,no matching parsed item
+647e79a96085,30,Coffee,b0138,3.25,no matching parsed item
+647e79a96085,31,Espresso,b0139,3.00,no matching parsed item
+647e79a96085,32,Latte,b0140,5.00,no matching parsed item
+647e79a96085,33,El Equinox,b0141,6.50,no matching parsed item
+647e79a96085,34,coca mexicana,b0146,4.00,no matching parsed item
+647e79a96085,35,sidral,b0147,3.25,no matching parsed item
+647e79a96085,36,sangría,b0147,3.25,no matching parsed item
+647e79a96085,37,jarritos,b0147,3.25,no matching parsed item
+647e79a96085,38,topo chico,b0147,3.25,no matching parsed item
+647e79a96085,39,bottled water,b0148,2.50,no matching parsed item
+647e79a96085,40,Aguas Frescas,b0149,3.00,matched item without parsed price
+647e79a96085,40,Aguas Frescas,b0149,5.00,matched item without parsed price
+647e79a96085,41,Iced Tea,b0153,3.00,no matching parsed item
+647e79a96085,42,Breakfast Tacos,b0156,3.25,no matching parsed item
+647e79a96085,43,Chilaquiles,b0161,10.50,no matching parsed item
+647e79a96085,44,Migas,b0163,10.50,no matching parsed item
+647e79a96085,45,Pozole,b0166,9.50,no matching parsed item
+647e79a96085,46,Menudo,b0168,10.50,no matching parsed item
+647e79a96085,47,"Revuelta, Cuerito, Buche, Carnitas, or Al Pastor",b0176,25.00,no matching parsed item
+647e79a96085,48,Barbacoa or Bistec,b0178,30.00,no matching parsed item
+647e79a96085,49,Salsas,b0180,0.30,no matching parsed item
+647e79a96085,50,House Salsa & Chips,b0185,6.25,no matching parsed item
+647e79a96085,51,Guacamole & Chips,b0186,8.50,no matching parsed item
+647e79a96085,52,Tortilla Chips,b0187,4.00,no matching parsed item
+647e79a96085,53,Baja Ceviche & Chips,b0188,9.00,no matching parsed item
+647e79a96085,54,Queso Blanco & Chips,b0190,7.50,no matching parsed item
+647e79a96085,55,Tacos,b0194,3.00,no matching parsed item
+647e79a96085,55,Tacos,b0194,3.50,no matching parsed item
+647e79a96085,56,Tortas,b0196,8.75,no matching parsed item
+647e79a96085,56,Tortas,b0196,9.50,no matching parsed item
+647e79a96085,57,Gorditas,b0198,6.75,no matching parsed item
+647e79a96085,57,Gorditas,b0198,7.50,no matching parsed item
+647e79a96085,58,Quesadillas,b0200,6.75,no matching parsed item
+647e79a96085,58,Quesadillas,b0200,7.50,no matching parsed item
+647e79a96085,59,Taco de Pescado,b0213,4.50,no matching parsed item
+647e79a96085,60,Taco De Verduras,b0217,3.75,no matching parsed item
+647e79a96085,61,Taco De Hongos,b0219,4.75,no matching parsed item
+647e79a96085,62,Torta De Hongos,b0221,10.50,no matching parsed item
+647e79a96085,63,Michelada,b0225,7.50,no matching parsed item
+647e79a96085,64,Frozen Guava Margarita,b0227,9.75,no matching parsed item
+647e79a96085,65,Rejon Frozen,b0229,9.75,no matching parsed item
+647e79a96085,66,Coffee,b0232,3.25,no matching parsed item
+647e79a96085,67,Espresso,b0233,3.00,no matching parsed item
+647e79a96085,68,Latte,b0234,5.00,no matching parsed item
+647e79a96085,69,El Equinox,b0235,6.50,no matching parsed item
+647e79a96085,70,coca mexicana,b0240,4.00,no matching parsed item
+647e79a96085,71,sidral,b0241,3.25,no matching parsed item
+647e79a96085,72,sangría,b0241,3.25,no matching parsed item
+647e79a96085,73,jarritos,b0241,3.25,no matching parsed item
+647e79a96085,74,topo chico,b0241,3.25,no matching parsed item
+647e79a96085,75,bottled water,b0242,2.50,no matching parsed item
+647e79a96085,76,seasonal fruit,b0244,4.00,no matching parsed item
+647e79a96085,76,seasonal fruit,b0244,5.00,no matching parsed item
+647e79a96085,77,horchata,b0247,4.50,no matching parsed item
+647e79a96085,77,horchata,b0247,5.50,no matching parsed item
+647e79a96085,78,Iced Tea,b0250,3.00,no matching parsed item
+734c546b5208,0,Maguro*,b0036,6.50,matched item without parsed price
+734c546b5208,1,Spicy Tuna*,b0038,6.50,matched item without parsed price
+734c546b5208,2,Salmon*,b0040,6.50,matched item without parsed price
+734c546b5208,3,Hamachi*,b0042,6.50,matched item without parsed price
+734c546b5208,4,California,b0044,6.50,matched item without parsed price
+734c546b5208,5,Unagi Cheese,b0048,6.50,matched item without parsed price
+734c546b5208,6,Ebi Tempura,b0050,6.50,matched item without parsed price
+734c546b5208,7,Philly,b0052,6.50,matched item without parsed price
+734c546b5208,8,Salmon Skin,b0054,6.50,matched item without parsed price
+7d44d2b6316f,70,$10 Burrito Value Meal,b0227,10.00,no matching parsed item
+7f3af75118d9,21,Po Tak,b0063,9.50,validation: price_bound_to_other_item
+7f3af75118d9,35,Pho Oxtail and Flank Steak,b0094,18.75,validation: price_not_grounded
+7f3af75118d9,56,Yellow Curry,b0133,14.75,no matching parsed item
+7f3af75118d9,56,Yellow Curry,b0133,15.25,no matching parsed item
+7f3af75118d9,56,Yellow Curry,b0133,16.75,no matching parsed item
+7f3af75118d9,57,Red Curry,b0141,14.75,no matching parsed item
+7f3af75118d9,57,Red Curry,b0141,15.25,no matching parsed item
+7f3af75118d9,57,Red Curry,b0141,16.75,no matching parsed item
+7f3af75118d9,58,Green Curry,b0149,14.75,no matching parsed item
+7f3af75118d9,58,Green Curry,b0149,15.25,no matching parsed item
+7f3af75118d9,58,Green Curry,b0149,16.75,no matching parsed item
+7f3af75118d9,59,Panang Red Curry,b0156,14.75,no matching parsed item
+7f3af75118d9,59,Panang Red Curry,b0156,15.25,no matching parsed item
+7f3af75118d9,59,Panang Red Curry,b0156,16.75,no matching parsed item
+7f3af75118d9,80,Grilled Chicken,b0210,13.75,validation: price_not_grounded
+7f3af75118d9,83,Grilled Shrimp,b0216,15.75,validation: price_not_grounded
+7f3af75118d9,85,Pork Chop and Shrimp Wrap,b0220,14.75,validation: price_not_grounded
+7f3af75118d9,86,Grilled Shrimp and Sliced Pork,b0222,15.75,validation: price_not_grounded
+7f3af75118d9,87,"Flat Rice Noodle, Egg Noodle or Lo Mein",b0227,14.25,no matching parsed item
+7f3af75118d9,87,"Flat Rice Noodle, Egg Noodle or Lo Mein",b0227,14.75,no matching parsed item
+7f3af75118d9,87,"Flat Rice Noodle, Egg Noodle or Lo Mein",b0227,15.75,no matching parsed item
+7f3af75118d9,87,"Flat Rice Noodle, Egg Noodle or Lo Mein",b0227,16.25,no matching parsed item
+7f3af75118d9,88,Chicken Pad Thai,b0240,14.75,no matching parsed item
+7f3af75118d9,89,Beef Pad Thai,b0241,14.75,no matching parsed item
+7f3af75118d9,90,Shrimp Pad Thai,b0242,15.75,no matching parsed item
+7f3af75118d9,91,Tofu Pad Thai,b0243,14.75,no matching parsed item
+7f3af75118d9,92,Chicken and Shrimp Pad Thai,b0244,15.75,no matching parsed item
+7f3af75118d9,94,Shrimp Crispy Pad Thai,b0247,16.75,no matching parsed item
+7f3af75118d9,95,Chicken and Shrimp Crispy Pad Thai,b0249,16.75,no matching parsed item
+7f3af75118d9,96,Crispy Egg Noodles,b0251,15.50,no matching parsed item
+7f3af75118d9,96,Crispy Egg Noodles,b0251,16.50,no matching parsed item
+8384d38a48cc,1,4 Pcs Catfish Combo,b0089,25.99,no matching parsed item
+83b9a566697a,0,Egg Rolls (2 pcs),b0048,3.25,no matching parsed item
+83b9a566697a,0,Egg Rolls (2 pcs),b0048,3.75,no matching parsed item
+83b9a566697a,1,Crab Rangoon (6 pcs),b0054,8.99,no matching parsed item
+83b9a566697a,2,Fried Chicken Wings (8 pcs),b0059,12.99,no matching parsed item
+83b9a566697a,3,Brown Sugar Rice Cake (6pcs),b0064,7.99,no matching parsed item
+83b9a566697a,4,French Fries,b0069,5.95,no matching parsed item
+83b9a566697a,5,Pan Fried Dumplings (8 pcs),b0074,7.99,no matching parsed item
+83b9a566697a,6,Honey-Glazed Spare Ribs,b0079,13.99,no matching parsed item
+83b9a566697a,7,Lamb Skewers (3 pcs),b0084,9.99,no matching parsed item
+83b9a566697a,8,BBQ Roast Lamb Shanks,b0090,11.99,no matching parsed item
+83b9a566697a,9,Fried Dumpling with Chives (2 pcs),b0095,7.99,no matching parsed item
+83b9a566697a,10,Scallion Pancake,b0100,7.99,no matching parsed item
+83b9a566697a,11,Beef & Cilantro Paratha Roll,b0105,11.99,no matching parsed item
+83b9a566697a,12,Pork & Chives Dumplings (10 pcs),b0110,12.99,no matching parsed item
+83b9a566697a,13,Pork & Chinese Cabbage Dumplings (10 pcs),b0113,12.99,no matching parsed item
+83b9a566697a,14,"Shrimp, Pork & Chives Dumplings (10 pcs)",b0118,13.99,no matching parsed item
+83b9a566697a,15,Selection of Dumplings,b0123,13.99,no matching parsed item
+83b9a566697a,16,Hot & Sour Soup Dumplings,b0129,13.99,no matching parsed item
+83b9a566697a,17,Spicy Chili Dumplings,b0136,13.99,no matching parsed item
+83b9a566697a,18,Cantonese Pork Wonton with Chili Oil (6 pcs),b0143,7.99,no matching parsed item
+83b9a566697a,19,Beef & Ciltrano Paratha,b0148,11.99,no matching parsed item
+83b9a566697a,20,Gyoza 10 pcs,b0153,13.99,no matching parsed item
+83b9a566697a,21,Cucumber Salad,b0162,9.99,no matching parsed item
+83b9a566697a,22,Bean Sprouts & Gluten Salad,b0167,9.99,no matching parsed item
+83b9a566697a,23,Bean Curd With Preserved Eggs,b0172,9.99,no matching parsed item
+83b9a566697a,24,Roasted Green Chili with Preserved Eggs,b0177,10.99,no matching parsed item
+83b9a566697a,25,Pig Ears In Spicy Chili Oil,b0182,13.99,no matching parsed item
+83b9a566697a,26,Spicy Chili Oil with Beef Tendon,b0187,13.99,no matching parsed item
+83b9a566697a,27,Shabu-Shabu Beef Tripe,b0192,13.99,no matching parsed item
+83b9a566697a,28,Shabu-Shabu Thin Sheets of Dried Bean Curd,b0197,9.99,no matching parsed item
+83b9a566697a,29,Shabu-Shabu Cabbage,b0202,9.99,no matching parsed item
+83b9a566697a,30,Egg Drop Soup,b0209,3.50,no matching parsed item
+83b9a566697a,30,Egg Drop Soup,b0209,6.99,no matching parsed item
+83b9a566697a,31,Hot & Sour Soup,b0215,3.50,no matching parsed item
+83b9a566697a,31,Hot & Sour Soup,b0215,6.99,no matching parsed item
+83b9a566697a,32,WonTon Soup,b0221,3.50,no matching parsed item
+83b9a566697a,32,WonTon Soup,b0221,6.99,no matching parsed item
+83b9a566697a,33,House Fried Rice,b0227,13.99,no matching parsed item
+83b9a566697a,34,Shrimp Fried Rice,b0233,12.99,no matching parsed item
+83b9a566697a,35,Chicken Fried Rice,b0238,12.99,no matching parsed item
+83b9a566697a,36,Beef Fried Rice,b0243,12.99,no matching parsed item
+83b9a566697a,37,Pork Fried Rice,b0248,12.99,no matching parsed item
+83b9a566697a,38,Vegetables Fried Rice,b0253,11.99,no matching parsed item
+83b9a566697a,39,White Rice,b0258,1.00,no matching parsed item
+83b9a566697a,40,Fried Rice,b0263,1.50,no matching parsed item
+83b9a566697a,41,“Biang-Biang”Spicy Hand-Made Noodles (Vegetarian),b0270,12.99,no matching parsed item
+83b9a566697a,42,Highly-recommended Hand-made Noodles,b0275,15.49,no matching parsed item
+83b9a566697a,43,Stir Fried Hand-made Noodles with Cumin Marinated Beef,b0282,15.49,no matching parsed item
+83b9a566697a,44,Stir Fried Hand-made Noodles with Cumin Marinated Lamb,b0287,16.49,no matching parsed item
+83b9a566697a,45,Stir Fried Hand-made Noodles with Fried-Eggs,b0292,15.49,no matching parsed item
+83b9a566697a,46,Spicy Chili Oil cook with Hand-made Noodles,b0297,14.99,no matching parsed item
+83b9a566697a,47,Cumin Marinated Beef with Biang-Biang Noodles,b0302,15.49,no matching parsed item
+83b9a566697a,48,Cumin Marinated Lamb with Biang Biang Noodles,b0307,16.49,no matching parsed item
+83b9a566697a,49,Spicy Hot Oil Seared Stewed Pork Hand-Made Noodles,b0312,15.49,no matching parsed item
+83b9a566697a,50,Mount Qi Noodles with Minced Meat,b0317,14.99,no matching parsed item
+83b9a566697a,51,Beef Brisket with Hand-made Noodles in Soup,b0323,15.49,no matching parsed item
+83b9a566697a,52,Classic Hand-made Beef Noodles in Soup,b0329,15.49,no matching parsed item
+83b9a566697a,53,Braised Lamb with Hand-made Noodles,b0333,16.49,no matching parsed item
+83b9a566697a,54,Hand-made Noodles With Tomato & Egg Sauce,b0338,14.99,no matching parsed item
+83b9a566697a,55,Spicy Chili Oil cook with Hand-made Noodles and Tomato & Egg Sauce),b0343,15.49,no matching parsed item
+83b9a566697a,56,Braised Beef Tripe in Noodle Soup,b0346,15.49,no matching parsed item
+83b9a566697a,57,Traditional Zha-Jiang Hand-made Noodles,b0352,14.99,no matching parsed item
+83b9a566697a,58,Stir Fried Hand-made Noodles with Beef Tripe,b0358,16.49,no matching parsed item
+83b9a566697a,59,Hand-made Noodles With Pork Intestines,b0361,15.49,no matching parsed item
+83b9a566697a,60,Dip-In-The-Sauce Hand-made Broad Noodle,b0366,16.49,no matching parsed item
+83b9a566697a,61,"House Stir-Fried Noodles with Chicken, Beef & Shrimp",b0371,13.99,no matching parsed item
+83b9a566697a,62,Stir-fried LoMein,b0376,12.99,no matching parsed item
+83b9a566697a,63,Stir-fried LoMein with Vegetables,b0384,11.99,no matching parsed item
+83b9a566697a,64,"House Stir-Fried Udon Noodles with Chicken, Beef and Shrimp",b0389,13.99,no matching parsed item
+83b9a566697a,65,Stir-fried Udon Noodles,b0394,12.99,no matching parsed item
+83b9a566697a,66,Stir-fried Udon noodles with Vegetables,b0401,11.99,no matching parsed item
+83b9a566697a,67,Singapore Stir-Fried Rice Noodles (Curry),b0406,13.99,no matching parsed item
+83b9a566697a,68,Classic Stewed Pork with Hand-made Flatbread,b0414,6.99,no matching parsed item
+83b9a566697a,69,Spicy Cumin Beef with Hand-made Flatbread,b0419,7.99,no matching parsed item
+83b9a566697a,70,Spicy Cumin Lamb with Hand-made Flatbread,b0424,8.49,no matching parsed item
+83b9a566697a,71,Minced Pork (Spicy & Sour) with Hand-Made Flatbread,b0429,8.49,no matching parsed item
+83b9a566697a,72,Traditional Liang Pi ”Cold Noodles”,b0434,7.99,no matching parsed item
+83b9a566697a,73,Liang Pi ”Cold Noodles” With Sesame Sauce,b0439,8.59,no matching parsed item
+83b9a566697a,74,Stir-Fried Liang Pi “Cold Noodles”,b0444,12.99,no matching parsed item
+83b9a566697a,75,"Beef Stir-Fried Liang Pi ""Cold Noodles""",b0449,15.99,no matching parsed item
+83b9a566697a,76,Lamb Soup with Hand-made Flatbread,b0454,16.59,no matching parsed item
+83b9a566697a,77,Beef Soup with Hand-made Flatbread,b0459,15.99,no matching parsed item
+83b9a566697a,78,Stir-Fried Beef with Hand-made Flatbread,b0464,16.59,no matching parsed item
+83b9a566697a,79,Stir-Fried Lamb with Hand-made Flatbread,b0469,16.59,no matching parsed item
+83b9a566697a,80,Laoshan Hot & Spicy Rice Noodles,b0474,12.99,no matching parsed item
+83b9a566697a,80,Laoshan Hot & Spicy Rice Noodles,b0474,15.99,no matching parsed item
+83b9a566697a,81,Handmade Shell Shape Noodles with Egg and Vegetables,b0482,15.99,no matching parsed item
+83b9a566697a,82,Hula Hot Soup with Pepper with Fried Dough Sticks,b0487,12.99,no matching parsed item
+83b9a566697a,83,Sauteed Spicy Chicken (Bone In) with Hand Pulled Noodles,b0494,15.99,no matching parsed item
+83b9a566697a,83,Sauteed Spicy Chicken (Bone In) with Hand Pulled Noodles,b0494,27.99,no matching parsed item
+83b9a566697a,84,Hainanese Chicken with Rice,b0500,14.99,no matching parsed item
+83b9a566697a,85,Crispy Salted Chicken,b0505,14.99,no matching parsed item
+83b9a566697a,86,General Tso’s Chicken,b0510,14.99,no matching parsed item
+83b9a566697a,87,Crispy Spicy Chicken,b0515,14.99,no matching parsed item
+83b9a566697a,88,Dry-Fried Chicken (Bone In),b0520,14.99,no matching parsed item
+83b9a566697a,89,Chicken & Broccoli,b0525,14.99,no matching parsed item
+83b9a566697a,90,Sesame Chicken,b0530,14.99,no matching parsed item
+83b9a566697a,91,Kung Pao Chicken,b0535,14.99,no matching parsed item
+83b9a566697a,92,Sweet & Sour Chicken,b0540,14.99,no matching parsed item
+83b9a566697a,93,Orange Chicken,b0545,14.99,no matching parsed item
+83b9a566697a,94,Chicken & Cashew Nuts,b0550,14.99,no matching parsed item
+83b9a566697a,95,Chicken with Mixed Vegetables,b0555,14.99,no matching parsed item
+83b9a566697a,96,Teriyaki Chicken,b0560,14.99,no matching parsed item
+83b9a566697a,97,Stir-fried Spicy Pork With Flatbread Pieces,b0567,14.99,no matching parsed item
+83b9a566697a,98,Twice Cooked Pork,b0572,14.99,no matching parsed item
+83b9a566697a,99,Stir-fried Spicy Pig Intestines With Flatbread Pieces,b0577,15.99,no matching parsed item
+83b9a566697a,100,Dry-Fried Pig Intestine,b0582,15.99,no matching parsed item
+83b9a566697a,101,Stir-fried Shredded Pork With Garlic Sauce,b0587,13.99,no matching parsed item
+83b9a566697a,102,Stir-fried Chives with Shredded Pork & Smoked Bean Curd,b0592,14.99,no matching parsed item
+83b9a566697a,103,Stir-fried Spicy Cumin Beef,b0599,16.99,no matching parsed item
+83b9a566697a,104,Stir-fried Spicy Cumin Lamb,b0604,16.99,no matching parsed item
+83b9a566697a,105,Stir-Fried Sliced Beef With Scallion,b0609,16.99,no matching parsed item
+83b9a566697a,106,Stir-Fried Sliced Lamb With Scallion,b0614,16.99,no matching parsed item
+83b9a566697a,107,Stew Beef Brisket with Potatoes,b0619,16.99,no matching parsed item
+83b9a566697a,108,Stir-fried Beef Brisket with Ma Po Bean Curd,b0624,16.99,no matching parsed item
+83b9a566697a,109,Sliced Beef in Chili Oil,b0629,17.99,no matching parsed item
+83b9a566697a,110,Teriyaki Beef,b0634,15.99,no matching parsed item
+83b9a566697a,111,Beef & Broccoli,b0639,15.99,no matching parsed item
+83b9a566697a,112,Pepper Steak,b0644,15.99,no matching parsed item
+83b9a566697a,113,Mongolian Beef,b0649,15.99,no matching parsed item
+83b9a566697a,114,Kung Pao Beef,b0654,15.99,no matching parsed item
+83b9a566697a,115,Spicy Pepper Head On Shrimp Stir-fried with Flatbread Pieces,b0661,24.99,no matching parsed item
+83b9a566697a,116,Dry-Fried Shrimp,b0666,18.99,no matching parsed item
+83b9a566697a,117,Salt & Pepper Shrimp,b0671,16.99,no matching parsed item
+83b9a566697a,118,Shrimp With Mixed Vegetables,b0676,16.99,no matching parsed item
+83b9a566697a,119,Sweet & Sour Shrimp,b0681,16.99,no matching parsed item
+83b9a566697a,120,Fried Fish Fillet with Vegetables in Chili Sauce,b0686,22.99,no matching parsed item
+83b9a566697a,121,Sauerkraut Fish,b0691,22.99,no matching parsed item
+83b9a566697a,122,Sweet & Sour Fish Fillet,b0696,22.99,no matching parsed item
+83b9a566697a,123,Sichuanese Spicy Hot Pot,b0701,27.99,no matching parsed item
+83b9a566697a,124,Broccoli With Chopped Garlic,b0708,12.99,no matching parsed item
+83b9a566697a,125,Light Sauteed Greens Bok Choy,b0713,12.99,no matching parsed item
+83b9a566697a,126,Spicy Sauteed Cabbage,b0718,12.99,no matching parsed item
+83b9a566697a,127,Dry Fried Green Beans,b0723,12.99,no matching parsed item
+83b9a566697a,128,Stir-fried Green Beans with Eggplant,b0728,12.99,no matching parsed item
+83b9a566697a,129,Fresh Three Flavor,b0733,12.99,no matching parsed item
+83b9a566697a,130,Eggplant With Garlic Sauce,b0739,12.99,no matching parsed item
+83b9a566697a,131,Shredded Potatoes With Vinegar Sauce,b0744,12.99,no matching parsed item
+83b9a566697a,132,MaPo Bean Curd,b0749,12.99,no matching parsed item
+83b9a566697a,133,Eggplant in Garlic Sauce,b0762,11.49,no matching parsed item
+83b9a566697a,134,Dried Sautéed Green Been,b0767,11.49,no matching parsed item
+83b9a566697a,135,Chicken & Broccoli,b0772,12.25,no matching parsed item
+83b9a566697a,136,Sweet & Sour Chicken,b0777,12.25,no matching parsed item
+83b9a566697a,137,Sesame Chicken,b0782,12.25,no matching parsed item
+83b9a566697a,138,General Tso's Chicken,b0787,12.25,no matching parsed item
+83b9a566697a,139,Kung Pao Chicken,b0792,12.25,no matching parsed item
+83b9a566697a,140,Chicken with Mixed Vegetables,b0797,12.25,no matching parsed item
+83b9a566697a,141,Teriyaki Chicken,b0802,12.25,no matching parsed item
+83b9a566697a,142,Beef & Broccoli,b0807,12.95,no matching parsed item
+83b9a566697a,143,Pepper Steak,b0812,12.95,no matching parsed item
+83b9a566697a,144,Kung Pao Beef,b0817,12.95,no matching parsed item
+83b9a566697a,145,Teriyaki Beef,b0822,12.95,no matching parsed item
+83b9a566697a,146,Shrimp & Mixed Vegetables,b0827,12.95,no matching parsed item
+83b9a566697a,147,Sweet & Sour Shrimp,b0832,14.95,no matching parsed item
+83b9a566697a,148,House Fried Rice,b0837,12.25,no matching parsed item
+83b9a566697a,149,Chicken Fried Rice,b0843,11.49,no matching parsed item
+83b9a566697a,150,Beef Fried Rice,b0848,11.75,no matching parsed item
+83b9a566697a,151,Shrimp Fried Rice,b0853,11.75,no matching parsed item
+83b9a566697a,152,House Lo Mein,b0858,12.25,no matching parsed item
+83b9a566697a,153,Chicken Lo Mein,b0863,11.75,no matching parsed item
+83b9a566697a,154,Beef Lo Mein,b0868,11.99,no matching parsed item
+83b9a566697a,155,Shrimp Lo Mein,b0873,11.99,no matching parsed item
+83b9a566697a,156,Coca-Cola,b0880,2.50,no matching parsed item
+83b9a566697a,157,Diet Coke,b0885,2.50,no matching parsed item
+83b9a566697a,158,Sprite,b0890,2.50,no matching parsed item
+83b9a566697a,159,Dr. Pepper,b0895,2.50,no matching parsed item
+83b9a566697a,160,Root Beer,b0900,2.50,no matching parsed item
+83b9a566697a,161,Sunkist Orange Soda,b0905,2.50,no matching parsed item
+83b9a566697a,162,Lemonade,b0910,2.50,no matching parsed item
+83b9a566697a,163,Wang Lao Kat Herbal Tea – Sweet,b0915,3.00,no matching parsed item
+83b9a566697a,164,Ice Peak Orange Soda,b0920,3.50,no matching parsed item
+83b9a566697a,165,Coconut Juice,b0925,3.50,no matching parsed item
+83b9a566697a,166,Sour Plum Drink,b0930,3.99,no matching parsed item
+83b9a566697a,166,Sour Plum Drink,b0930,11.99,no matching parsed item
+83b9a566697a,167,Fruit Tea (Cup),b0936,4.80,no matching parsed item
+83b9a566697a,168,Iced Tea,b0942,2.50,no matching parsed item
+884e24041234,20,Half Triple Avocado & Eggs Sandwich,b0139,10.20,no matching parsed item
+884e24041234,23,Turkey & Cheese Croissant,b0151,9.60,no matching parsed item
+884e24041234,24,Chicken Salad & Pecan Croissant,b0155,14.40,no matching parsed item
+884e24041234,30,Spinach & Ricotta Cheese Empanada,b0190,9.00,no matching parsed item
+884e24041234,39,Causa(AVAILABLE FRIDAY & SATURDAY ONLY),b0219,15.00,no matching parsed item
+888bcb3d80af,0,Turkish Baklava,b0019,7.90,validation: price_not_grounded
+9338a31005b5,2,Edamame,b0038,6.00,amount absent on matched rows
+9338a31005b5,83,Tuna (Maguro)*,b0319,4.50,matched item without parsed price
+9338a31005b5,83,Tuna (Maguro)*,b0319,13.00,matched item without parsed price
+9338a31005b5,84,Bluefin Tuna (Hon Maguro)*,b0322,5.00,matched item without parsed price
+9338a31005b5,84,Bluefin Tuna (Hon Maguro)*,b0322,15.00,matched item without parsed price
+9338a31005b5,85,Fatty Tuna (O Toro)*,b0325,9.50,matched item without parsed price
+9338a31005b5,85,Fatty Tuna (O Toro)*,b0325,26.00,matched item without parsed price
+9338a31005b5,86,Salmon (Sake)*,b0328,4.00,matched item without parsed price
+9338a31005b5,86,Salmon (Sake)*,b0328,12.00,matched item without parsed price
+9338a31005b5,87,Fatty Salmon (Sake Toro)*,b0331,5.00,matched item without parsed price
+9338a31005b5,87,Fatty Salmon (Sake Toro)*,b0331,15.00,matched item without parsed price
+9338a31005b5,88,Albacore (White Tuna)*,b0334,3.00,matched item without parsed price
+9338a31005b5,88,Albacore (White Tuna)*,b0334,9.00,matched item without parsed price
+9338a31005b5,89,Escolar*,b0337,3.00,matched item without parsed price
+9338a31005b5,89,Escolar*,b0337,9.00,matched item without parsed price
+9338a31005b5,90,Red Snapper (Madai)*,b0340,4.00,matched item without parsed price
+9338a31005b5,90,Red Snapper (Madai)*,b0340,11.00,matched item without parsed price
+9338a31005b5,91,Yellowtail (Hamachi)*,b0343,4.00,matched item without parsed price
+9338a31005b5,91,Yellowtail (Hamachi)*,b0343,12.00,matched item without parsed price
+9338a31005b5,92,Fatty Yellowtail (Hamachi Toro)*,b0346,5.00,matched item without parsed price
+9338a31005b5,92,Fatty Yellowtail (Hamachi Toro)*,b0346,15.00,matched item without parsed price
+9338a31005b5,93,Flounder (Hirame)*,b0349,3.00,matched item without parsed price
+9338a31005b5,93,Flounder (Hirame)*,b0349,9.00,matched item without parsed price
+9338a31005b5,94,Crab (Kani),b0352,2.00,matched item without parsed price
+9338a31005b5,94,Crab (Kani),b0352,6.00,matched item without parsed price
+9338a31005b5,95,Shrimp (Ebi),b0355,3.00,matched item without parsed price
+9338a31005b5,95,Shrimp (Ebi),b0355,9.00,matched item without parsed price
+9338a31005b5,96,Sweet Shrimp (Ama Ebi)*,b0358,6.00,matched item without parsed price
+9338a31005b5,96,Sweet Shrimp (Ama Ebi)*,b0358,17.00,matched item without parsed price
+9338a31005b5,97,Smoked Salmon,b0361,3.50,matched item without parsed price
+9338a31005b5,97,Smoked Salmon,b0361,10.00,matched item without parsed price
+9338a31005b5,98,Octopus (Tako),b0364,3.00,matched item without parsed price
+9338a31005b5,98,Octopus (Tako),b0364,9.00,matched item without parsed price
+9338a31005b5,99,Squid (Ika)*,b0367,3.00,matched item without parsed price
+9338a31005b5,99,Squid (Ika)*,b0367,9.00,matched item without parsed price
+9338a31005b5,100,Mackerel (Saba)*,b0370,3.00,matched item without parsed price
+9338a31005b5,100,Mackerel (Saba)*,b0370,9.00,matched item without parsed price
+9338a31005b5,101,Sea Bass (Suzuki)*,b0373,3.00,matched item without parsed price
+9338a31005b5,101,Sea Bass (Suzuki)*,b0373,9.00,matched item without parsed price
+9338a31005b5,102,Spanish Mackerel (Aji)*,b0376,5.00,matched item without parsed price
+9338a31005b5,102,Spanish Mackerel (Aji)*,b0376,14.00,matched item without parsed price
+9338a31005b5,103,Sea Urchin (Uni)*,b0379,9.50,matched item without parsed price
+9338a31005b5,103,Sea Urchin (Uni)*,b0379,26.00,matched item without parsed price
+9338a31005b5,104,Freshwater Eel (Unagi),b0382,4.00,matched item without parsed price
+9338a31005b5,104,Freshwater Eel (Unagi),b0382,11.00,matched item without parsed price
+9338a31005b5,105,Sea Eel (Anago),b0385,3.00,matched item without parsed price
+9338a31005b5,105,Sea Eel (Anago),b0385,9.00,matched item without parsed price
+9338a31005b5,106,Surf Clam (Hokki Gai)*,b0388,3.00,matched item without parsed price
+9338a31005b5,106,Surf Clam (Hokki Gai)*,b0388,9.00,matched item without parsed price
+9338a31005b5,107,Scallop (Hotate Gai)*,b0391,3.50,matched item without parsed price
+9338a31005b5,107,Scallop (Hotate Gai)*,b0391,10.00,matched item without parsed price
+9338a31005b5,108,Egg Omelette (Tamago),b0394,3.00,matched item without parsed price
+9338a31005b5,108,Egg Omelette (Tamago),b0394,8.00,matched item without parsed price
+9338a31005b5,109,Smelt Egg (Masago)*,b0397,3.00,matched item without parsed price
+9338a31005b5,109,Smelt Egg (Masago)*,b0397,9.00,matched item without parsed price
+9338a31005b5,110,Salmon Egg (Ikura)*,b0400,4.00,matched item without parsed price
+9338a31005b5,110,Salmon Egg (Ikura)*,b0400,11.00,matched item without parsed price
+9338a31005b5,111,Flying Fish Egg (Tobiko)*,b0403,3.00,matched item without parsed price
+9338a31005b5,111,Flying Fish Egg (Tobiko)*,b0403,9.00,matched item without parsed price
+9338a31005b5,112,Live Scallop*,b0406,9.50,matched item without parsed price
+9338a31005b5,112,Live Scallop*,b0406,26.00,matched item without parsed price
+9338a31005b5,113,Quail Egg (Uzura)*,b0409,2.00,matched item without parsed price
+9338a31005b5,113,Quail Egg (Uzura)*,b0409,6.00,matched item without parsed price
+9338a31005b5,118,Regular,b0434,45.00,no matching parsed item
+9338a31005b5,121,Deluxe,b0445,75.00,no matching parsed item
+9338a31005b5,151,Family Boat,b0615,130.00,no matching parsed item
+9338a31005b5,152,Heavenly Roll*,b0629,19.50,no matching parsed item
+9d03d5eb5c01,0,Each additional item,b0049,0.75,no matching parsed item
+9d03d5eb5c01,1,Noe Taco,b0050,3.50,no matching parsed item
+9d03d5eb5c01,2,Hugo Taco,b0052,3.50,no matching parsed item
+9d03d5eb5c01,3,Jimena Taco,b0054,3.50,no matching parsed item
+9d03d5eb5c01,4,Moni Taco,b0056,3.50,no matching parsed item
+9d03d5eb5c01,5,Margarita Taco,b0058,3.50,no matching parsed item
+9d03d5eb5c01,6,JC Taco,b0060,3.50,no matching parsed item
+9d03d5eb5c01,7,Eduardo Taco,b0063,3.75,no matching parsed item
+9d03d5eb5c01,8,Diego Taco,b0066,4.75,no matching parsed item
+9d03d5eb5c01,9,Monse Taco,b0069,4.00,no matching parsed item
+9d03d5eb5c01,10,Kika Taco,b0072,4.75,no matching parsed item
+9d03d5eb5c01,11,Dynomite Taco,b0075,15.00,no matching parsed item
+9d03d5eb5c01,12,Cafe de Olla,b0079,4.25,no matching parsed item
+9d03d5eb5c01,13,Jugo de Naranja,b0081,4.25,no matching parsed item
+9d03d5eb5c01,14,Jugo de Pina,b0083,4.25,no matching parsed item
+9d03d5eb5c01,15,Morning Margarita,b0085,8.00,no matching parsed item
+9d03d5eb5c01,16,Crudos Mimosa,b0087,6.00,no matching parsed item
+9d03d5eb5c01,17,Cafe Espanol,b0089,6.50,no matching parsed item
+9d03d5eb5c01,18,Cafe Con Leche,b0092,4.75,no matching parsed item
+9d03d5eb5c01,19,Jugo de Tomate,b0094,4.25,no matching parsed item
+9d03d5eb5c01,20,Jugo de Arandano,b0096,4.25,no matching parsed item
+9d03d5eb5c01,21,Tequila Maria,b0098,6.00,no matching parsed item
+9d03d5eb5c01,22,Refrescos Mexicanos,b0100,4.00,no matching parsed item
+9d03d5eb5c01,23,Cafe Mexicano,b0102,6.50,no matching parsed item
+9d03d5eb5c01,24,Chilaquiles Rojos or Verdes,b0109,13.00,no matching parsed item
+9d03d5eb5c01,25,Huevos Rancheros,b0112,11.00,no matching parsed item
+9d03d5eb5c01,26,Huevos a la Mexicana,b0115,12.00,no matching parsed item
+9d03d5eb5c01,27,Huevos de Gato Negro,b0118,15.00,no matching parsed item
+9d03d5eb5c01,28,Huevos Motuleños,b0122,14.00,no matching parsed item
+9d03d5eb5c01,29,Huevos Revueltos,b0126,12.00,no matching parsed item
+9d03d5eb5c01,30,Tacos al Pastor,b0138,13.00,no matching parsed item
+9d03d5eb5c01,31,Chicken Quesadilla,b0141,13.00,no matching parsed item
+9d03d5eb5c01,32,Tacos de Alambre de Pollo,b0144,14.00,no matching parsed item
+9d03d5eb5c01,33,Buñuelos de Coliflor,b0147,12.00,no matching parsed item
+9d03d5eb5c01,34,Burros Norteños,b0150,10.00,no matching parsed item
+9d03d5eb5c01,35,Enchiladas de Mariscos,b0153,15.00,no matching parsed item
+9d03d5eb5c01,36,Gringas de Queso Verde,b0156,13.00,no matching parsed item
+9d03d5eb5c01,37,Plato de Enchilada,b0159,12.00,no matching parsed item
+9d03d5eb5c01,38,Chile Relleno,b0162,13.00,no matching parsed item
+9d03d5eb5c01,39,Enchiladas de Espinacas,b0165,13.00,no matching parsed item
+9d03d5eb5c01,40,Tacos de Camaron,b0168,14.00,no matching parsed item
+9d03d5eb5c01,41,Cochinita Pibil,b0171,11.00,no matching parsed item
+9d03d5eb5c01,42,Memelas de Pollo Poblanas,b0174,15.00,no matching parsed item
+9d03d5eb5c01,43,Tacos de Gato Negro,b0177,16.00,no matching parsed item
+9d03d5eb5c01,44,Ensalada de Espinacas y Pollo,b0180,13.00,no matching parsed item
+9d03d5eb5c01,45,Pork Pastor Cubano Sandwich,b0183,14.00,no matching parsed item
+9d03d5eb5c01,46,Cochinita Pibil,b0185,13.00,no matching parsed item
+9d03d5eb5c01,47,Homemade Guacamole,b0192,9.00,no matching parsed item
+9d03d5eb5c01,48,Buñuelos de Coliflor,b0196,14.00,no matching parsed item
+9d03d5eb5c01,49,Par de Sopes,b0199,11.00,no matching parsed item
+9d03d5eb5c01,49,Par de Sopes,b0199,14.00,no matching parsed item
+9d03d5eb5c01,49,Par de Sopes,b0199,15.00,no matching parsed item
+9d03d5eb5c01,50,Taquitos de Carrito,b0203,13.00,no matching parsed item
+9d03d5eb5c01,50,Taquitos de Carrito,b0203,14.00,no matching parsed item
+9d03d5eb5c01,50,Taquitos de Carrito,b0203,15.00,no matching parsed item
+9d03d5eb5c01,51,Ceviche,b0207,14.00,no matching parsed item
+9d03d5eb5c01,52,Cigarros de Puerco,b0210,12.00,no matching parsed item
+9d03d5eb5c01,53,Ceviche Campechano,b0213,15.00,no matching parsed item
+9d03d5eb5c01,54,Queso Flameado,b0216,13.00,no matching parsed item
+9d03d5eb5c01,54,Queso Flameado,b0216,15.00,no matching parsed item
+9d03d5eb5c01,55,Nachos Compuestos,b0220,11.00,no matching parsed item
+9d03d5eb5c01,55,Nachos Compuestos,b0220,12.00,no matching parsed item
+9d03d5eb5c01,55,Nachos Compuestos,b0220,15.00,no matching parsed item
+9d03d5eb5c01,55,Nachos Compuestos,b0220,16.00,no matching parsed item
+9d03d5eb5c01,56,Quesadillas,b0224,11.00,no matching parsed item
+9d03d5eb5c01,56,Quesadillas,b0224,12.00,no matching parsed item
+9d03d5eb5c01,56,Quesadillas,b0224,14.00,no matching parsed item
+9d03d5eb5c01,56,Quesadillas,b0224,15.00,no matching parsed item
+9d03d5eb5c01,57,Ensalada de Espinacas con Mango,b0229,11.00,no matching parsed item
+9d03d5eb5c01,57,Ensalada de Espinacas con Mango,b0229,15.00,no matching parsed item
+9d03d5eb5c01,57,Ensalada de Espinacas con Mango,b0229,18.00,no matching parsed item
+9d03d5eb5c01,58,Ensalada Caesar,b0233,10.00,no matching parsed item
+9d03d5eb5c01,58,Ensalada Caesar,b0233,14.00,no matching parsed item
+9d03d5eb5c01,58,Ensalada Caesar,b0233,16.00,no matching parsed item
+9d03d5eb5c01,59,Caldo Tlalpeño,b0238,10.00,no matching parsed item
+9d03d5eb5c01,60,Sopa Azteca,b0241,10.00,no matching parsed item
+9d03d5eb5c01,61,Sopa del Dia,b0244,10.00,no matching parsed item
+9d03d5eb5c01,62,Mariscada,b0247,16.00,no matching parsed item
+9d03d5eb5c01,63,Tacos de Pescado,b0252,18.00,no matching parsed item
+9d03d5eb5c01,64,Burro Norteño,b0255,12.00,no matching parsed item
+9d03d5eb5c01,65,Tacos Puritito Monterrey,b0258,13.00,no matching parsed item
+9d03d5eb5c01,66,Tostadas Revolver,b0261,12.00,no matching parsed item
+9d03d5eb5c01,67,Flautas Maya,b0264,15.00,no matching parsed item
+9d03d5eb5c01,68,Mancha Manteles,b0269,21.00,no matching parsed item
+9d03d5eb5c01,69,Mole Blanco,b0274,21.00,no matching parsed item
+9d03d5eb5c01,70,Mole Poblano,b0279,21.00,no matching parsed item
+9d03d5eb5c01,72,Fajitas de Pollo,b0290,19.00,no matching parsed item
+9d03d5eb5c01,72,Fajitas de Pollo,b0290,35.00,no matching parsed item
+9d03d5eb5c01,73,Carne Pibil,b0293,19.00,no matching parsed item
+9d03d5eb5c01,74,Chile en Nogada,b0296,19.00,no matching parsed item
+9d03d5eb5c01,75,Chiles Rellenos,b0299,17.00,no matching parsed item
+9d03d5eb5c01,76,Filete de Res en Salsa de Rosas,b0302,21.00,no matching parsed item
+9d03d5eb5c01,77,Fajitas de Res,b0305,20.00,no matching parsed item
+9d03d5eb5c01,77,Fajitas de Res,b0305,39.00,no matching parsed item
+9d03d5eb5c01,78,Molcajete for Two,b0308,38.00,no matching parsed item
+9d03d5eb5c01,79,Banderas,b0315,14.00,no matching parsed item
+9d03d5eb5c01,80,Verdes,b0318,13.00,no matching parsed item
+9d03d5eb5c01,81,Suizas Tradicionales,b0321,14.00,no matching parsed item
+9d03d5eb5c01,82,Rancheras,b0324,13.00,no matching parsed item
+9d03d5eb5c01,83,Chipotle,b0327,15.00,no matching parsed item
+9d03d5eb5c01,84,Diablas,b0330,15.00,no matching parsed item
+9d03d5eb5c01,85,Platon de Enchiladas de Mole,b0333,17.00,no matching parsed item
+9d03d5eb5c01,85,Platon de Enchiladas de Mole,b0333,24.00,no matching parsed item
+9d03d5eb5c01,85,Platon de Enchiladas de Mole,b0333,30.00,no matching parsed item
+9d03d5eb5c01,86,Salsa al Tequila,b0339,21.00,no matching parsed item
+9d03d5eb5c01,87,Plato Empapelado,b0342,21.00,no matching parsed item
+9d03d5eb5c01,88,Salsa a la Diabla,b0345,21.00,no matching parsed item
+9d03d5eb5c01,89,Camarones Adobados,b0348,19.00,no matching parsed item
+9d03d5eb5c01,90,Milanesa de Pescado,b0351,21.00,no matching parsed item
+9d03d5eb5c01,91,Chile Relleno Governador,b0354,21.00,no matching parsed item
+9d03d5eb5c01,92,Nieve con Mole,b0358,9.00,no matching parsed item
+9d03d5eb5c01,93,Crepas de Limon con Salsa de Zarzamora,b0361,10.00,no matching parsed item
+9d03d5eb5c01,94,Flan de Cajeta,b0364,9.00,no matching parsed item
+9d03d5eb5c01,95,Pastel de Tres Leches,b0367,12.00,no matching parsed item
+9d03d5eb5c01,96,Pastel de Cuatro Leches,b0370,10.00,no matching parsed item
+9d03d5eb5c01,97,Churros,b0373,10.00,no matching parsed item
+9d2237294f6c,82,Fajita Salad,b0430,14.99,validation: price_not_grounded
+9d2237294f6c,86,Menudo,b0448,8.99,amount absent on matched rows
+ac53714ceacd,0,HIBACHI BURRITO BUNDLE,b0055,39.00,no matching parsed item
+ac53714ceacd,1,Wing Bundle,b0059,39.00,no matching parsed item
+ac53714ceacd,2,California Roll Bundle,b0063,39.00,no matching parsed item
+b78f8c753015,15,Chilled Oysters*,b0104,28.00,no matching parsed item
+c1353635f4df,0,"Bagel Sandwich - Bacon, Egg & Cheese",b0069,11.25,no matching parsed item
+c1353635f4df,1,"Croissant Sandwich - Bacon, Egg & Cheese",b0073,11.85,no matching parsed item
+c1353635f4df,2,"Croissant Sandwich - Sausage, Egg & Cheese",b0077,12.55,no matching parsed item
+c1353635f4df,4,"Biscuit Sandwich - Sausage, Egg & Cheese",b0083,11.85,no matching parsed item
+c1353635f4df,5,"Bagel Sandwich - Sausage, Egg & Cheese",b0086,11.85,no matching parsed item
+c1353635f4df,7,Croissant Sandwich - Egg & Cheese,b0092,9.85,no matching parsed item
+c1353635f4df,11,Pretzel Sandwich - Turkey & Cheese,b0104,11.25,no matching parsed item
+c1353635f4df,13,"Bagel Sandwich - Turkey, Egg & Cheese",b0110,11.25,no matching parsed item
+c1353635f4df,72,Lemonade,b0333,6.85,validation: price_not_grounded
+c1353635f4df,75,Bagel Sandwich - Egg & Cheese,b0346,9.25,no matching parsed item
+c1353635f4df,76,"Bagel Sandwich - Ham, Egg & Cheese",b0349,11.25,no matching parsed item
+c1353635f4df,77,"Biscuit Sandwich - Bacon, Egg & Cheese",b0358,11.25,no matching parsed item
+c1353635f4df,78,Biscuit Sandwich - Egg & Cheese,b0361,9.25,no matching parsed item
+c1353635f4df,79,"Biscuit Sandwich - Ham, Egg & Cheese",b0364,11.25,no matching parsed item
+c1353635f4df,80,"Biscuit Sandwich - Turkey, Egg & Cheese",b0370,11.25,no matching parsed item
+c1353635f4df,81,Croissant Sandwich - Bacon & Cheese,b0373,10.55,no matching parsed item
+c1353635f4df,83,Croissant Sandwich - Ham & Cheese,b0385,10.55,no matching parsed item
+c1353635f4df,84,"Croissant Sandwich - Ham, Egg & Cheese",b0388,11.85,no matching parsed item
+c1353635f4df,85,Croissant Sandwich - Turkey & Cheese,b0394,10.55,no matching parsed item
+c1353635f4df,86,Croissant Sandwich - Turkey Egg & Cheese,b0397,11.85,no matching parsed item
+c1353635f4df,88,Pretzel Sandwich - Ham & Cheese,b0403,11.25,no matching parsed item
+c1353635f4df,89,"Pretzel Sandwich - Ham, Turkey, Bacon & Cheese",b0406,13.85,no matching parsed item
+c1353635f4df,102,Spinach & Feta Pretzel Melt,b0462,10.95,no matching parsed item
+dae1118c1788,0,Cinnamon Swirl Latte,b0050,6.50,no matching parsed item
+dae1118c1788,1,Salted Caramel Latte,b0054,6.50,no matching parsed item
+dae1118c1788,2,Orange Mocha,b0058,7.00,no matching parsed item
+dae1118c1788,3,Honey Butter Latte,b0062,6.50,no matching parsed item
+dae1118c1788,4,Maple Latte,b0066,6.50,no matching parsed item
+dae1118c1788,5,Chai Tea Latte,b0070,6.00,no matching parsed item
+dae1118c1788,6,Butter Coffee,b0074,6.00,no matching parsed item
+dae1118c1788,7,Matcha Latte,b0078,7.00,no matching parsed item
+dae1118c1788,8,Fair Trade Coffee,b0082,4.25,no matching parsed item
+dae1118c1788,9,Nitro Cold Brew,b0086,5.75,no matching parsed item
+dae1118c1788,10,Espresso,b0089,4.00,no matching parsed item
+dae1118c1788,11,Cappuccino,b0092,5.50,no matching parsed item
+dae1118c1788,12,Latte,b0095,5.50,no matching parsed item
+dae1118c1788,13,Mocha,b0098,6.25,no matching parsed item
+dae1118c1788,14,Plant-Based Milk,b0104,0.75,no matching parsed item
+dae1118c1788,15,Iced Tea,b0112,3.50,no matching parsed item
+dae1118c1788,16,Hot Tea,b0116,4.00,no matching parsed item
+dae1118c1788,17,Hot Cocoa,b0119,5.00,no matching parsed item
+dae1118c1788,18,Milk,b0122,4.00,no matching parsed item
+dae1118c1788,19,FOUNTAIN SODA,b0126,3.50,no matching parsed item
+dae1118c1788,20,Tropical Vitality,b0131,7.50,no matching parsed item
+dae1118c1788,21,Scarlet Sunrise,b0135,7.50,no matching parsed item
+dae1118c1788,22,Golden Glow,b0139,7.50,no matching parsed item
+dae1118c1788,23,Tangerine Breeze,b0143,7.50,no matching parsed item
+dae1118c1788,24,Matcha Lemonade,b0147,7.50,no matching parsed item
+dae1118c1788,25,Classic Lemonade,b0152,4.00,no matching parsed item
+dae1118c1788,26,Strawberry Lemonade,b0155,4.00,no matching parsed item
+dae1118c1788,27,Grapefruit,b0158,5.00,no matching parsed item
+dae1118c1788,28,Orange,b0161,5.00,no matching parsed item
+dae1118c1788,29,CRISPY CHICKEN*,b0165,16.49,no matching parsed item
+dae1118c1788,30,TEXAS*,b0169,16.99,no matching parsed item
+dae1118c1788,31,CLASSIC*,b0173,15.49,no matching parsed item
+dae1118c1788,32,STEAK & EGGS*,b0178,19.99,no matching parsed item
+dae1118c1788,33,CHICKEN & PANCAKES,b0182,14.99,no matching parsed item
+dae1118c1788,34,"CHILAQUILES* (GF, V)",b0186,14.49,no matching parsed item
+dae1118c1788,35,EGGS FRANCISCO,b0190,14.99,no matching parsed item
+dae1118c1788,36,AVOCADO TOAST*,b0195,13.99,no matching parsed item
+dae1118c1788,37,"BANANA BERRY OVERNIGHT OATS (GF, VG)",b0199,13.99,no matching parsed item
+dae1118c1788,38,"YOGURT PARFAIT WITH CHAI SPICED CHIA (GF, V)",b0203,13.99,no matching parsed item
+dae1118c1788,39,VEGAN BREAKFAST PLATTER (VG),b0207,15.49,no matching parsed item
+dae1118c1788,40,PARIS TEXAS PLATTER,b0212,14.29,no matching parsed item
+dae1118c1788,41,THE KERBEY LANE COMBO* (GF),b0216,14.49,no matching parsed item
+dae1118c1788,42,"BREAKFAST PLATTER* (V, GF)",b0220,13.49,no matching parsed item
+dae1118c1788,43,BRIOCHE FRENCH TOAST PLATTER* (V),b0224,13.99,no matching parsed item
+dae1118c1788,44,AMERICAN CLASSIC* (GF),b0228,13.49,no matching parsed item
+dae1118c1788,45,"BISCUITS, EGGS, SAUSAGE & GRAVY*",b0232,13.49,no matching parsed item
+dae1118c1788,46,"HILL COUNTRY BREAKFAST TACOS (GF, VG, V)",b0236,5.49,no matching parsed item
+dae1118c1788,46,"HILL COUNTRY BREAKFAST TACOS (GF, VG, V)",b0236,9.99,no matching parsed item
+dae1118c1788,47,"MIGAS (GF, V)",b0240,13.49,no matching parsed item
+dae1118c1788,48,CALIFORNIA (V),b0246,14.49,no matching parsed item
+dae1118c1788,49,DENVER (GF),b0250,14.49,no matching parsed item
+dae1118c1788,50,BAKED POTATO (GF),b0254,14.49,no matching parsed item
+dae1118c1788,51,"HARVEST (V, GF)",b0258,14.49,no matching parsed item
+dae1118c1788,52,CHICKEN VERDE (GF),b0262,14.49,no matching parsed item
+dae1118c1788,53,SIGNATURE PANCAKES,b0266,6.49,no matching parsed item
+dae1118c1788,53,SIGNATURE PANCAKES,b0266,9.99,no matching parsed item
+dae1118c1788,53,SIGNATURE PANCAKES,b0266,10.99,no matching parsed item
+dae1118c1788,54,BRIOCHE FRENCH TOAST (V),b0269,11.49,no matching parsed item
+dae1118c1788,55,"SPECIAL PANCAKE OF THE MONTH: PEANUT BUTTER, BANANA & NUTELLA",b0272,6.99,no matching parsed item
+dae1118c1788,55,"SPECIAL PANCAKE OF THE MONTH: PEANUT BUTTER, BANANA & NUTELLA",b0272,10.99,no matching parsed item
+dae1118c1788,55,"SPECIAL PANCAKE OF THE MONTH: PEANUT BUTTER, BANANA & NUTELLA",b0272,12.49,no matching parsed item
+dae1118c1788,56,PANCAKE FLIGHT,b0275,10.99,no matching parsed item
+dae1118c1788,57,GLUTEN FREE PANCAKES (GF),b0278,6.99,no matching parsed item
+dae1118c1788,57,GLUTEN FREE PANCAKES (GF),b0278,10.99,no matching parsed item
+dae1118c1788,57,GLUTEN FREE PANCAKES (GF),b0278,12.49,no matching parsed item
+dae1118c1788,58,VEGAN PANCAKES (VG),b0280,6.49,no matching parsed item
+dae1118c1788,58,VEGAN PANCAKES (VG),b0280,9.99,no matching parsed item
+dae1118c1788,58,VEGAN PANCAKES (VG),b0280,10.99,no matching parsed item
+dae1118c1788,59,Seasonal Fruit,b0284,4.49,no matching parsed item
+dae1118c1788,60,Seasoned Home Fries,b0287,3.99,no matching parsed item
+dae1118c1788,61,Artisan Toast,b0290,2.99,no matching parsed item
+dae1118c1788,62,Buttery Biscuit,b0293,2.99,no matching parsed item
+dae1118c1788,63,English Muffin,b0296,2.99,no matching parsed item
+dae1118c1788,64,Black Beans,b0299,2.99,no matching parsed item
+dae1118c1788,65,Sweet Potato Medley,b0302,4.49,no matching parsed item
+dae1118c1788,66,Bacon,b0305,4.99,no matching parsed item
+dae1118c1788,67,Sausage,b0308,4.99,no matching parsed item
+dae1118c1788,68,Ham Steak,b0311,4.99,no matching parsed item
+dae1118c1788,69,Turkey or Jalapeno Sausage,b0314,5.49,no matching parsed item
+dae1118c1788,70,Candied Bacon,b0317,3.99,no matching parsed item
+dae1118c1788,70,Candied Bacon,b0317,6.99,no matching parsed item
+dae1118c1788,71,Dr. Praeger's Veggie Patties,b0320,4.99,no matching parsed item
+dae1118c1788,72,Burrata with Roasted Tomato & Pesto,b0324,11.99,no matching parsed item
+dae1118c1788,73,Mini Crab Cakes,b0328,11.99,no matching parsed item
+dae1118c1788,74,Deviled Eggs (GF),b0332,10.49,no matching parsed item
+dae1118c1788,75,Fried Green Tomatoes,b0336,10.99,no matching parsed item
+dae1118c1788,76,Candied Bacon,b0340,6.99,no matching parsed item
+dae1118c1788,77,Red Pepper Hummus,b0344,9.99,no matching parsed item
+dae1118c1788,78,"Tamarind Glazed Brussels (GF, VG)",b0348,9.99,no matching parsed item
+dae1118c1788,79,Parmesan Truffle Fries,b0352,8.99,no matching parsed item
+dae1118c1788,80,"Blistered Shishito Peppers (GF, VG)",b0356,9.99,no matching parsed item
+dae1118c1788,81,"Classic Queso (V, GF)",b0360,7.49,no matching parsed item
+dae1118c1788,81,"Classic Queso (V, GF)",b0360,9.99,no matching parsed item
+dae1118c1788,82,"Kerbey Queso (V, GF)",b0364,10.49,no matching parsed item
+dae1118c1788,83,"Cowboy Queso (V, GF)",b0368,10.49,no matching parsed item
+dae1118c1788,84,"Credo's Cashew Queso (GF, VG)",b0372,9.49,no matching parsed item
+dae1118c1788,84,"Credo's Cashew Queso (GF, VG)",b0372,11.99,no matching parsed item
+dae1118c1788,85,Pesto Glazed Salmon* (GF),b0378,22.99,no matching parsed item
+dae1118c1788,86,Green Chile Mac,b0382,17.49,no matching parsed item
+dae1118c1788,87,Texas Waygu Meatloaf,b0386,17.99,no matching parsed item
+dae1118c1788,88,Harvest Chicken,b0390,17.49,no matching parsed item
+dae1118c1788,90,Steak Frites* (GF),b0396,23.99,no matching parsed item
+dae1118c1788,91,Coconut Curry Salmon (GF),b0400,22.99,no matching parsed item
+dae1118c1788,92,Mediterranean Chicken,b0404,17.99,no matching parsed item
+dae1118c1788,93,Thai Ginger Shrimp (GF),b0410,16.99,no matching parsed item
+dae1118c1788,94,Steak & Power Greens* (GF),b0414,17.49,no matching parsed item
+dae1118c1788,95,Cobb (GF),b0418,16.99,no matching parsed item
+dae1118c1788,96,Nabil's Mid-East Feast,b0422,16.99,no matching parsed item
+dae1118c1788,97,Southwest (GF),b0426,16.99,no matching parsed item
+dae1118c1788,98,Buffalo Chicken,b0432,16.49,no matching parsed item
+dae1118c1788,99,Chicken Pesto Panini,b0436,15.49,no matching parsed item
+dae1118c1788,100,Turkey & Avocado Club,b0440,15.49,no matching parsed item
+dae1118c1788,101,Broccolini (VG),b0444,14.99,no matching parsed item
+dae1118c1788,102,Texas Waygu Smash,b0448,16.49,no matching parsed item
+dae1118c1788,103,Veggie Burger (VG),b0452,15.49,no matching parsed item
+dae1118c1788,104,Spicy Chicken Tortilla Soup,b0457,6.49,no matching parsed item
+dae1118c1788,104,Spicy Chicken Tortilla Soup,b0457,8.49,no matching parsed item
+dae1118c1788,105,House Salad,b0460,6.49,no matching parsed item
+dae1118c1788,106,Whipped Garlic Potatoes,b0463,3.99,no matching parsed item
+dae1118c1788,107,Grilled Broccolini,b0466,5.49,no matching parsed item
+dae1118c1788,108,Sweet Potato Medley,b0469,4.49,no matching parsed item
+dae1118c1788,109,Steamed Spinach,b0472,4.49,no matching parsed item
+dae1118c1788,110,Tamarind Glazed Brussels,b0475,5.49,no matching parsed item
+dae1118c1788,111,Sweet Potato Fries,b0478,4.99,no matching parsed item
+dae1118c1788,112,French Fries,b0481,3.99,no matching parsed item
+dae1118c1788,113,Watermelon Splash,b0486,12.00,no matching parsed item
+dae1118c1788,114,Blueberry Mojito,b0490,11.00,no matching parsed item
+dae1118c1788,115,Bourbon Smash,b0494,12.00,no matching parsed item
+dae1118c1788,116,Spiked Hibiscus,b0498,10.00,no matching parsed item
+dae1118c1788,117,Spicy Pineapple Margarita,b0502,12.00,no matching parsed item
+dae1118c1788,118,La Granada,b0506,12.00,no matching parsed item
+dae1118c1788,119,Hand Shaken Margarita,b0510,10.00,no matching parsed item
+dae1118c1788,120,Old Fashioned,b0514,11.00,no matching parsed item
+dae1118c1788,121,Aperol Spritz,b0518,12.00,no matching parsed item
+dae1118c1788,122,Flatliner,b0522,12.00,no matching parsed item
+dae1118c1788,123,Matcha Gin Sour,b0527,12.00,no matching parsed item
+dae1118c1788,124,Holy Moly,b0531,12.00,no matching parsed item
+dae1118c1788,125,Chai-tini,b0535,12.00,no matching parsed item
+dae1118c1788,126,Espresso Martini,b0539,12.00,no matching parsed item
+dae1118c1788,127,Bloody Mary,b0543,9.50,no matching parsed item
+dae1118c1788,128,Michelada,b0547,7.00,no matching parsed item
+dae1118c1788,129,Live Oak Hefeweizen,b0577,7.00,no matching parsed item
+dae1118c1788,130,Firemans #4,b0577,7.00,no matching parsed item
+dae1118c1788,131,Big Bark,b0577,7.00,no matching parsed item
+dae1118c1788,132,512 IPA,b0577,7.00,no matching parsed item
+dae1118c1788,133,McConauhaze,b0578,7.00,no matching parsed item
+dae1118c1788,134,Native Texan,b0578,7.00,no matching parsed item
+dae1118c1788,135,Dos Equis,b0583,5.00,no matching parsed item
+dae1118c1788,136,Miller Lite,b0583,5.00,no matching parsed item
+dae1118c1788,137,Happy Day Brewing Non-Alcoholic,b0584,5.00,no matching parsed item
+dae1118c1788,138,Jr. Breakfast Platter,b0590,6.49,no matching parsed item
+dae1118c1788,139,Pancakes,b0594,3.99,no matching parsed item
+dae1118c1788,140,Crispy Chicken Tenders,b0600,6.49,no matching parsed item
+dae1118c1788,141,Mac & Cheese,b0604,6.49,no matching parsed item
+dae1118c1788,142,Kids Quesadilla,b0608,6.49,no matching parsed item
+dae1118c1788,143,Kids Cheeseburger,b0612,6.49,no matching parsed item
+dae1118c1788,144,Grilled Cheese,b0616,6.49,no matching parsed item
+dae1118c1788,145,Jr. Milk,b0620,1.50,no matching parsed item
+dae1118c1788,146,Jr. Soda,b0623,1.50,no matching parsed item
+dae1118c1788,147,Jr. Hot Chocolate,b0626,1.50,no matching parsed item
+dae1118c1788,148,Juice,b0629,1.50,no matching parsed item
+dc55a13f2101,0,Chicken Egg Roll (2),b0049,4.45,no matching parsed item
+dc55a13f2101,1,Veggie Spring Roll (2),b0054,4.45,no matching parsed item
+dc55a13f2101,2,Shrimp Roll (2),b0059,6.25,no matching parsed item
+dc55a13f2101,3,Edamame,b0064,6.45,no matching parsed item
+dc55a13f2101,4,Crab Rangoon (6),b0069,6.45,no matching parsed item
+dc55a13f2101,5,BBQ Pork Ribs (4),b0074,9.95,no matching parsed item
+dc55a13f2101,6,Chicken Wings (6),b0079,9.95,no matching parsed item
+dc55a13f2101,7,Pan Fried Dumpling (8),b0084,8.95,no matching parsed item
+dc55a13f2101,8,Steamed Dumpling (8),b0089,8.95,no matching parsed item
+dc55a13f2101,9,Lettuce Wraps,b0094,10.95,no matching parsed item
+dc55a13f2101,10,Hot Sour Soup,b0102,3.45,no matching parsed item
+dc55a13f2101,10,Hot Sour Soup,b0102,6.45,no matching parsed item
+dc55a13f2101,11,Wonton Soup,b0108,3.45,no matching parsed item
+dc55a13f2101,11,Wonton Soup,b0108,6.45,no matching parsed item
+dc55a13f2101,12,Egg Drop Soup,b0114,3.45,no matching parsed item
+dc55a13f2101,12,Egg Drop Soup,b0114,6.45,no matching parsed item
+dc55a13f2101,13,Seafood Soup,b0120,11.95,no matching parsed item
+dc55a13f2101,14,Vegetable Soup,b0126,7.95,no matching parsed item
+dc55a13f2101,15,House Wonton Soup,b0132,9.95,no matching parsed item
+dc55a13f2101,16,House Noodle Soup,b0138,9.95,no matching parsed item
+dc55a13f2101,17,Vegetable Fried Rice,b0146,10.95,no matching parsed item
+dc55a13f2101,18,Pork Fried Rice,b0151,10.95,no matching parsed item
+dc55a13f2101,19,Chicken Fried Rice,b0156,10.95,no matching parsed item
+dc55a13f2101,20,Beef Fried Rice,b0162,10.95,no matching parsed item
+dc55a13f2101,21,Shrimp Fried Rice,b0168,10.95,no matching parsed item
+dc55a13f2101,22,House Special Fried Rice,b0174,10.95,no matching parsed item
+dc55a13f2101,23,Vegetable Lo Mein,b0179,10.95,no matching parsed item
+dc55a13f2101,24,Pork Lo Mein,b0184,10.95,no matching parsed item
+dc55a13f2101,25,Chicken Lo Mein,b0189,10.95,no matching parsed item
+dc55a13f2101,26,Beef Lo Mein,b0195,10.95,no matching parsed item
+dc55a13f2101,27,Shrimp Lo Mein,b0201,10.95,no matching parsed item
+dc55a13f2101,28,House Special Lo Mein,b0207,10.95,no matching parsed item
+dc55a13f2101,29,Pad Thai Chicken,b0212,10.95,no matching parsed item
+dc55a13f2101,30,Pad Thai Beef,b0218,10.95,no matching parsed item
+dc55a13f2101,31,Pad Thai Shrimp,b0224,10.95,no matching parsed item
+dc55a13f2101,32,Singapore Rice Noodle,b0230,11.95,no matching parsed item
+dc55a13f2101,33,Pork with Garlic Sauce,b0239,11.95,no matching parsed item
+dc55a13f2101,34,Twice Cooked Pork Belly,b0245,12.95,no matching parsed item
+dc55a13f2101,35,Mu Shu Pork,b0251,12.95,no matching parsed item
+dc55a13f2101,36,General's Chicken,b0260,12.95,no matching parsed item
+dc55a13f2101,37,Orange Chicken,b0266,12.95,no matching parsed item
+dc55a13f2101,38,Sesame Chicken,b0272,12.95,no matching parsed item
+dc55a13f2101,39,Moo Goo Gai Pan,b0278,10.95,no matching parsed item
+dc55a13f2101,40,Cashew Chicken,b0284,10.95,no matching parsed item
+dc55a13f2101,41,Kung Pao Chicken,b0290,10.95,no matching parsed item
+dc55a13f2101,42,Hunan Style Chicken,b0296,10.95,no matching parsed item
+dc55a13f2101,43,Sweet Sour Chicken,b0302,10.95,no matching parsed item
+dc55a13f2101,44,Chicken with Curry Sauce,b0308,10.95,no matching parsed item
+dc55a13f2101,45,Chicken and Vegetables,b0314,10.95,no matching parsed item
+dc55a13f2101,46,Chicken with Broccoli,b0320,10.95,no matching parsed item
+dc55a13f2101,47,Mo Shu Chicken,b0326,10.95,no matching parsed item
+dc55a13f2101,48,Tangerine Chicken,b0332,11.95,no matching parsed item
+dc55a13f2101,49,Chicken with Jalapeno,b0338,11.95,no matching parsed item
+dc55a13f2101,50,Chicken with Garlic,b0344,11.95,no matching parsed item
+dc55a13f2101,51,Mongolian Chicken,b0350,10.95,no matching parsed item
+dc55a13f2101,52,Mongolian Beef,b0359,12.95,no matching parsed item
+dc55a13f2101,53,Orange Beef,b0365,13.95,no matching parsed item
+dc55a13f2101,54,Beef with Vegetable,b0371,12.95,no matching parsed item
+dc55a13f2101,55,Beef with Jalapeno,b0377,12.95,no matching parsed item
+dc55a13f2101,56,Beef with Broccoli,b0383,12.95,no matching parsed item
+dc55a13f2101,57,Beef with Snow Peas,b0389,12.95,no matching parsed item
+dc55a13f2101,58,Kung Pao Beef,b0394,12.95,no matching parsed item
+dc55a13f2101,59,Hunan Style Beef,b0400,13.95,no matching parsed item
+dc55a13f2101,60,Pepper Steak,b0406,13.95,no matching parsed item
+dc55a13f2101,61,Tangerine Beef,b0412,14.95,no matching parsed item
+dc55a13f2101,62,Mo Shu Beef,b0418,13.95,no matching parsed item
+dc55a13f2101,63,Black Pepper Beef,b0424,13.95,no matching parsed item
+dc55a13f2101,64,Shrimp with Cashew Nuts,b0432,12.95,no matching parsed item
+dc55a13f2101,65,Shrimp with Curry Sauce,b0438,12.95,no matching parsed item
+dc55a13f2101,66,Shrimp with Vegetable,b0444,12.95,no matching parsed item
+dc55a13f2101,67,Shrimp with Jalapeno,b0450,12.95,no matching parsed item
+dc55a13f2101,68,Tangerine Shrimp,b0456,13.95,no matching parsed item
+dc55a13f2101,69,Shrimp with Lobster Sauce,b0462,12.95,no matching parsed item
+dc55a13f2101,70,Mo Shu Shrimp,b0468,12.95,no matching parsed item
+dc55a13f2101,71,Shrimp with Garlic Sauce,b0474,12.95,no matching parsed item
+dc55a13f2101,72,Shrimp with Snow Peas,b0480,13.95,no matching parsed item
+dc55a13f2101,73,Kung Pao Shrimp,b0485,12.95,no matching parsed item
+dc55a13f2101,74,Sauteed Chinese Cabbage,b0494,10.95,no matching parsed item
+dc55a13f2101,75,Sauteed Baby Bok Choy,b0499,10.95,no matching parsed item
+dc55a13f2101,76,Vegetable Deluxe,b0504,10.95,no matching parsed item
+dc55a13f2101,77,Bean Curd Home Style,b0510,10.95,no matching parsed item
+dc55a13f2101,78,Mo Shu Vegetable,b0516,11.95,no matching parsed item
+dc55a13f2101,79,Mapo Tofu,b0521,11.95,no matching parsed item
+dc55a13f2101,80,Dry Fried Green Beans,b0526,11.95,no matching parsed item
+dc55a13f2101,81,Eggplants in Garlic Sauce,b0531,11.95,no matching parsed item
+dc55a13f2101,82,Steamed Chicken w. Vegetable,b0539,12.95,no matching parsed item
+dc55a13f2101,83,Steamed Shrimp w. Vegetable,b0544,13.95,no matching parsed item
+dc55a13f2101,84,Steamed Beef w. Vegetable,b0549,13.95,no matching parsed item
+dc55a13f2101,85,Steamed Vegetable Deluxe,b0554,11.95,no matching parsed item
+dc55a13f2101,86,Triple Delight,b0562,14.95,no matching parsed item
+dc55a13f2101,87,Kung Pao Triple Delight,b0568,14.95,no matching parsed item
+dc55a13f2101,88,General's Shrimp,b0574,14.95,no matching parsed item
+dc55a13f2101,89,Thai Chicken and Shrimp,b0580,14.95,no matching parsed item
+dc55a13f2101,90,Happy Family,b0586,14.95,no matching parsed item
+dc55a13f2101,91,Honey Walnut Shrimp,b0592,14.95,no matching parsed item
+dc55a13f2101,92,Fisherman's Net,b0597,14.95,no matching parsed item
+dc55a13f2101,93,Salt Pepper Shrimp,b0603,14.95,no matching parsed item
+dc55a13f2101,94,Coconut Shrimp (6),b0609,14.95,no matching parsed item
+dc55a13f2101,95,Four Treasure,b0614,14.95,no matching parsed item
+dc55a13f2101,96,Garlic Scallop,b0620,14.95,no matching parsed item
+dc55a13f2101,97,Cumin Beef,b0626,14.95,no matching parsed item
+dc55a13f2101,98,Szechuan Beef and Scallop,b0632,14.95,no matching parsed item
+dc55a13f2101,99,Chicken Nugget & Fries,b0640,7.95,no matching parsed item
+dc55a13f2101,100,Chicken Lo Mein,b0645,7.95,no matching parsed item
+dc55a13f2101,101,Sweet & Sour Chicken,b0650,7.95,no matching parsed item
+dc55a13f2101,102,Chicken Fried Rice,b0655,7.95,no matching parsed item
+dc55a13f2101,103,General's Chicken,b0667,9.95,no matching parsed item
+dc55a13f2101,104,Orange Chicken,b0672,9.95,no matching parsed item
+dc55a13f2101,105,Sesame Chicken,b0677,9.95,no matching parsed item
+dc55a13f2101,106,Moo Goo Gain Pan,b0682,9.95,no matching parsed item
+dc55a13f2101,107,Cashew Chicken,b0687,9.95,no matching parsed item
+dc55a13f2101,108,Hunan Style Chicken,b0692,9.95,no matching parsed item
+dc55a13f2101,109,Mongolian Chicken,b0697,9.95,no matching parsed item
+dc55a13f2101,110,Kung Pao Chicken,b0702,9.95,no matching parsed item
+dc55a13f2101,111,Sweet Sour Chicken,b0707,9.95,no matching parsed item
+dc55a13f2101,112,Broccoli Chicken,b0713,9.95,no matching parsed item
+dc55a13f2101,113,Vegetables with Chicken,b0718,9.95,no matching parsed item
+dc55a13f2101,114,Dry Fried Green Beans,b0723,9.95,no matching parsed item
+dc55a13f2101,115,Mongolian Beef,b0728,9.95,no matching parsed item
+dc55a13f2101,116,Broccoli Beef,b0733,9.95,no matching parsed item
+dc55a13f2101,117,Jalapeno Beef,b0738,9.95,no matching parsed item
+dc55a13f2101,118,Hunan Style Shrimp,b0743,9.95,no matching parsed item
+dc55a13f2101,119,Pepper Steak,b0748,9.95,no matching parsed item
+dc55a13f2101,120,Shrimp with Vegetable,b0753,9.95,no matching parsed item
+dc55a13f2101,121,Cashew Chicken and Shrimp,b0758,9.95,no matching parsed item
+dc55a13f2101,122,Kung Pao Triple Delight,b0763,9.95,no matching parsed item
+dc55a13f2101,123,Chicken with Garlic Sauce,b0768,9.95,no matching parsed item
+dc55a13f2101,124,Vegetable Deluxe,b0773,9.95,no matching parsed item
+f2f4666c11f4,11,Beer Cheese Fondue With Grilled Texas Sausage and Veggies,b0077,17.00,no matching parsed item
+f2f4666c11f4,15,Koko’s Famous Belgian Fries,b0091,9.00,no matching parsed item
+f2f4666c11f4,16,Koko’s Famous Giant Pretzel,b0095,11.00,no matching parsed item
+f2f4666c11f4,23,Bratwurst,b0135,11.00,no matching parsed item
+f2f4666c11f4,30,Hamburger,b0164,9.00,no matching parsed item
+f2f4666c11f4,31,Cheeseburger,b0166,9.00,no matching parsed item
+f2f4666c11f4,32,Hot Dog,b0168,9.00,no matching parsed item
+f2f4666c11f4,33,Cheese Quesadilla,b0170,9.00,no matching parsed item
+f2f4666c11f4,34,Side of fries,b0172,5.00,no matching parsed item
+f2f4666c11f4,38,Meanwhile Secret Beach San Diego Style IPA,b0192,9.00,no matching parsed item
+f2f4666c11f4,38,Meanwhile Secret Beach San Diego Style IPA,b0192,11.00,no matching parsed item
+f2f4666c11f4,39,Meanwhile Brewing Darlin' Texas Lager,b0201,7.00,no matching parsed item
+f2f4666c11f4,39,Meanwhile Brewing Darlin' Texas Lager,b0201,9.00,no matching parsed item
+f2f4666c11f4,39,Meanwhile Brewing Darlin' Texas Lager,b0201,12.00,no matching parsed item
+f2f4666c11f4,40,St. Elmo Carl Kolsch,b0210,7.00,no matching parsed item
+f2f4666c11f4,40,St. Elmo Carl Kolsch,b0210,9.00,no matching parsed item
+f2f4666c11f4,40,St. Elmo Carl Kolsch,b0210,12.00,no matching parsed item
+f2f4666c11f4,41,Zilker Icy Boys Light Lager,b0219,6.00,no matching parsed item
+f2f4666c11f4,41,Zilker Icy Boys Light Lager,b0219,8.00,no matching parsed item
+f2f4666c11f4,41,Zilker Icy Boys Light Lager,b0219,10.00,no matching parsed item
+f2f4666c11f4,42,Pinthouse Electric Jellyfish Hazy IPA,b0228,10.00,no matching parsed item
+f2f4666c11f4,42,Pinthouse Electric Jellyfish Hazy IPA,b0228,12.00,no matching parsed item
+f2f4666c11f4,43,Modelo Especial,b0237,7.00,no matching parsed item
+f2f4666c11f4,43,Modelo Especial,b0237,9.00,no matching parsed item
+f2f4666c11f4,43,Modelo Especial,b0237,12.00,no matching parsed item
+f2f4666c11f4,44,Vacancy Pilsner,b0246,7.00,no matching parsed item
+f2f4666c11f4,44,Vacancy Pilsner,b0246,9.00,no matching parsed item
+f2f4666c11f4,44,Vacancy Pilsner,b0246,12.00,no matching parsed item
+f2f4666c11f4,45,Michelob Ultra,b0255,7.00,no matching parsed item
+f2f4666c11f4,45,Michelob Ultra,b0255,9.00,no matching parsed item
+f2f4666c11f4,45,Michelob Ultra,b0255,12.00,no matching parsed item
+f2f4666c11f4,46,Paulaner Oktoberfest,b0264,9.00,no matching parsed item
+f2f4666c11f4,46,Paulaner Oktoberfest,b0264,11.00,no matching parsed item
+f2f4666c11f4,46,Paulaner Oktoberfest,b0264,15.00,no matching parsed item
+f2f4666c11f4,47,Zilker Primos Mex Lager,b0273,6.00,no matching parsed item
+f2f4666c11f4,47,Zilker Primos Mex Lager,b0273,8.00,no matching parsed item
+f2f4666c11f4,47,Zilker Primos Mex Lager,b0273,10.00,no matching parsed item
+f2f4666c11f4,48,Texas Keeper Cider,b0282,11.00,no matching parsed item
+f2f4666c11f4,48,Texas Keeper Cider,b0282,13.00,no matching parsed item
+f2f4666c11f4,49,Reissdorf Kolsch,b0291,8.00,no matching parsed item
+f2f4666c11f4,49,Reissdorf Kolsch,b0291,10.00,no matching parsed item
+f2f4666c11f4,49,Reissdorf Kolsch,b0291,14.00,no matching parsed item
+f2f4666c11f4,50,Flensburger Dunkel,b0300,9.00,no matching parsed item
+f2f4666c11f4,50,Flensburger Dunkel,b0300,11.00,no matching parsed item
+f2f4666c11f4,50,Flensburger Dunkel,b0300,16.00,no matching parsed item
+f2f4666c11f4,51,Love Street Blonde,b0309,7.00,no matching parsed item
+f2f4666c11f4,51,Love Street Blonde,b0309,9.00,no matching parsed item
+f2f4666c11f4,51,Love Street Blonde,b0309,12.00,no matching parsed item
+f2f4666c11f4,52,Paulaner Heff,b0318,7.00,no matching parsed item
+f2f4666c11f4,52,Paulaner Heff,b0318,9.00,no matching parsed item
+f2f4666c11f4,52,Paulaner Heff,b0318,12.00,no matching parsed item
+f2f4666c11f4,53,Guiness Irish Stout,b0327,9.00,no matching parsed item
+f2f4666c11f4,54,Coors Banquet,b0335,5.00,no matching parsed item
+f2f4666c11f4,55,Budweiser,b0337,5.00,no matching parsed item
+f2f4666c11f4,56,Bud Light,b0339,5.00,no matching parsed item
+f2f4666c11f4,57,Michelob Ultra,b0341,6.00,no matching parsed item
+f2f4666c11f4,58,Coors Light,b0343,5.00,no matching parsed item
+f2f4666c11f4,59,Miller Lite,b0345,5.00,no matching parsed item
+f2f4666c11f4,60,Lone Star,b0347,4.00,no matching parsed item
+f2f4666c11f4,61,Corona,b0349,5.00,no matching parsed item
+f2f4666c11f4,62,DOS Equis XX,b0351,5.00,no matching parsed item
+f2f4666c11f4,63,Modelo Especial,b0353,6.00,no matching parsed item
+f2f4666c11f4,64,Shiner Bock,b0355,5.00,no matching parsed item
+f2f4666c11f4,65,Flensburger Pilsener,b0357,9.00,no matching parsed item
+f2f4666c11f4,66,Schneider Weisse,b0359,15.00,no matching parsed item
+f2f4666c11f4,67,High Noon Black Cherry,b0361,8.00,no matching parsed item
+f2f4666c11f4,68,High Noon Pineapple,b0363,8.00,no matching parsed item
+f2f4666c11f4,69,Nutrl Watermelon,b0365,7.00,no matching parsed item
+f2f4666c11f4,70,Nutrl Pineapple,b0367,7.00,no matching parsed item
+f2f4666c11f4,71,Nutrl Orange,b0369,7.00,no matching parsed item
+f2f4666c11f4,72,Guiness 0 NA,b0372,7.00,no matching parsed item
+f2f4666c11f4,73,Best day Kolsch NA,b0374,6.00,no matching parsed item
+f2f4666c11f4,74,Heineken 0.0 NA,b0376,6.00,no matching parsed item
+f2f4666c11f4,75,Einbecker Pilsner NA,b0378,6.00,no matching parsed item
+f2f4666c11f4,77,Frozen Irish Coffee,b0384,15.00,no matching parsed item
+f2f4666c11f4,78,Strawberry Fields,b0387,15.00,no matching parsed item
+f2f4666c11f4,80,Hill Country Spritz,b0394,13.00,no matching parsed item
+f2f4666c11f4,81,Biergarten Shandy,b0397,13.00,no matching parsed item
+f2f4666c11f4,82,Koko’s Night Cap,b0400,13.00,no matching parsed item
+f2f4666c11f4,83,Koko's Michelada,b0403,13.00,no matching parsed item
+f2f4666c11f4,84,Koko’s Lemonade,b0406,13.00,no matching parsed item
