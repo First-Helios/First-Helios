@@ -181,7 +181,45 @@ def replay_variants(blocks: list[Block], html: str) -> dict[str, list[tk.Proposa
     english = adjacent_english(blocks, variants["bilingual"])
     translations = dict(zip(base, english, strict=True))
     variants["v5"] = base
+    variants["detached_column"] = base + detached_column(blocks)
     variants["reconciled"] = reconciled
     variants["english"] = english
     variants["combined"] = [translations.get(p, p) for p in reconciled]
     return variants
+
+
+def detached_column(blocks: list[Block]) -> list[tk.Proposal]:
+    """Pair equal-length runs of titles and isolated price cells in the same section."""
+    tokens = price_tokens(blocks)
+    section = ""
+    titles: list[int] = []
+    cells: list[int] = []
+    out: list[tk.Proposal] = []
+
+    def flush() -> None:
+        if len(titles) == len(cells) and len(cells) >= ps.MIN_SUPPORT:
+            for n, p in zip(titles, cells, strict=True):
+                for t in tokens[p]:
+                    row = OutputRow(blocks[n].id, blocks[n].text, str(t.amount), "")
+                    out.append(tk.Proposal("detached_column", p, row, section))
+        cells.clear()
+        titles.clear()
+
+    for i, b in enumerate(blocks):
+        kind = ps.shape(b, tokens[i])
+        if b.in_chrome or b.heading:
+            flush()
+            section = b.text if b.heading else section
+        elif kind == ps.SYMBOLS:
+            continue
+        elif kind == ps.PRICE:
+            cells.append(i)
+        else:
+            if cells:
+                flush()
+            if kind == ps.TITLE:
+                titles.append(i)
+            elif kind != ps.DESCRIPTION:
+                titles.clear()
+    flush()
+    return out
