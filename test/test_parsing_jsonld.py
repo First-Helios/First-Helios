@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import json
 
-from packages.helios_parsing.jsonld import MenuItem, Offer, menu_items, validator_rows
+from packages.helios_parsing.jsonld import (
+    MenuItem,
+    Offer,
+    menu_items,
+    validate_menu_items,
+    validator_rows,
+)
 from packages.helios_parsing.segment import segment
 from packages.helios_parsing.validator import Row, validate
 
@@ -108,3 +114,47 @@ def test_json_ld_prices_must_be_on_the_visible_page() -> None:
     assert decisions[("Al Pastor", "4.25")] == ("downgrade", ("price_not_grounded",))
     assert decisions[("Birria", "5.00")] == ("accept", ())
     assert decisions[("Horchata", None)] == ("reject", ("name_not_grounded",))
+
+
+def test_multiline_prices_keep_their_record_and_variant() -> None:
+    payload = {
+        "@type": "MenuSection",
+        "name": "Starters",
+        "hasMenuItem": [
+            {
+                "@type": "MenuItem",
+                "name": "Egg Rolls<br>春卷",
+                "offers": [
+                    {"price": "3.75", "eligibleQuantity": {"name": "Small"}},
+                    {"price": "6.00", "name": "Large"},
+                ],
+            },
+            {"@type": "MenuItem", "name": "Crab Rangoon<br>蟹肉卷", "offers": {"price": "6.00"}},
+            {"@type": "MenuItem", "name": "Sweet Corn<br>玉米", "offers": {"price": "6.00"}},
+        ],
+    }
+    html = _page(
+        payload,
+        "<ul><li><h3>Egg Rolls<br>春卷</h3><p>Small: $3.75</p><p>Large: $6.00</p></li>"
+        "<li><h3>Crab Rangoon<br>蟹肉卷</h3><p>$6.00</p></li>"
+        "<li><h3>Sweet Corn<br>玉米</h3><p>$7.00</p></li></ul>",
+    )
+    blocks = segment(html)
+    items = menu_items(html)
+    direct = validate(blocks, validator_rows(items))
+    result = validate_menu_items(html, blocks, items)
+    assert result.verdicts[: len(direct.verdicts)] == direct.verdicts
+    additions = result.verdicts[len(direct.verdicts) :]
+    assert [
+        (
+            v.row.item,
+            v.row.variant,
+            v.row.section,
+            v.price_evidence.locator if v.price_evidence else None,
+        )
+        for v in additions
+    ] == [
+        ("Egg Rolls", "Small", "Starters", "blocks:segment-v2:b0003[7:12]"),
+        ("Egg Rolls", "Large", "Starters", "blocks:segment-v2:b0004[7:12]"),
+        ("Crab Rangoon", None, "Starters", "blocks:segment-v2:b0007[0:5]"),
+    ]
