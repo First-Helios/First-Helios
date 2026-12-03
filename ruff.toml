@@ -32,6 +32,8 @@ ignore = [
 "alembic/env.py" = ["E402"]           # alembic template imports models after config setup
 "apps/discovery/audit.py" = ["S101"]  # asserts narrow Optional for mypy on values already
                                        # filtered non-None above; never a validation boundary
+"apps/discovery/leads/*.py" = ["S608"]  # DuckDB SQL splices only module constants and local
+                                         # paths escaped by stage.sql_str; row data is bound
 "test/**/*.py" = [
     "S101",  # asserts are the point of a test
     "S603",  # subprocess calls run fixed local tooling (alembic, pg_dump), not untrusted input
