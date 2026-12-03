@@ -685,7 +685,9 @@ class SiteFetcher:
         """Fresh per-record verification; never reuse bytes fetched before ``not_before``.
 
         Used on a rebrand (ADR-0012) and to re-verify a saved menu URL (ADR-0015).
-        A page that answers but fails the page check is ``failed/no_menu_found``;
+        A page that answers but fails the page check is ``failed/no_menu_found``, except
+        that without a renderer a JavaScript-only page (:func:`looks_js_only`) is
+        ``skipped/js_only``, which keeps the URL (ADR-0013 §4);
         a homepage that can't be read returns the homepage's own failure.
         """
         previous = self._not_before
@@ -741,6 +743,10 @@ class SiteFetcher:
                 if not self._verifies(
                     result, website, homepage, platform=bool(platform), itself=itself
                 ):
+                    if self._renderer is None and looks_js_only(result.text):
+                        # (ADR-0013 §4) a JavaScript-only page's static bytes are no verdict:
+                        # without a renderer the URL is kept (a skipped Capture), not withdrawn
+                        return CaptureFailure("skipped", "js_only", now)
                     return CaptureFailure("failed", "no_menu_found", now)
                 if result.fetched_at < self._not_before:
                     return CaptureFailure("failed", "network_error", now)  # no fresh bytes
