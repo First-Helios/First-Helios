@@ -780,3 +780,82 @@ steps per batch.
   - the first text-route run under ADR-0013 Amendment 38.
 
   Until then, runs use one endpoint as today.
+
+## Amendment 3 (2026-12-03, proposed): discovery runs at the start of each monthly run
+
+**Status:** Proposed 2026-12-03 (session P8-43, audit lever L1). Stop for owner review. Nothing
+is built. Record: [P8-43 menu-loss levers](../reviews/2026-12-03-p8-43-menu-loss-levers.md).
+
+**The problem.** Amendment 1 left discovery unscheduled ("an owner or agent step against the
+master, done before the 10th"). No session has run it since the laptop's `resolve_urls --render`
+of 2026-10-28. On the Pi master (read-only, 2026-12-03):
+
+- 5,937 of 9,996 current venues have a website and no menu URL. For **5,881** of them (5,200
+  distinct websites), the last discovery attempt failed before 2026-11-13, so the 20-day
+  cooldown (`RECRAWL_WINDOW`) has passed and nothing will retry them. In Pflugerville this
+  covers all 169 such venues.
+- Code that would change their outcome has merged since that run but never ran over them: the
+  homepage as the menu page (ADR-0026, #149), `dns_unresolved` (ADR-0027, #160), linked menu
+  PDFs (ADR-0029, #168; run once by hand for 163 `menu_pdf_only` sites), and secondary
+  websites (ADR-0032 Amendment 1, being built).
+- A plain retry with unchanged code yields little. Of the websites that failed on 2026-10-01,
+  67 (about 1.1 %) succeeded on 2026-10-28, and that run also had `--render` and new
+  several-pages code. A probe of 150 of the stuck `no_menu_found` sites with current main
+  (static, the discovery User-Agent) found a menu for ⟨A_FOUND⟩ (⟨A_FOUND_PCT⟩). The value of a
+  scheduled discovery is that **every discovery fix reaches the catalog without a hand step**,
+  not the retry itself.
+
+### Proposal
+
+1. **A `discover` step before batch 001 of a `full` run.** `batch_loop` runs
+   `python -m apps.discovery.resolve_urls --base-dir <deploy dir>` once, in the worker, against
+   the master (`with_db`), before the first fetch. URLs it finds are due at once, so the same
+   run fetches and extracts them. `loop.env` gains `--discover` (on in `loop.env.example` for
+   monthly runs). A manual `fetch`, `extract` or `extract-no-model` run never discovers.
+2. **Static only.** No `--render`: ADR-0013 §4 keeps rendering out of Pi discovery until
+   [ADR-0033](./0033-discovery-recall-levers.md) D2 is decided. **This depends on #234**
+   (merged first). Without it, a static re-verification withdraws a render-verified menu URL
+   whose page is a script shell. 460 resolved records carry `render: headed-chromium` and come
+   due for re-verification from about 2026-01-26.
+3. **No Overture refresh.** Discovery re-resolves the catalog the master already has. Applying
+   a new Overture release (ADR-0009 §3; the 2026-11-18 release is staged on the laptop) stays a
+   reader's step, because it mints and retires venues.
+4. **Failure handling.** A non-zero `resolve_urls` is logged (`logs/discover-<run>.{out,err}`)
+   and the run goes on to fetch. A month's freshness doesn't depend on discovery. The run
+   report records the exit status.
+5. **The run report** gains a Discovery section: the `url resolution complete:` counters
+   (`menu_urls_found`, `cooldown_skipped`, `dns_unresolved_skipped`,
+   `menu_urls_reverified`/`withdrawn`/`reverify_deferred`, `menu_pdf_read`,
+   `menu_urls_wrong_place`, …), the duration, and venues that gained a first menu URL.
+6. **The gate is unchanged.** A withdrawal from re-verification shows up as a lost venue with
+   its kind, as today. New menus are gains, which the 5 % bar doesn't block.
+
+### Cost on the Pi
+
+- **First run: about 22 hours.** The probe's static attempts took a median of 11.4 s and a mean
+  of ⟨A_MEAN⟩ s per site on the laptop. That time is network-bound: 1 request/s per host,
+  sequential sites, and the `potion-base-8M` classifier is cheap on the Pi's CPU. So 5,200
+  websites × ~15 s ≈ 22 h, and dead domains (ADR-0027) and refused robots.txt end in a few
+  seconds. The P5 pass measured 5–9 venues/min, which is the same order.
+- **Later runs:** every failed website past the 20-day window comes due again each month, so
+  each run repeats about a day of crawling until a backoff exists (not proposed: no evidence yet
+  that the day is a problem). From the February run on, about 2,600 saved URLs also come due
+  for their 90-day re-verification (≈ 2 requests each, ~1.5 h).
+- **The monthly run itself** takes days of fetch and extraction (P8-23: 50-URL batches of 10–18
+  minutes on the Pi, plus model time). One added day before batch 001 still ends well within
+  the ~30 days between firings.
+- **Load on sites:** unchanged per host (robots.txt, 1 request/s, 7-day failure cache).
+
+### Owner questions (Amendment 3)
+
+- **Q1. Where discovery runs.** A step inside the monthly loop, before batch 001 (recommended:
+  one master writer, one report, new URLs fetched in the same run). The alternative is its own
+  timer on the 8th, which needs the master lock between two units.
+- **Q2. Cadence of retries.** Retry every failed website each month (recommended for now:
+  ~1 day). The alternative is a backoff (e.g. after three identical failures, retry every
+  90 days, reset by a discovery code change). That needs a discovery version on failure
+  Captures, which don't exist today.
+- **Q3. `--follow-menu-hubs`.** Off (recommended). The 2026-11-24 replay showed no gain (11 of
+  37 pages either way). The probe counts hub finds separately: ⟨A_HUB⟩.
+- **Q4. Order of work.** #234 merged and deployed first, then the build PR, first run
+  2027-01-10. The 2026-12-10 run stays as Amendment 1 built it.
