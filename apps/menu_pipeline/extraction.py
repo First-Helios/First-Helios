@@ -91,14 +91,14 @@ from apps.menu_pipeline.menu_writes import (
 )
 from packages.helios_core.identity.contracts import SubjectNotEligibleError
 from packages.helios_parsing.chunking import CHUNKER_VERSION, chunks
-from packages.helios_parsing.jsonld import JSONLD_VERSION, menu_items, validator_rows
+from packages.helios_parsing.jsonld import JSONLD_VERSION, menu_items, validate_menu_items
 from packages.helios_parsing.menu_shape import shape
 from packages.helios_parsing.output import REPAIRS_VERSION, parse_output
 from packages.helios_parsing.page_template import llm_stream
 from packages.helios_parsing.prompt import PROMPT_VERSION
 from packages.helios_parsing.resolve import RESOLVER_VERSION, resolved
 from packages.helios_parsing.segment import SEGMENTER_VERSION, text_hash
-from packages.helios_parsing.validator import VALIDATOR_VERSION, validate
+from packages.helios_parsing.validator import VALIDATOR_VERSION
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -683,9 +683,9 @@ class _Run:
         interpreted = llm_stream(blocks, [parse_output(raw) for raw in raws], html)
         llm = interpreted.validation
         streams: list[tuple[SourceKind, Validation]] = [("llm", llm)]
-        jsonld_rows = validator_rows(menu_items(html))
-        if jsonld_rows or head_has_items(self._session, due.source_record_id, "jsonld"):
-            streams.append(("jsonld", validate(blocks, jsonld_rows)))
+        structured_items = menu_items(html)
+        if structured_items or head_has_items(self._session, due.source_record_id, "jsonld"):
+            streams.append(("jsonld", validate_menu_items(html, blocks, structured_items)))
         headings = interpreted.sections.assignment  # [5c], llm stream only
         shapes = [
             shape(blocks, validation.verdicts, headings if kind == "llm" else None)

@@ -20,15 +20,23 @@ import json
 import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
+from html import unescape
+from typing import TYPE_CHECKING
 
-from packages.helios_parsing.validator import Row
+from packages.helios_parsing.jsonld_multiline import MultilineOffer, grounded_offers
+from packages.helios_parsing.validator import Row, Validation, validate
+
+if TYPE_CHECKING:
+    from packages.helios_parsing.segment import Block
 
 _LD_SCRIPT = re.compile(
     r"<script[^>]*type=[\"']application/ld\+json[\"'][^>]*>(.*?)</script>",
     re.IGNORECASE | re.DOTALL,
 )
 _MAX_AMOUNT = Decimal(1000)
-JSONLD_VERSION = "jsonld-v1"  # part of the JSON-LD interpretation's method version
+_BREAK = re.compile(r"<br\s*/?>", re.I)
+_LITERAL_PRICE = re.compile(r"\s*\$?\s*\d{1,4}(?:\.\d{1,2})?\s*")
+JSONLD_VERSION = "jsonld-v2"  # part of the JSON-LD interpretation's method version
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +51,7 @@ class MenuItem:
     section: str | None
     description: str | None
     offers: tuple[Offer, ...]
+    multiline: tuple[MultilineOffer, ...] = ()
 
 
 def json_ld_objects(html: str) -> list[object]:
@@ -96,6 +105,39 @@ def _offers(value: object) -> tuple[Offer, ...]:
     return tuple(out)
 
 
+def _multiline(
+    name: str, description: str | None, section: str | None, offers: object
+) -> tuple[MultilineOffer, ...]:
+    parts = _BREAK.split(name)
+    if len(parts) != 2 or not all(part.strip() for part in parts):
+        return ()
+    out = []
+    for offer in _as_list(offers):
+        if not isinstance(offer, dict) or offer.get("priceCurrency", "USD") != "USD":
+            continue
+        raw = offer.get("price")
+        if not isinstance(raw, (str, float)) or not _LITERAL_PRICE.fullmatch(str(raw)):
+            continue
+        amount = _amount(raw)
+        if amount is None:
+            continue
+        quantity = offer.get("eligibleQuantity")
+        variant = quantity.get("name") if isinstance(quantity, dict) else None
+        variant = variant or offer.get("name") or ""
+        if isinstance(variant, str):
+            out.append(
+                MultilineOffer(
+                    unescape(parts[0]).strip(),
+                    parts[1],
+                    variant,
+                    Decimal(amount),
+                    description or "",
+                    section,
+                )
+            )
+    return tuple(out)
+
+
 def _walk(obj: object, section: str | None, items: list[MenuItem]) -> None:
     if isinstance(obj, list):
         for value in obj:
@@ -106,11 +148,14 @@ def _walk(obj: object, section: str | None, items: list[MenuItem]) -> None:
     types = _types(obj)
     if "MenuItem" in types:
         description = obj.get("description")
+        name = str(obj.get("name") or "").strip()
+        detail = (description.strip() or None) if isinstance(description, str) else None
         items.append(
             MenuItem(
-                name=str(obj.get("name") or "").strip(),
+                name=name,
                 section=section,
-                description=(description.strip() or None) if isinstance(description, str) else None,
+                description=detail,
+                multiline=_multiline(name, detail, section, obj.get("offers")),
                 offers=_offers(obj.get("offers")),
             )
         )
@@ -145,3 +190,22 @@ def validator_rows(items: list[MenuItem]) -> list[Row]:
             for offer in item.offers
         )
     return rows
+
+
+def validate_menu_items(html: str, blocks: list[Block], items: list[MenuItem]) -> Validation:
+    """Keep the direct stream and append exact, independently verified multiline slots."""
+    direct = validate(blocks, validator_rows(items))
+    offers = [offer for item in items for offer in item.multiline]
+    if not offers:
+        return direct
+    occupied = {
+        v.price_evidence.locator
+        for v in direct.verdicts
+        if v.decision == "accept" and v.price_evidence
+    }
+    additions = [
+        v
+        for v in grounded_offers(html, blocks, offers)
+        if v.price_evidence and v.price_evidence.locator not in occupied
+    ]
+    return Validation((*direct.verdicts, *additions), direct.unlabeled_price_runs)
