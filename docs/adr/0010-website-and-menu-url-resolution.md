@@ -8,6 +8,8 @@
 **Amended:** 2026-09-23 — menu-page verification and platform sites, see [Amendment 3](#amendment-3-2026-09-23-menu-page-verification-and-platform-sites) (review session S4; owner decisions D3.4-D3.5)
 **Amended:** 2026-09-27 — provenance pointer, see [Amendment — ADR-0011](#amendment--adr-0011-accepted-2026-09-27)
 **Amended:** 2026-09-29 — menu-URL re-verification, see [Amendment — ADR-0015](#amendment--adr-0015-accepted-2026-09-29)
+**Amended:** 2026-12-04 — robots.txt unreachable for 30 days counts as unavailable, see [Amendment 4](#amendment-4-2026-12-04-accepted-an-unreachable-robotstxt-counts-as-unavailable-after-30-days) (session P8-44; owner decision reverses Amendment 1 D2.2)
+**Amended:** 2026-12-04 — a website that moved to another host, see [Amendment 5](#amendment-5-2026-12-04-accepted-not-built-a-website-that-moved-to-another-host) (session P8-44; accepted, not built)
 **Phase:** 4 (Venue Discovery, Identity & Geocoding)
 
 ## Context
@@ -380,3 +382,104 @@ Amendment 3's own-site menu-page verifier is replaced by the ADR-0013 page class
 ## Amendment — ADR-0022 (accepted 2026-10-27)
 
 D3.5's one own-site menu URL per venue is replaced: a venue keeps up to three verified own-site menu pages. The first stays `<gers>` while it verifies, and the others are keyed `<gers>|<path>`. Meal-period link names are candidates, `MAX_CANDIDATES` is 12, near-copy pages are dropped, and a deep-link website page is itself checked. See [ADR-0022](./0022-several-menu-pages-per-venue.md).
+
+## Amendment 4 (2026-12-04, accepted): an unreachable robots.txt counts as unavailable after 30 days
+
+**Status:** Accepted 2026-12-04 by the owner (session P8-44). It reverses Amendment 1's owner
+decision D2.2 for robots.txt that answers `5xx` or can't be reached. Built in the same PR.
+Record: [P8-44 pre-scan loss refinement](../reviews/2026-12-04-p8-44-pre-scan-loss-refinement.md) §2.
+
+**Owner decision (2026-12-04).** "`robots_unavailable` grants permission until a new scan says
+otherwise", framed as [RFC 9309 §2.3.1.4](https://www.rfc-editor.org/rfc/rfc9309#section-2.3.1.4):
+a crawler must assume complete disallow while robots.txt is unreachable because of server or
+network errors, and *may* treat it as unavailable (allow all) once it has been unreachable for a
+reasonably long period, for example 30 days.
+
+**The rule.**
+
+1. **robots.txt is read on every run, as today.** A `2xx` applies its rules, a `4xx` allows all
+   (unchanged). Any successful read applies its rules at once, whatever the record below says.
+2. **A `5xx` or a network error** (timeout, refused or reset connection, TLS failure, a resolver
+   failure other than "no such name") is *unreachable*. If the host's robots.txt has been
+   unreachable for **at least 30 days** by the Bronze record (item 4), the site is crawled as if
+   robots.txt allowed everything. Under 30 days, or with no record, the site is skipped
+   (`skipped/robots_unavailable`) as before.
+3. **Nothing else changes.** The same User-Agent, the 1 request/s per host pacing, the size cap
+   and the same-site redirect rule apply. If the homepage doesn't answer either (a network error
+   or a `5xx`), the attempt's verdict stays `skipped/robots_unavailable`, so a venue still moves
+   on to its Foursquare or OSM website (ADR-0032 Amendment 1). A homepage that answers is crawled
+   and verified like any other site.
+4. **The record (Bronze, no schema change).** A host's robots.txt is dated by the first Capture of
+   the trailing run of discovery Captures (`menu-url-discovery`) on that host whose reason is
+   `robots_unavailable`. Any other verdict on the host ends the run, because robots.txt was
+   read then (or the site was gone). A menu URL found under the rule gets a payload note
+   `robots_unavailable_since` (its record's start). A successful discovery ends the Capture run,
+   but robots.txt was never read, so the note keeps the host dated. The menu-page fetch stage and
+   re-verification read the same record, so a page found under the rule can be fetched and
+   re-checked under it. A later pass that reads robots.txt writes the URL's next Version without
+   the note.
+
+**Measured** (record §2: 199 of the 639 `robots_unavailable` websites, 732 venues, seeded).
+robots.txt redirects to another host 49 % (95 % CI 42–56 %), TLS failure 17 %, readable again
+now 15 %, timeout 7 %, `5xx` 4 %, connection reset or refused 4 %, DNS 4 %. Every site has been
+unreachable since the October discovery runs (36–64 days, median 63). The rule applies to 68 of
+the 199. For 59 of them the homepage doesn't answer either, 9 answer a Cloudflare `52x`, and
+1 verifies a menu (Baked by Amy's): about **3 websites catalog-wide (95 % CI 1–18)**. None of
+the 68 has a JavaScript-only homepage.
+
+**Not covered by the 30-day framing (flagged; owner question, answered in Amendment 5).**
+
+- **robots.txt that redirects to another host** (`redirect_refused`): 49 % of the sample. It is
+  not unreachable: the server answers, with a redirect the fetcher refuses (Amendment 1 D2.3).
+  91 of those 98 homepages redirect off-site too (78 to the same host), so following only the
+  robots.txt redirect would gain nothing. The website has moved: see Amendment 5.
+- An oversized robots.txt (`too_large`), a `Crawl-delay` above 60 s and a status outside
+  2xx/4xx/5xx keep today's skip.
+
+**Agent decisions inside the rule** (recorded so they can be reversed):
+
+- The rule is static-fetch only. The renderer reads robots.txt through the browser (ADR-0013
+  Amendment 2) and still refuses a host it can't read. In the record's sample, none of the sites
+  the rule opens has a JavaScript-only homepage, so nothing is lost today.
+- The menu-page fetch reads the note, but no stage records a successful robots.txt read on its
+  own. A note can outlive a robots.txt that became readable and then unreachable again, until the
+  URL's next re-verification (90 days) rewrites it.
+- `record_candidates` and `coverage_replay` (measurement tools) keep the old rule.
+
+## Amendment 5 (2026-12-04, accepted, not built): a website that moved to another host
+
+**Status:** Accepted 2026-12-04 by the owner (session P8-44, "guarded follow", the agent's
+recommendation). **Not built.** It extends Amendment 1 D2.3 (same-site redirects only) for one
+case. Record: [P8-44](../reviews/2026-12-04-p8-44-pre-scan-loss-refinement.md) §2.
+
+**The case.** A website whose homepage (and usually robots.txt) redirects to another host has
+moved. Today it ends at `skipped/robots_unavailable` or `skipped/redirect_refused`. Of the 98
+sampled websites whose robots.txt left the host, 91 homepages left it too.
+
+**Measured** (the 92 moved websites, 107 venues; the new host crawled as the website under its
+own robots.txt, the discovery User-Agent, `classifier-v2+v3`):
+
+| New host | Sites | A page passes the page check | …and names the venue |
+|---|---|---|---|
+| Expired-domain parking or hijacked spam | ~32 | 0 | 0 |
+| The same chain's brand site (Sonic ×17, Burger King ×3, Maggiano's, Freddy's, Starbucks, …) | ~28 | 19 | 1 (Maggiano's) |
+| The same restaurant on a new domain | ~15 | 5 | 4 (Pinthouse, Swedish Hill, The Flower Shop ATX, El Monumento → Encantada) |
+| Hotels, venues (Hilton, Hyatt, Marriott, Bowlero, UFC) | ~10 | 1 | 0 |
+| Other (403s, sign-in pages, link shorteners) | ~7 | 0 | 0 |
+
+With the guard: 5 of 92, about 16 websites catalog-wide (95 % CI 7–35). No find showed the
+venue's street address on the menu page.
+
+**Decision.**
+
+1. When a website's homepage redirects to another host, the final host is crawled as the
+   website for this attempt. It is a different site with its own robots.txt, read and obeyed on
+   every hop, with the same User-Agent, pacing and size cap. A moved homepage's redirect chain
+   is still capped at five hops and public addresses only.
+2. **Guard.** A page found there is kept only if it passes the page check, **shows the venue's
+   name or street address** (on the page or the new homepage), and passes `place-v3`. Without the
+   guard it is dropped, so a parked or hijacked domain can never supply a menu.
+3. Provenance: the menu-URL record keeps the Overture website and the new host
+   (`moved_from`/`found_via`). The new host is never stored as the venue's served website.
+4. Its build goes in the ADR-0033 order of work (after D3, which shares the same-registrable-domain
+   question for Sonic-style store-locator moves).

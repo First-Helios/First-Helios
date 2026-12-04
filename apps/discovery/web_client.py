@@ -7,7 +7,11 @@ Etiquette is a hard requirement (ADR-0010 §3, amended by review session S2):
   including each redirect hop. robots.txt 2xx → its rules; 4xx → allow all;
   5xx, network error or a refused redirect → the whole site is skipped. A
   ``Crawl-delay`` is honoured; one above :data:`MAX_CRAWL_DELAY_S` skips the
-  site rather than stall the run.
+  site rather than stall the run. (ADR-0010 Amendment 4, RFC 9309 §2.3.1.4) A
+  robots.txt that answers 5xx or can't be reached, and has been unreachable for
+  at least :data:`ROBOTS_UNAVAILABLE_AFTER` by the caller's record
+  (``robots_unavailable_since``), counts as unavailable: allow all. It is read
+  again every run, and any successful read applies its rules at once.
 - **Redirects** are followed by hand, at most :data:`MAX_REDIRECTS` hops, only
   over http/https, only within the same site (host, ``www.`` ignored), and only
   to hosts that resolve to public addresses, so a site cannot point the
@@ -71,7 +75,7 @@ import tempfile
 import time
 import uuid
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Protocol
 from urllib.parse import quote, urljoin, urlsplit
@@ -111,6 +115,9 @@ if TYPE_CHECKING:
 MAX_REDIRECTS = 5
 MAX_BODY_BYTES = 3 * 1024 * 1024  # owner decision D2.4
 MAX_CRAWL_DELAY_S = 60.0
+# (ADR-0010 Amendment 4, RFC 9309 §2.3.1.4) An unreachable robots.txt counts as
+# unavailable (allow all) once it has been unreachable this long.
+ROBOTS_UNAVAILABLE_AFTER = timedelta(days=30)
 # Own-site candidates rendered per site when none verifies statically (S6f).
 MAX_RENDER_CANDIDATES = 2
 # Below this much segmented text a page with scripts is treated as
@@ -161,6 +168,9 @@ class MenuUrlDiscovery:
     # The verified page's HTML, for the pipeline's wrong-place check (ADR-0015
     # Amendment 2); not part of the result's identity.
     page_html: str | None = field(default=None, repr=False, compare=False)
+    # (ADR-0010 Amendment 4) set when the page's robots.txt was unreachable and the
+    # 30-day rule allowed the fetch: when it has been unreachable since
+    robots_unavailable_since: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -258,6 +268,12 @@ def _resolve_host(host: str) -> list[str]:
     return [str(info[4][0]) for info in socket.getaddrinfo(host, None)]
 
 
+def site_host(host: str) -> str:
+    """A host as the robots-unavailable record keys it: lowercased, a leading ``www.`` dropped."""
+    host = host.lower()
+    return host[4:] if host.startswith("www.") else host
+
+
 def _random_token() -> str:
     return uuid.uuid4().hex
 
@@ -292,7 +308,12 @@ class SiteFetcher:
         page_check: PageVerifier | None = None,
         renderer: PageRenderer | None = None,
         follow_menu_hubs: bool = False,
+        robots_unavailable_since: Callable[[str], datetime | None] | None = None,
     ) -> None:
+        """``robots_unavailable_since(host)``: since when the host's robots.txt has been
+        unreachable by the caller's record (host without ``www.``), or ``None``
+        (ADR-0010 Amendment 4). Without it an unreachable robots.txt always skips the site.
+        """
         if not user_agent.strip():
             raise ValueError("SiteFetcher requires a non-empty User-Agent")
         self._cache_dir = cache_dir
@@ -318,12 +339,20 @@ class SiteFetcher:
         # origin -> rules; None means the site is skipped this run.
         self._robots: dict[str, Protego | None] = {}
         self._robots_reasons: dict[str, str] = {}
+        self._robots_unavailable_since = robots_unavailable_since
+        # origin -> since when its unreachable robots.txt was taken as unavailable
+        self._robots_unavailable: dict[str, datetime] = {}
         self._failure_reason = "network_error"
         self._site_failure: CaptureFailure | None = None
         self._found_via: dict[str, str] = {}
         self._menu_pdf: str | None = None  # a menu-named PDF link seen by discovery
         self._menu_pdf_via: str | None = None  # the page that linked it
         self._not_before: float = 0.0
+
+    @property
+    def site_failure(self) -> CaptureFailure | None:
+        """The last attempt's site-level failure, if it had one."""
+        return self._site_failure
 
     @property
     def verifier(self) -> str:
@@ -587,10 +616,21 @@ class SiteFetcher:
         """An origin's rules, or ``None`` to skip the site (owner decision D2.2).
 
         RFC 9309 §2.3.1: 4xx means "unavailable" (allow all); 5xx or an
-        unreachable server means "assume complete disallow".
+        unreachable server means "assume complete disallow", until it has been
+        unreachable for :data:`ROBOTS_UNAVAILABLE_AFTER` (§2.3.1.4, ADR-0010
+        Amendment 4): then it is unavailable too. A refused redirect, an oversized
+        body or a status outside 2xx/4xx/5xx is not "unreachable" and still skips.
         """
         self._robots_reasons[origin] = "robots_unavailable"
         result = self._get(f"{origin}/robots.txt", obey_robots=False)
+        unreachable = (
+            self._failure_reason == "network_error"
+            if result is None
+            else 500 <= result.status < 600  # noqa: PLR2004 - HTTP status classes
+        )
+        if unreachable and (since := self._unavailable_since(host)) is not None:
+            self._robots_unavailable[origin] = since
+            return Protego.parse("")
         if result is None:
             return None
         if 400 <= result.status < 500:  # noqa: PLR2004 - HTTP status classes
@@ -606,6 +646,26 @@ class SiteFetcher:
             self._crawl_delay[host] = max(self._crawl_delay.get(host, 0.0), float(delay))
         self._robots_reasons[origin] = "robots_disallowed"
         return rules
+
+    def _unavailable_since(self, host: str) -> datetime | None:
+        """The caller's start of ``host``'s unreachable robots.txt, once it is old enough."""
+        if self._robots_unavailable_since is None:
+            return None
+        since = self._robots_unavailable_since(site_host(host))
+        now = datetime.fromtimestamp(self._clock(), UTC)
+        return since if since is not None and now - since >= ROBOTS_UNAVAILABLE_AFTER else None
+
+    def robots_unavailable_for(self, url: str) -> datetime | None:
+        """Since when ``url``'s site robots.txt was taken as unavailable this run, or ``None``."""
+        key = site_host(urlsplit(url).hostname or "")
+        return next(
+            (
+                since
+                for origin, since in self._robots_unavailable.items()
+                if site_host(urlsplit(origin).hostname or "") == key
+            ),
+            None,
+        )
 
     # -- discovery ------------------------------------------------------------
 
@@ -637,9 +697,19 @@ class SiteFetcher:
                 read = pdf.reason_code in {"not_pdf", "pdf_unreadable", "pdf_no_text"}
                 reason = pdf.reason_code if read else "menu_pdf_only"
                 found = (*found, MenuPdfLinked(self._menu_pdf, reason))
+        failure = self.site_failure
+        if (
+            not found
+            and failure is not None
+            and (failure.reason_code == "network_error" or failure.reason_code.startswith("http_5"))
+            and self.robots_unavailable_for(website) is not None
+        ):
+            # (ADR-0010 Amendment 4) the 30-day rule let the crawl in, but the site still
+            # doesn't answer: the verdict stays the one it had (ADR-0032 Am 1 moves on)
+            failure = CaptureFailure("skipped", "robots_unavailable", failure.fetched_at)
         return (
             found
-            or self._site_failure
+            or failure
             or CaptureFailure("failed", "no_menu_found", datetime.fromtimestamp(self._clock(), UTC))
         )
 
@@ -677,6 +747,7 @@ class SiteFetcher:
             found_via,
             None,
             document.html,
+            self.robots_unavailable_for(result.url),
         )
 
     def verify_menu_attempt(
@@ -696,6 +767,7 @@ class SiteFetcher:
         self._failure_reason = "no_menu_found"
         # Re-evaluate robots under the same freshness floor.
         self._robots.clear()
+        self._robots_unavailable.clear()
         try:
             if is_pdf_link(menu_url):  # (ADR-0029 D2) a PDF menu: its own fresh read
                 pdf = self._pdf_menu(menu_url, found_via=None)
@@ -840,6 +912,7 @@ class SiteFetcher:
             found_via,
             result.render,
             result.text,
+            self.robots_unavailable_for(result.url),
         )
 
     def _platform_page(self, url: str) -> FetchResult | None:

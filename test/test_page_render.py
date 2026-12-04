@@ -19,7 +19,7 @@ from apps.discovery.menu_url import (
     ordering_platform_host,
     platform_links_by_host,
 )
-from apps.discovery.url_pipeline import WITHDRAW_REASONS, _with_render
+from apps.discovery.url_pipeline import WITHDRAW_REASONS, _with_fetch_notes
 from apps.discovery.web_client import (
     MAX_BODY_BYTES,
     MAX_RENDER_CANDIDATES,
@@ -361,8 +361,8 @@ def test_toast_app_is_a_toast_alias() -> None:
 def test_payload_records_the_renderer_and_a_static_pass_drops_it() -> None:
     rendered = MenuUrlDiscovery("https://x.com/m", "platform", _NOW, "sha256:a", None, "headed")
     static = MenuUrlDiscovery("https://x.com/m", "platform", _NOW, "sha256:a")
-    assert _with_render({"menu_url": "u"}, rendered) == {"menu_url": "u", "render": "headed"}
-    assert _with_render({"menu_url": "u", "render": "headed"}, static) == {"menu_url": "u"}
+    assert _with_fetch_notes({"menu_url": "u"}, rendered) == {"menu_url": "u", "render": "headed"}
+    assert _with_fetch_notes({"menu_url": "u", "render": "headed"}, static) == {"menu_url": "u"}
 
 
 # == BrowserRenderer against a fake Playwright ======================================

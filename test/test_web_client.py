@@ -10,6 +10,7 @@ from __future__ import annotations
 import gzip
 import json
 import socket
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 import httpx
@@ -19,6 +20,7 @@ import apps.discovery.web_client as web_client_module
 from apps.discovery.web_client import (
     CACHE_TTL_S,
     MAX_BODY_BYTES,
+    CaptureFailure,
     MenuUrlDiscovery,
     PageRenderer,
     PageVerifier,
@@ -82,6 +84,7 @@ def _fetcher(
     page_check: PageVerifier | None = None,
     renderer: PageRenderer | None = None,
     follow_menu_hubs: bool = False,
+    robots_unavailable_since: Callable[[str], datetime | None] | None = None,
 ) -> SiteFetcher:
     def handle(request: httpx.Request) -> httpx.Response:
         if calls is not None:
@@ -108,6 +111,7 @@ def _fetcher(
         page_check=page_check,
         renderer=renderer,
         follow_menu_hubs=follow_menu_hubs,
+        robots_unavailable_since=robots_unavailable_since,
     )
 
 
@@ -311,6 +315,123 @@ def test_unreachable_robots_skips_the_site(tmp_path: Path) -> None:
 def test_robots_redirect_off_site_skips_the_site(tmp_path: Path) -> None:
     routes = {"https://k.com/robots.txt": (301, "https://cdn.example.net/robots.txt", _TEXT)}
     with _fetcher(tmp_path, routes) as fetcher:
+        assert fetcher.allowed("https://k.com/menu") is False
+
+
+# -- (ADR-0010 Amendment 4) robots.txt unreachable for 30 days counts as unavailable ----
+
+_MENU_PAGE = "<html><head><title>Menu</title></head><body><h1>Menu</h1>Tacos $3</body></html>"
+
+
+def _days_ago(days: float) -> datetime:
+    return datetime.fromtimestamp(FakeClock().wall, UTC) - timedelta(days=days)
+
+
+def _unavailable(since: datetime | None) -> Callable[[str], datetime | None]:
+    return lambda host: since if host == "k.com" else None
+
+
+@pytest.mark.parametrize("status", [500, 503])
+def test_robots_5xx_for_30_days_allows_all_and_notes_it(tmp_path: Path, status: int) -> None:
+    since = _days_ago(30)
+    routes = {
+        "/robots.txt": (status, "", _TEXT),
+        "/": (200, "<html><body><a href='/menu'>Menu</a></body></html>", _HTML),
+        "/menu": (200, _MENU_PAGE, _HTML),
+    }
+    with _fetcher(tmp_path, routes, robots_unavailable_since=_unavailable(since)) as fetcher:
+        found = _menus(fetcher, "https://www.k.com/")
+    assert [m.menu_url for m in found] == ["https://www.k.com/menu"]
+    assert found[0].robots_unavailable_since == since
+
+
+def test_robots_5xx_for_under_30_days_still_skips_the_site(tmp_path: Path) -> None:
+    calls: list[str] = []
+    routes = {"/robots.txt": (503, "", _TEXT), "/menu": (200, _MENU_PAGE, _HTML)}
+    with _fetcher(
+        tmp_path, routes, calls=calls, robots_unavailable_since=_unavailable(_days_ago(29))
+    ) as fetcher:
+        attempt = fetcher.discover_menu_attempt("https://k.com/")
+    assert isinstance(attempt, CaptureFailure)
+    assert (attempt.outcome, attempt.reason_code) == ("skipped", "robots_unavailable")
+    assert calls == ["https://k.com/robots.txt"]
+
+
+def test_a_readable_robots_applies_its_rules_whatever_the_record(tmp_path: Path) -> None:
+    routes = {"/robots.txt": (200, "User-agent: *\nDisallow: /menu", _TEXT)}
+    with _fetcher(
+        tmp_path, routes, robots_unavailable_since=_unavailable(_days_ago(90))
+    ) as fetcher:
+        assert fetcher.allowed("https://k.com/menu") is False
+        assert fetcher.robots_unavailable_for("https://k.com/") is None
+
+
+def test_robots_redirected_off_site_is_not_unavailable(tmp_path: Path) -> None:
+    # Not "unreachable": the 30-day rule doesn't cover it (an owner question, P8-44)
+    routes = {"https://k.com/robots.txt": (301, "https://cdn.example.net/robots.txt", _TEXT)}
+    with _fetcher(
+        tmp_path, routes, robots_unavailable_since=_unavailable(_days_ago(90))
+    ) as fetcher:
+        assert fetcher.allowed("https://k.com/menu") is False
+
+
+def test_an_unreachable_site_keeps_its_robots_unavailable_verdict(tmp_path: Path) -> None:
+    # The rule lets the crawl in, but nothing answers: ADR-0032 Am 1 still moves on.
+    calls: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectTimeout("slow")
+
+    with _fetcher(
+        tmp_path,
+        {},
+        calls=calls,
+        handler=handle,
+        robots_unavailable_since=_unavailable(_days_ago(45)),
+    ) as fetcher:
+        attempt = fetcher.discover_menu_attempt("https://k.com/")
+    assert isinstance(attempt, CaptureFailure)
+    assert (attempt.outcome, attempt.reason_code) == ("skipped", "robots_unavailable")
+    assert "https://k.com/" in calls, "the homepage was tried under the rule"
+
+
+def test_reverification_reads_robots_again_and_drops_the_note(tmp_path: Path) -> None:
+    state = {"robots": 503}
+    pages = {
+        "/": "<html><body><a href='/menu'>Menu</a></body></html>",
+        "/menu": _MENU_PAGE,
+    }
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(state["robots"], text="", headers={"content-type": _TEXT})
+        body = pages.get(request.url.path, "nope")
+        status = 200 if request.url.path in pages else 404
+        return httpx.Response(status, text=body, headers={"content-type": _HTML})
+
+    clock = FakeClock()
+    with _fetcher(
+        tmp_path,
+        {},
+        clock=clock,
+        handler=handle,
+        robots_unavailable_since=_unavailable(_days_ago(40)),
+    ) as fetcher:
+        assert _menus(fetcher, "https://k.com/")[0].robots_unavailable_since is not None
+        state["robots"] = 200
+        clock.wall += CACHE_TTL_S + 1  # the next run: robots.txt is read again
+        again = fetcher.verify_menu_attempt(
+            "https://k.com/",
+            "https://k.com/menu",
+            not_before=datetime.fromtimestamp(clock.wall, UTC),
+        )
+    assert isinstance(again, MenuUrlDiscovery)
+    assert again.robots_unavailable_since is None
+
+
+def test_without_a_record_an_unreachable_robots_skips_as_before(tmp_path: Path) -> None:
+    routes = {"/robots.txt": (503, "", _TEXT), "/menu": (200, _MENU_PAGE, _HTML)}
+    with _fetcher(tmp_path, routes, robots_unavailable_since=_unavailable(None)) as fetcher:
         assert fetcher.allowed("https://k.com/menu") is False
 
 
