@@ -38,9 +38,11 @@ timeout = 300
 
 [tool.coverage.run]
 # Measure application code only; counting test files inflated the total.
+# scripts/ holds one-off measurement scripts behind docs/reviews records
+# (owner decision 2026-12-03): they are records, not application code.
 # The CI threshold (--cov-fail-under) lives in ci.yml, not here, because
 # local runs without a database skip the DB tests and would always fail it.
-omit = ["test/*"]
+omit = ["test/*", "scripts/*"]
 
 [dependency-groups]
 dev = [
