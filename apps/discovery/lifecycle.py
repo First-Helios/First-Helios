@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING
 
@@ -57,6 +58,47 @@ if TYPE_CHECKING:
     from apps.discovery.overture import OverturePoi
 
 RELOCATION_RADIUS_M = 50.0
+# (ADR-0012 Amendment 2) A point that moves less than this, with the same house number and
+# ZIP, is the source refining its coordinates, not the venue moving.
+SAME_ADDRESS_RADIUS_M = 500.0
+# Words that don't tell one business from another, for the rebrand rule (Amendment 2).
+GENERIC_NAME_WORDS = frozenset(
+    [
+        "a",
+        "an",
+        "and",
+        "at",
+        "of",
+        "the",
+        "co",
+        "company",
+        "corp",
+        "corporation",
+        "inc",
+        "llc",
+        "lp",
+        "ltd",
+        "austin",
+        "texas",
+        "tx",
+        "bar",
+        "bakery",
+        "bistro",
+        "cafe",
+        "coffee",
+        "food",
+        "foods",
+        "grill",
+        "house",
+        "kitchen",
+        "restaurant",
+        "shop",
+    ]
+)
+_HOUSE_NUMBER = re.compile(r"^\s*(\d+)\b")
+_ZIP_PLUS4 = re.compile(r"\b(\d{5})-\d{4}\b")
+_ISO_US_REGION = re.compile(r"\bus-([a-z]{2})\b")
+_NOT_ALNUM = re.compile(r"[^0-9a-z]+")
 MISSING_RELEASES = 2
 COUNT_FLOOR = 0.9
 FILTER_POLICY = "food-primary-or-restaurant-v1"
@@ -207,6 +249,45 @@ def _owned(session: Session, est: Establishment, record_id: int) -> bool:
     )
 
 
+def same_business(old: str, new: str) -> bool:
+    """Whether two name fingerprints name one business (ADR-0012 Amendment 2).
+
+    A new name is a rebrand only when it shares no telling word with the old one and
+    is not the same name re-spaced: ``pluckers`` / ``pluckers wing bar``,
+    ``kickinmomo`` / ``kickin momo`` and ``taqueria mx`` / ``taqueria m x`` are renames.
+    """
+    old_words, new_words = old.split(), new.split()
+    old_core = [w for w in old_words if w not in GENERIC_NAME_WORDS]
+    new_core = [w for w in new_words if w not in GENERIC_NAME_WORDS]
+    if "".join(old_words) == "".join(new_words) or (
+        old_core and "".join(old_core) == "".join(new_core)
+    ):
+        return True
+    if set(old_words) <= set(new_words) or set(new_words) <= set(old_words):
+        return True
+    return bool(set(old_core) & set(new_core))
+
+
+def _address_text(address: str) -> str:
+    text = _ISO_US_REGION.sub(r"\1", address.lower())
+    return _NOT_ALNUM.sub(" ", _ZIP_PLUS4.sub(r"\1", text)).strip()
+
+
+def same_address(old: str | None, new: str | None) -> bool:
+    """The same address text, or the same house number (ADR-0012 Amendment 2).
+
+    Callers apply it only within ``SAME_ADDRESS_RADIUS_M``: there a matching house
+    number is the source correcting a street spelling or ZIP, not a move.
+    """
+    if not old or not new:
+        return False
+    if _address_text(old) == _address_text(new):
+        return True
+    old_house = _HOUSE_NUMBER.match(old.split(",", 1)[0])
+    new_house = _HOUSE_NUMBER.match(new.split(",", 1)[0])
+    return old_house is not None and new_house is not None and old_house[1] == new_house[1]
+
+
 def _closure(session: Session, subject_id: int) -> DiscoveryLifecycleState | None:
     return session.scalar(
         select(DiscoveryLifecycleState)
@@ -319,18 +400,26 @@ def project_observation(
         report.skip(f"venue {est.subject_id}: address change without comparable coordinates")
         return
     fp = name_fingerprint(poi.name)
-    rebrand = fp != org.name_fingerprint
-    relocate = (
+    rebrand = not same_business(org.name_fingerprint or "", fp)
+    comparable = (
         poi.latitude is not None
         and poi.longitude is not None
         and place.latitude is not None
         and place.longitude is not None
-    ) and not within_radius_m(
-        float(poi.latitude),
-        float(poi.longitude),
-        float(place.latitude),
-        float(place.longitude),
-        RELOCATION_RADIUS_M,
+    )
+
+    def beyond(radius_m: float) -> bool:
+        return comparable and not within_radius_m(
+            float(poi.latitude),  # type: ignore[arg-type]
+            float(poi.longitude),  # type: ignore[arg-type]
+            float(place.latitude),  # type: ignore[arg-type]
+            float(place.longitude),  # type: ignore[arg-type]
+            radius_m,
+        )
+
+    # A point refined at the same address is not a move (ADR-0012 Amendment 2).
+    relocate = beyond(RELOCATION_RADIUS_M) and (
+        beyond(SAME_ADDRESS_RADIUS_M) or not same_address(place.address, poi.address)
     )
     # ADR-0014: an override, or its withdrawal against the Overture Version the
     # venue already reflects (projected, or minted from it), corrects our data;
@@ -383,7 +472,8 @@ def project_observation(
     # Update surviving parents too (e.g. a display correction plus relocation).
     changed = False
     if not rebrand and org.canonical_name != poi.name.strip():
-        org.canonical_name = poi.name.strip()
+        # A rename in place (ADR-0012 Amendment 2) keeps dedupe on the current name too.
+        org.canonical_name, org.name_fingerprint = poi.name.strip(), fp
         changed = True
     if not relocate:
         for attr, value in (

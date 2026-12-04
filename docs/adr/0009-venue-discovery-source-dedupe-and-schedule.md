@@ -373,3 +373,14 @@ from 2026-09 on, so the November release (2026-11-18.0) could not be applied.
   `noodles_restaurant` is gone (21; `ramen_restaurant`, 21 in November, is mapped to noodles as
   the likely successor, unverified). The new names are added next to the old ones
   (`overture-venue-v2`), so site filters keep their venues.
+
+## Amendment 3 (2026-12-04): ISO region codes read as postal codes
+
+**Status: accepted** (fix found by the P8-46 dry run; no design choice).
+
+Taxonomy-era releases write `addresses[].region` as ISO 3166-2 (`US-TX`). Every other source,
+and every menu page, writes the postal code (`TX`). The dry run of the November apply changed
+7,919 catalog addresses only in the region. The place check (`place-v1`) compares a page's state
+with the venue's region, so `US-TX` would have marked every Austin page as another metro's.
+Readers now map `US-XX` to `XX` where they read an address: `_format_address` (the stored
+Place address) and `place_check.venue_place`. Bronze keeps the source's value.

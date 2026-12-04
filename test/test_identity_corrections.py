@@ -328,7 +328,7 @@ def test_parent_still_used_by_another_venue_is_kept(session: Session) -> None:
     closed = venue(session, twin.gers_id)
     # The twin relocates in the next release: its old venue closes but stays
     # current and keeps the Organization the new venue shares.
-    moved = poi(key=twin.gers_id, name="Pinthouse Pizza", lat=30.31, lon=-97.7)
+    moved = poi(key=twin.gers_id, name="Pinthouse Pizza", lat=30.31, lon=-97.7, address="9 Oak St")
     assert discover(session, [here, moved], 1).lifecycle.relocated == 1
     relocated = venue(session, twin.gers_id)
     assert relocated.organization_subject_id == closed.organization_subject_id

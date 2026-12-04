@@ -62,6 +62,7 @@ from urllib.parse import urlsplit
 
 from sqlalchemy import select
 
+from apps.discovery.overture import state_code
 from packages.helios_core.provenance.models import (
     Capture,
     Source,
@@ -354,8 +355,11 @@ def _text(value: object) -> str | None:
 
 def venue_place(payload: dict[str, object]) -> VenuePlace:
     address = overture_address(payload)
+    region = _text(address.get("region"))
     return VenuePlace(
-        _text(address.get("locality")), _text(address.get("region")), _text(address.get("postcode"))
+        _text(address.get("locality")),
+        state_code(region) if region else None,
+        _text(address.get("postcode")),
     )
 
 
