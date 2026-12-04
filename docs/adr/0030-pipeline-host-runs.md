@@ -781,10 +781,10 @@ steps per batch.
 
   Until then, runs use one endpoint as today.
 
-## Amendment 3 (2026-12-03, proposed): discovery runs at the start of each monthly run
+## Amendment 3 (2026-12-03, accepted): discovery runs at the start of each monthly run
 
-**Status:** Proposed 2026-12-03 (session P8-43, audit lever L1). Stop for owner review. Nothing
-is built. Record: [P8-43 menu-loss levers](../reviews/2026-12-03-p8-43-menu-loss-levers.md).
+**Status:** Accepted 2026-12-03 by the owner, Q1–Q4 as recommended (session P8-43, audit lever
+L1). Not built yet: #234 first. Record: [P8-43 menu-loss levers](../reviews/2026-12-03-p8-43-menu-loss-levers.md).
 
 **The problem.** Amendment 1 left discovery unscheduled ("an owner or agent step against the
 master, done before the 10th"). No session has run it since the laptop's `resolve_urls --render`
@@ -864,3 +864,15 @@ of 2026-10-28. On the Pi master (read-only, 2026-12-03):
   measured. The cost is a few requests per site. The first run report measures it.
 - **Q4. Order of work.** #234 merged and deployed first, then the build PR, first run
   2027-01-10. The 2026-12-10 run stays as Amendment 1 built it.
+
+### Owner answers (2026-12-03)
+
+- **Q1:** a step inside the monthly loop, before batch 001.
+- **Q2:** retry every failed website each month. No backoff.
+- **Q3:** `--follow-menu-hubs` on. The first run report measures what it adds.
+- **Q4:** #234 merged and deployed first, then the build PR. The first scheduled discovery is
+  the 2027-01-10 run.
+- **Proposal item 2 is superseded:** the owner accepted [ADR-0033](./0033-discovery-recall-levers.md)
+  D2 (rendering in discovery, **no render budget**). The discovery step runs with `--render`
+  under `xvfb-run`, like the fetch, once D2 is built. Until then it runs static. The first run's
+  estimate grows from ~22 h by about 8–16 h of renders.

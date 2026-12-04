@@ -1,6 +1,7 @@
 # ADR-0033: Discovery recall levers: bot-blocked sites, off-site menu links, rendering on the Pi
 
-**Status:** Proposed 2026-12-03 (session P8-43). Stop for owner review. Nothing is built.
+**Status:** Accepted 2026-12-03 by the owner (session P8-43), with changes to D1, D2 and D3.1:
+see [Owner answers](#owner-answers-2026-12-03). Nothing is built.
 **Date:** 2026-12-03
 
 ## Context
@@ -52,6 +53,12 @@ Friends). In Pflugerville, 0 of the 20 bot-blocked venues gain a menu. The Kebab
    is a crawl seed only. The OSM value is never stored as a served value.
 3. Provenance as Am 1 decision 4: `origin` `foursquare` / `openstreetmap`, method
    `website-<origin>`.
+4. **Bot-blocked venues are labelled for a possible future workaround (owner).** No new schema:
+   the failure Capture's reason (`http_403`, or `bot_challenge` from a render) is the label. The
+   monthly run report's Discovery section counts the venues whose latest discovery outcome is
+   bot-blocked with no verified alternative, and writes their list (`bot_blocked.csv`: venue,
+   website, reason, first and last blocked date) to the run directory. This ADR builds no
+   workaround and allows none. Any future one needs its own decision.
 
 **Cost.** One more site attempt for at most ~104 venues per run.
 
@@ -73,9 +80,9 @@ its own.
    like the fetch already does, keeping the per-site cap (`MAX_RENDER_CANDIDATES` = 2) and all
    ADR-0013 Amendment 2 rules (browser-read robots.txt, sub-request checks, a challenge is
    `bot_challenge`, never solved).
-2. **A per-run render budget** (`--max-renders`, default 600 ≈ 9 h at 52 s). Past the budget, a
-   page that needs a render is a `skipped/js_only` Capture for that run. With #234 that keeps
-   any saved URL.
+2. **No render budget (owner).** Every candidate that needs a render gets one, within the per-site
+   cap. The run report records the render count and time, so a budget can be added later if a
+   run grows too long.
 3. ADR-0013 §4's Pi gate is closed by recording the first run's render success rate, median and
    peak time, and peak RAM in the run report.
 
@@ -103,9 +110,14 @@ and ran the page check and `address_on_page` on them:
 
 **Proposal.**
 
-1. **Not proposed: same site = same registrable domain.** The measurement shows that sibling
-   subdomains lead to brand-wide chain menus, not venue menus. Exact-host matching (ADR-0010
-   Amendment 3) stays.
+1. **Same site = same registrable domain, for candidate links (owner, against the agent's
+   recommendation).** A homepage link to another subdomain of the website's domain (the host minus
+   its first label, when that leaves at least two labels) is an own-site candidate, checked like
+   any own-site page: the page check, then the place check (its other-location and chain rules,
+   ADR-0025). Records stay per venue (ADR-0022), with the sibling host kept in the URL. No
+   public-suffix dependency: two-label domains cover the catalog. Expected effect from the probe:
+   brand-wide chain menus (6 of 59 sites), no venue-specific ones. The first run report measures
+   how many reach Gold and whether any are wrong-place.
 2. **Off-site menu links without a host list.** A homepage anchor whose text or path is
    menu-named (`looks_like_menu`) or says "order", and that points to another public host (not
    a sibling subdomain), is a candidate. At most `MAX_PLATFORM_CANDIDATES` (3) are tried per
@@ -135,6 +147,17 @@ probe find (Bombay Walaa Chaat's Boons page, no address).
   nine-host list only.
 - **Q6. Order.** #234 first, then ADR-0030 Amendment 3, then D2, D1 and D3.2 as separate build PRs
   (recommended). Each is measured on the next monthly run's report.
+
+## Owner answers (2026-12-03)
+
+- **Q1 (D1):** yes, `http_403` moves to an alternative on another host only, **and** bot-blocked
+  venues are labelled for a possible future workaround (D1 item 4).
+- **Q2 (D1):** OSM `website:menu` as a crawl seed.
+- **Q3 (D2):** render in Pi discovery, **with no budget** (D2 item 2).
+- **Q4 (D3.1):** **yes**, sibling subdomains count as the same site (the agent recommended no).
+- **Q5 (D3.2):** off-site menu links with the address guard.
+- **Q6:** #234, then ADR-0030 Amendment 3, then D2, then D1 (on top of ADR-0032 Am 1, #236),
+  then D3.1 and D3.2 together. Each is its own build PR, measured on the next monthly run report.
 
 ## References
 

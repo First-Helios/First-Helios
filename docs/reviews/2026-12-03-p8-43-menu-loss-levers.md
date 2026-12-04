@@ -31,7 +31,7 @@ Also found and fixed: a resolve_urls run without a renderer would **withdraw** t
 URLs that a render verified ([#234](https://github.com/First-Helios/First-Helios/pull/234), a
 bug-fix PR with tests).
 
-Proposed, stopping for review: [ADR-0030 Amendment 3](../adr/0030-pipeline-host-runs.md#amendment-3-2026-12-03-proposed-discovery-runs-at-the-start-of-each-monthly-run)
+Accepted by the owner on 2026-12-03 (§9): [ADR-0030 Amendment 3](../adr/0030-pipeline-host-runs.md#amendment-3-2026-12-03-accepted-discovery-runs-at-the-start-of-each-monthly-run)
 (L1) and [ADR-0033](../adr/0033-discovery-recall-levers.md) (bot-blocked alternatives,
 rendering in Pi discovery, off-site menu links).
 
@@ -76,18 +76,18 @@ one.
 
 | # | Lever | In reach, catalog | Pflugerville | Effort | Gate |
 |---|---|---|---|---|---|
-| L1 | `resolve_urls` at the start of each monthly run | 5,881 venues (5,200 websites) retried; probe: 6 of 150 `no_menu_found` sites find a menu now | 169 retried; 1 of 49 found | Small: one loop step + report section; ~22 h per run on the Pi | **ADR-0030 Am 3, owner** |
+| L1 | `resolve_urls` at the start of each monthly run | 5,881 venues (5,200 websites) retried; probe: 6 of 150 `no_menu_found` sites find a menu now | 169 retried; 1 of 49 found | Small: one loop step + report section; ~22 h per run on the Pi | **ADR-0030 Am 3, accepted** |
 | L1′ | Re-verification without a renderer keeps JS-only URLs | protects 460 records (309 platform venues, 67 own-site pages) | — | Done | [#234](https://github.com/First-Helios/First-Helios/pull/234) review |
 | L2 | Page-check recall on pages that print prices (homepage or `/menu`) | 3 real misses (11 flagged) of 150 → ~41 websites | 2 (both kwickmenu.com) | Labelled measurement, then classifier work | ADR-0013 §8 (measure first) |
 | L3 | Secondary websites (ADR-0032 Am 1, accepted, being built) | 324 website venues on Am 1 triggers + 233 without a website have a different-host alternative | 17 | Being built | Built under Am 1 |
-| L4a | Sibling subdomains as own-site candidates | 31 of 150 link one (29 chains); **0** venue menus (6 brand-wide chain menus) | 17 of 49 link one, all chains; 0 | Small rule change | ADR-0033 D3.1: **not recommended** |
-| L4b | Off-site menu or order links, with the address guard | 23 of 150 link one; **2** pass page check + address → ~28 websites | 6 of 49 link one; 0 (Los Magueyes' themenustar8 page refused) | Medium | **ADR-0033 D3.2** |
-| L5 | Rendering in Pi discovery, 600-render budget | 39 of 150 → ~540 websites, plus platform pages | 14 (audit: 12) | Small code (`--render`, a budget), ~8–16 h on the Pi | **ADR-0033 D2** (closes ADR-0013 §4's Pi gate) |
-| D1 | A 403 moves to an alternative on another host; OSM `website:menu` | 104 of 864 have an alternative; **10 verified** in probe B | 0 of 20 | Small, inside Am 1's code | **ADR-0033 D1** |
-| L6 | Price-less pages | 885 venues with pages, no Gold: 617 show no prices, 60 unsectioned (L9), extraction loss ~3 of 34 labelled | 0 of 8 independents | — | Owner confirms labels (§6) |
-| L9 | Unsectioned prices into Gold | 60 venues, 1,729 prices | 0 | ADR-0006 change | Owner (#177 Q1 kept the rule) |
+| L4a | Sibling subdomains as own-site candidates | 31 of 150 link one (29 chains); **0** venue menus (6 brand-wide chain menus) | 17 of 49 link one, all chains; 0 | Small rule change | **ADR-0033 D3.1, accepted** (agent recommended no) |
+| L4b | Off-site menu or order links, with the address guard | 23 of 150 link one; **2** pass page check + address → ~28 websites | 6 of 49 link one; 0 (Los Magueyes' themenustar8 page refused) | Medium | **ADR-0033 D3.2, accepted** |
+| L5 | Rendering in Pi discovery, no budget | 39 of 150 → ~540 websites, plus platform pages | 14 (audit: 12) | Small code (`--render`), ~8–16 h on the Pi | **ADR-0033 D2, accepted** (closes ADR-0013 §4's Pi gate) |
+| D1 | A 403 moves to an alternative on another host; OSM `website:menu` | 104 of 864 have an alternative; **10 verified** in probe B | 0 of 20 | Small, inside Am 1's code | **ADR-0033 D1, accepted** (+ bot-blocked list) |
+| L6 | Price-less pages | 885 venues with pages, no Gold: 617 show no prices, 60 unsectioned (L9), extraction loss ~3 of 34 labelled | 0 of 8 independents | — | Labels owner-confirmed (§6) |
+| L9 | Unsectioned prices into Gold | 60 venues, 1,729 prices | 0 | ADR-0006 change | Owner: size a rule change (§9) |
 | L7 | Fabaceae `wrong_place` | 0: the rule is right | 1 (stays out) | — | — |
-| L8 | Apply the November Overture release | 34 stuck venues gain a website, 130 change host; 895 absent (783 stuck) | 1 gains, 13 absent | ADR-0009 refresh | Owner (Pi write) |
+| L8 | Apply the November Overture release | 34 stuck venues gain a website, 130 change host; 895 absent (783 stuck) | 1 gains, 13 absent | ADR-0009 refresh | Owner: apply after #236's Pi run (§9) |
 | — | No link anywhere, no closure signal (floor) | 1,941 (+78 social-only) | 61 | — | — |
 
 ## 1. L1: discovery is not scheduled (question 1)
@@ -175,7 +175,7 @@ Probe A flagged 11 of 150 random and 5 of 49 Pflugerville sites where the homepa
 page prints at least 10 prices and `classifier-v2+v3` rejects it. Their cached text was read and
 labelled:
 
-| Site | Set | Agent label | What the page shows |
+| Site | Set | Label | What the page shows |
 |---|---|---|---|
 | Desi District (`/menu`) | random | **missed menu** | combos and dishes, $7.99–$14.99 |
 | Falafel N' More (homepage) | random | **missed menu** | dishes with prices and calories |
@@ -268,7 +268,7 @@ then the independents were read and labelled:
 
 **Labels for the Pflugerville independents the audit flagged** (stored page read in full):
 
-| Venue | Page | Agent label | What the page shows |
+| Venue | Page | Label (owner-confirmed) | What the page shows |
 |---|---|---|---|
 | Russo's | `nypizzeria.com/menu`, `/gluten-free` | no prices shown | sizes ("Medium 12 inch") only |
 | Gen Korean BBQ | `genkoreanbbq.com/menu` ×2 | no prices shown | AYCE tiers and selection counts, no amounts |
@@ -331,13 +331,22 @@ the November Overture release, or not `open` there.
   link for them. The 646 with a closure signal are candidates for retirement through the
   lifecycle (ADR-0012), not discovery.
 
-## What waits on the owner
+## 9. Owner decisions (2026-12-03)
 
-1. **#234** (bug fix, draft): review and merge before any `resolve_urls` on the Pi.
-2. **ADR-0030 Amendment 3** Q1–Q4: scheduled discovery in the monthly run.
-3. **ADR-0033** Q1–Q6: 403 alternatives, OSM menu tags, rendering in Pi discovery, sibling
-   subdomains (recommended no), off-site menu links.
-4. **§6 labels:** confirm that the audit's 8 independents print no prices, and the 3
-   extraction losses.
-5. **L9:** whether to size the unsectioned-price rule again (60 venues, 1,729 prices).
-6. **L8:** applying the November Overture release to the Pi (783 stuck venues are absent from it).
+The owner answered every question on 2026-12-03:
+
+| Question | Answer |
+|---|---|
+| ADR-0030 Am 3 Q1–Q4 | As recommended: a step in the monthly loop, retry every month, `--follow-menu-hubs` on, #234 first and the first scheduled discovery on 2027-01-10 |
+| ADR-0033 Q1 (D1, 403) | Yes, toward a different host only, **and label bot-blocked venues** for a possible future workaround (a list in each run report; no workaround built or allowed) |
+| ADR-0033 Q2 (D1, OSM `website:menu`) | Yes, as a crawl seed |
+| ADR-0033 Q3 (D2, render) | Yes, **with no render budget** |
+| ADR-0033 Q4 (D3.1, sibling subdomains) | **Yes** (the agent recommended no) |
+| ADR-0033 Q5 (D3.2, off-site links) | Yes, with the address guard |
+| ADR-0033 Q6 (order) | #234 → Am 3 → D2 → D1 → D3 |
+| §6 labels | Confirmed: the audit's 8 independents print no prices; 3 extraction losses among 34 others |
+| L9 (unsectioned prices) | Size a rule change: an ADR-0006 amendment with a labelled precision check on the 60 venues, stop before building |
+| L8 (November Overture release) | Apply to the Pi master after #236's secondary-website run, before the 2026-12-10 run, with a dry-run diff first |
+
+Also decided: CI's coverage gate omits `scripts/` (one-off measurement scripts, like these
+records). The coverage gap from #233 had turned main's Tests job red.
