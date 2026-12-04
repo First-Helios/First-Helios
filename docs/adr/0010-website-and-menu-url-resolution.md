@@ -10,6 +10,7 @@
 **Amended:** 2026-09-29 — menu-URL re-verification, see [Amendment — ADR-0015](#amendment--adr-0015-accepted-2026-09-29)
 **Amended:** 2026-12-04 — robots.txt unreachable for 30 days counts as unavailable, see [Amendment 4](#amendment-4-2026-12-04-accepted-an-unreachable-robotstxt-counts-as-unavailable-after-30-days) (session P8-44; owner decision reverses Amendment 1 D2.2)
 **Amended:** 2026-12-04 — a website that moved to another host, see [Amendment 5](#amendment-5-2026-12-04-accepted-not-built-a-website-that-moved-to-another-host) (session P8-44; accepted, not built)
+**Amended:** 2026-12-04 — brotli-encoded responses are decoded, see [Amendment 6](#amendment-6-2026-12-04-accepted-brotli-encoded-responses-are-decoded) (session P8-45; owner approved the `brotli` dependency)
 **Phase:** 4 (Venue Discovery, Identity & Geocoding)
 
 ## Context
@@ -423,15 +424,15 @@ reasonably long period, for example 30 days.
 robots.txt redirects to another host 49 % (95 % CI 42–56 %), TLS failure 17 %, readable again
 now 15 %, timeout 7 %, `5xx` 4 %, connection reset or refused 4 %, DNS 4 %. Every site has been
 unreachable since the October discovery runs (36–64 days, median 63). The rule applies to 68 of
-the 199. For 59 of them the homepage doesn't answer either, 9 answer a Cloudflare `52x`, and
-1 verifies a menu (Baked by Amy's): about **3 websites catalog-wide (95 % CI 1–18)**. None of
+the 199. For 59 of them the homepage doesn't answer either, 8 answer a Cloudflare `52x`, and
+1 answers `200` and verifies a menu (Baked by Amy's): about **3 websites catalog-wide (95 % CI 1–18)**. None of
 the 68 has a JavaScript-only homepage.
 
 **Not covered by the 30-day framing (flagged; owner question, answered in Amendment 5).**
 
 - **robots.txt that redirects to another host** (`redirect_refused`): 49 % of the sample. It is
   not unreachable: the server answers, with a redirect the fetcher refuses (Amendment 1 D2.3).
-  91 of those 98 homepages redirect off-site too (78 to the same host), so following only the
+  92 of those 98 homepages redirect off-site too (78 to the same host), so following only the
   robots.txt redirect would gain nothing. The website has moved: see Amendment 5.
 - An oversized robots.txt (`too_large`), a `Crawl-delay` above 60 s and a status outside
   2xx/4xx/5xx keep today's skip.
@@ -467,7 +468,7 @@ own robots.txt, the discovery User-Agent, `classifier-v2+v3`):
 | Hotels, venues (Hilton, Hyatt, Marriott, Bowlero, UFC) | ~10 | 1 | 0 |
 | Other (403s, sign-in pages, link shorteners) | ~7 | 0 | 0 |
 
-With the guard: 5 of 92, about 16 websites catalog-wide (95 % CI 7–35). No find showed the
+With the guard: 5 of 92, about 16 websites catalog-wide (95 % CI 7–36). No find showed the
 venue's street address on the menu page.
 
 **Decision.**
@@ -483,3 +484,32 @@ venue's street address on the menu page.
    (`moved_from`/`found_via`). The new host is never stored as the venue's served website.
 4. Its build goes in the ADR-0033 order of work (after D3, which shares the same-registrable-domain
    question for Sonic-style store-locator moves).
+
+## Amendment 6 (2026-12-04, accepted): brotli-encoded responses are decoded
+
+**Status:** Accepted 2026-12-04 by the owner (session P8-45, "add brotli"). Built in the same PR.
+Record: [P8-44](../reviews/2026-12-04-p8-44-pre-scan-loss-refinement.md) §3, "The brotli
+finding".
+
+**Context.** Popeyes store pages (29 `no_menu_found` venues) answer with `Content-Encoding: br`
+although the fetcher did not offer `br`. `httpx` decodes `br` only when the `brotli` package is
+installed, so the page check saw a 4,382-character binary blob and the site counted as a site
+failure. Only Popeyes did this in the P8-44 sample, and the yield after decoding was not
+measured (the rendered store page was empty).
+
+**Decision.**
+
+1. **`brotli` is a runtime dependency** (`pyproject.toml`, `uv.lock`). It is a library with
+   wheels for x86_64 and aarch64 and has no service, so the Docker and deploy story is unchanged.
+2. **Every `httpx` client then decodes `br` and offers it** in `Accept-Encoding` (`gzip, deflate,
+   br`), as browsers do. No fetch code changes. The 1 request/s pacing, the User-Agent, robots.txt
+   and the size cap are unchanged. `MAX_BODY_BYTES` still caps the *decoded* body, because
+   `_read_capped` counts the chunks `iter_bytes` yields after decoding.
+3. **Content hashes don't move.** `content_hash` is taken over the decoded body, so a page hashes
+   the same whether it arrives as `br`, `gzip` or plain.
+4. **A body that claims `br` but doesn't decode** raises `httpx.DecodingError`, an
+   `httpx.HTTPError`. The fetch records it as `network_error`, like any transport failure.
+
+**Doc fixes in the same PR** (P8-44 record, "Doc drift"): Amendment 4 now says 8 Cloudflare `52x`
+homepages plus Baked by Amy's `200` (was 9 `52x`) and 92 off-site homepages (was 91).
+Amendment 5's CI is 7–36 (was 7–35).
