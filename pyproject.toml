@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.18.4",
+    "brotli>=1.1.0",
     "duckdb>=1.1.0",
     "fastapi>=0.140.13",
     "httpx>=0.28.1",

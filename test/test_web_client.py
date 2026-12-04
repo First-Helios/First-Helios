@@ -13,6 +13,7 @@ import socket
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
+import brotli
 import httpx
 import pytest
 
@@ -239,6 +240,43 @@ def test_declared_content_length_over_cap_is_not_read(tmp_path: Path) -> None:
 
     with _fetcher(tmp_path, {}, handler=handle) as fetcher:
         assert fetcher.fetch("https://k.com/") is None
+
+
+def test_brotli_body_is_decoded(tmp_path: Path) -> None:
+    """A brotli body is read as text, even when the server sends it unasked (ADR-0010 Am 6).
+
+    P8-44: Popeyes store pages answer with ``Content-Encoding: br`` whatever the request
+    offers, and without the ``brotli`` package the page check saw a binary blob.
+    """
+    page = "<html><body><h1>Menu</h1><p>Chicken sandwich $5.99</p></body></html>"
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(
+            200,
+            headers={"content-type": _HTML, "content-encoding": "br"},
+            content=brotli.compress(page.encode()),
+        )
+
+    with _fetcher(tmp_path, {}, handler=handle) as fetcher:
+        result = fetcher.fetch("https://k.com/menu")
+    assert result is not None
+    assert result.text == page
+
+
+def test_undecodable_brotli_body_is_a_network_error(tmp_path: Path) -> None:
+    """A body that claims ``br`` but isn't brotli fails like any transport error."""
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(
+            200, headers={"content-type": _HTML, "content-encoding": "br"}, content=b"not brotli"
+        )
+
+    with _fetcher(tmp_path, {}, handler=handle) as fetcher:
+        assert fetcher.fetch("https://k.com/menu") is None
 
 
 # -- robots.txt ----------------------------------------------------------------
