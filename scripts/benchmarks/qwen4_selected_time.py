@@ -6,20 +6,16 @@ import sys
 import time
 
 from apps.menu_pipeline.llama_client import LlamaClient, http_client
-from scripts.benchmarks.qwen4_menu import OUT, pages
+from scripts.benchmarks.qwen4_menu import HOST, MODELS, OUT, pages
 
 model = sys.argv[1]
 jobs = pages("heldout")
 scores = json.loads((OUT / model / "scores.json").read_text())
-spec = {
-    "baseline": (19083, "Qwen3-4B-Instruct-2507-Q4_0.gguf"),
-    "candidate": (19084, "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"),
-}
-port, filename = spec[model]
+port, filename = MODELS[model]
 target = OUT / model / "selected-timing"
 target.mkdir(exist_ok=False)
 with http_client() as http, concurrent.futures.ThreadPoolExecutor(2) as pool:
-    client = LlamaClient(http, base_url=f"http://127.0.0.1:{port}")
+    client = LlamaClient(http, base_url=f"http://{HOST}:{port}")
     client.check_model(filename)
     for pid, chunk_list in jobs:
         selected = scores[pid]["selected"]

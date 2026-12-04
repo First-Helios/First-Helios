@@ -5,7 +5,7 @@ from typing import Any
 
 from packages.helios_parsing.evaluation import gold_page
 from packages.helios_parsing.validator import norm_tokens, parse_amount
-from scripts.benchmarks.qwen4_menu import DATA, OUT
+from scripts.benchmarks.qwen4_menu import DATA, MODELS, OUT
 
 
 def flags(model: str) -> list[dict[str, Any]]:
@@ -43,7 +43,7 @@ def flags(model: str) -> list[dict[str, Any]]:
 
 
 if __name__ == "__main__":
-    for model in ("baseline", "candidate"):
+    for model in MODELS:
         if (OUT / model / "scores.json").exists():
             checked = flags(model)
             (OUT / model / "variant-flags.json").write_text(json.dumps(checked, indent=2))

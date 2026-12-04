@@ -9,12 +9,12 @@ import httpx
 
 from packages.helios_parsing.output import parse_output
 from packages.helios_parsing.prompt import SYSTEM_PROMPT, sparse_retry, token_cap
-from scripts.benchmarks.qwen4_menu import OUT, pages
+from scripts.benchmarks.qwen4_menu import HOST, MODELS, OUT, pages
 
 model = sys.argv[1]
-port = {"baseline": 19083, "candidate": 19084}[model]
+port = MODELS[model][0]
 checks = []
-with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=60) as client:
+with httpx.Client(base_url=f"http://{HOST}:{port}", timeout=60) as client:
     ctx = client.get("/props").json()["default_generation_settings"]["n_ctx"]
     for pid, chunks in pages("smoke") + pages("heldout"):
         for idx, chunk in enumerate(chunks):

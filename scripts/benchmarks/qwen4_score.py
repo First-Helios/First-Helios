@@ -123,9 +123,9 @@ def metric_counts(counts: dict[str, int]) -> list[tuple[int, int]]:
     ]
 
 
-def compare() -> None:
+def compare(left_model: str = "baseline", right_model: str = "candidate") -> None:
     a, b = [
-        json.loads((OUT / model / "scores.json").read_text()) for model in ("baseline", "candidate")
+        json.loads((OUT / model / "scores.json").read_text()) for model in (left_model, right_model)
     ]
     assert a.keys() == b.keys() and all(a[k]["selected"] == b[k]["selected"] for k in a)
     report: dict[str, Any] = {}
@@ -148,11 +148,16 @@ def compare() -> None:
             "candidate_only": only[1],
             "ci95": intervals,
         }
-    (OUT / "comparison.json").write_text(json.dumps(report, indent=2))
+    name = (
+        "comparison.json"
+        if (left_model, right_model) == ("baseline", "candidate")
+        else f"comparison-{left_model}-{right_model}.json"
+    )
+    (OUT / name).write_text(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":
     if sys.argv[1] == "compare":
-        compare()
+        compare(*sys.argv[2:])
     else:
         score_model(sys.argv[1])

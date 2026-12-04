@@ -65,13 +65,33 @@ Both full-route intervals exclude zero. Gains are concentrated: three pages supp
 - **Regression — short inline prices (`7ef178c3867c`).** Under a crispy-rice appetizer the source prints `spicy tuna $7 / yellowtail $9 / wagyu $11`. In both routes the baseline recovered `yellowtail $9` and `wagyu $11`; the candidate skipped them. The fifth full-route baseline-only price is the whole cheesecake on `1940b47c8d56` (`$11.29/59.49`, Slice/Whole), where the candidate kept only the slice.
 - **Wrong size on a counted price (`83e00990e870`, Evangeline Café).** The scorer credits an accepted row whose item and amount match even if its size label is wrong. An audit of accepted multi-price rows found 17 such rows for each model, all on this page: for example `Roast Beef Po-Boy` prints `$11.99`, large `$18.99`, and both models accepted `$11.99` labeled `Lg`. Neither model is better here; the headline precision overstates both by the same 17 rows.
 
+## A Pi-sized candidate: UD-IQ2_XXS (stopped early)
+
+**Question.** Can any build of Qwen4-35B-A3B run on the Orange Pi 5 Plus (8 cores, 31 GiB RAM, no GPU)? During the P8-46 scan the scan session asked for at most 12 GB RSS and at least 12 GB MemAvailable. About 25 GiB was available, with the production Qwen3-4B server using about 4.4 GiB.
+
+**Sizes.** Qwen publishes only `Qwen4-35B-A3B` (and FP8), with no smaller Qwen4 model. The smallest GGUFs are unsloth's 1–2-bit "UD" builds: IQ1_S 21.3 GB, IQ1_M 22.4 GB, IQ2_XXS 23.4 GB. The smallest K-quant, UD-Q2_K_XL, is 27.7 GB. ggml-org's Q2_K is 27.9 GB and the benchmarked Q4_K_M 32.9 GB. Nothing fits the 12 GB cap. IQ2_XXS fits the Pi's free RAM only by leaving about 1–2 GB of headroom. Nothing was run on the Pi.
+
+**Laptop test.** We ran unsloth `UD-IQ2_XXS` (revision `85a5118`, both shard hashes verified) through the same procedure: same llama.cpp b12992, launcher flags, prompt, grammar, caps and client (`qwen4_iq2xxs.sh`, `qwen4_run_model.sh iq2xxs`). It passed the dev smoke test and the context check (minimum spare 1,881 tokens). Its embedded chat template differs from ggml-org's only in how earlier assistant turns are rendered. Requests are single-turn, so the rendered prompts are the same. The run was stopped at the owner's request after 6 of 32 pages, because speed alone decides the Pi question.
+
+| Same 6 pages, 32 chunks | Qwen3-4B Q4_0 | Qwen4 Q4_K_M | Qwen4 UD-IQ2_XXS |
+|---|---:|---:|---:|
+| Labeled prices recovered (of 271) | 262 | 267 | 267 |
+| False accepted rows | 19 | 15 | 18 |
+| Model wall time | 74 s | 267 s | 1,725 s |
+| Median generation / prompt speed, tokens/s (whole run) | 50.2 / 1,328 | 17.6 / 167 | 2.6 / 69 |
+| Peak server RSS / device memory (whole run) | 2.6 GiB / 4,663 MiB | 14.8 GiB / 7,401 MiB | 11.1 GiB / 7,371 MiB |
+
+All 32 IQ2_XXS chunks stopped normally, with no errors or truncation. The six pages (`096b0dc522c6`, `384eeac6c949`, `3c346e3ef95c`, `77ad6b502d78`, `83e00990e870`, `c7c5eb7eb348`) are mostly easy, so the quality columns are no evidence either way. The speed gap is the finding. IQ2_XXS is 6.5× slower than Q4_K_M on the same laptop and runtime, and 23× slower than the production model. At that rate the full 238 chunks would take about 3.5 hours. IQ "i-quant" weights are expensive to dequantize on CPU, and most experts run on CPU here.
+
+**Pi verdict, from the laptop measurement.** On the Pi every expert runs on four Cortex-A76 cores. IQ2_XXS would generate well below its laptop rate of 2.6 tokens/s, and its RAM use would break the scan's headroom rule. The K-quants that decode quickly on CPU are all larger than the Pi's free RAM. **No published build of Qwen4-35B-A3B is practical on this Pi**, so the Pi stays on Qwen3-4B. The Pi test was cancelled, and the scan session was told before anything ran.
+
 ## Recommendation
 
 **Collect more evidence, then replace the laptop default; do not adopt the candidate selectively.**
 
 - *As the full extractor* the candidate adds 80 correct labeled prices (+5.8 points recall) and removes 107 false accepted rows (−7.4 points precision error) on the same 32 pages, both clearly outside page-level noise. The cost is 2.7× the laptop model time (about 55 s against 20 s per page), 14.8 GiB of RAM and nearly all of the 8 GiB GPU. At the observed rate, a run that takes the baseline one hour would take the candidate about 2 h 45 min.
 - *Selectively at t = 0.25* it adds only 21 correct prices and removes 22 false rows for 2.1× the selected-chunk time, and neither difference is distinguishable from zero. The candidate's full route beats the baseline's fallback route on both metrics (0.964 vs 0.928 recall, 0.952 vs 0.902 precision), so the value is in calling it on every chunk.
-- *Before replacing*: (1) confirm on a second frozen draw, since three pages supply most of the recall gain; (2) soak-test llama.cpp b12992 on the laptop, since it aborted once; (3) check whether the Pi has the memory to hold the 32.9 GB weights at all — this benchmark says nothing about Pi speed. Production rollout remains a separate decision.
+- *Before replacing*: (1) confirm on a second frozen draw, since three pages supply most of the recall gain; (2) soak-test llama.cpp b12992 on the laptop, since it aborted once; and (3) treat the candidate as laptop-only: the Pi section above found no build that is practical there. Production rollout remains a separate decision.
 
 ## Reproduction and artifacts
 
@@ -104,4 +124,7 @@ model=baseline   # use candidate on the second pass
 # Standalone timing, after stopping the final full-run server
 bash "$s/qwen4_time_fallback.sh"
 "$py" "$s/qwen4_routes.py"
+
+# Pi-sized IQ2_XXS pass (weights hashes in model-manifest.txt); stopped after 6 pages
+bash "$s/qwen4_run_model.sh" iq2xxs
 ```

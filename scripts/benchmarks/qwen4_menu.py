@@ -21,6 +21,13 @@ from packages.helios_parsing.segment import segment, text_hash
 MAIN = Path(os.environ.get("HELIOS_ORIGINAL", "../First-Helios")).resolve()
 DATA = MAIN / "var/text-first/p8-38/heldout/set"
 OUT = Path(os.environ.get("HELIOS_BENCH_OUT", "var/qwen-bench"))
+# Each benchmark server listens on loopback; the Pi run reaches its port through an SSH tunnel.
+HOST = os.environ.get("HELIOS_BENCH_HOST", "127.0.0.1")
+MODELS = {
+    "baseline": (19083, "Qwen3-4B-Instruct-2507-Q4_0.gguf"),
+    "candidate": (19084, "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"),
+    "iq2xxs": (19085, "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf"),
+}
 sys.path.append(str(MAIN / "var/text-first"))
 # The frozen dev loader lives in the gitignored var/ tree, as in scripts/p8_39.
 devset = import_module("devset")
@@ -78,11 +85,8 @@ def pages(mode: str) -> list[tuple[str, list[str]]]:
 
 
 def run(model: str, mode: str) -> None:
-    port, filename = {
-        "baseline": (19083, "Qwen3-4B-Instruct-2507-Q4_0.gguf"),
-        "candidate": (19084, "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"),
-    }[model]
-    base = f"http://127.0.0.1:{port}"
+    port, filename = MODELS[model]
+    base = f"http://{HOST}:{port}"
     jobs = pages(mode)
     folder = OUT / model / mode
     folder.mkdir(parents=True, exist_ok=True)
