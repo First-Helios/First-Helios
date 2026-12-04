@@ -36,7 +36,8 @@ fewer than 200 sites per probe; no challenge solved; universal rules only, no ma
   about twice the scan's static yield.
 - **Go/no-go: GO.** Static plus render costs about 24 s per site, about **34 h** for the 5,246
   websites on the Pi. It fits before the 2026-12-10 18:00 UTC monthly timer if it starts by
-  2026-12-08 12:00 UTC. The yield is the static yield (§5).
+  2026-12-08 12:00 UTC. The yield is the static yield (§5). **Owner (2026-12-04): GO, static
+  plus `--render`.**
 
 ## Data and method
 
@@ -373,7 +374,8 @@ Catalog from the Pi funnel (`cat.json`), by the website's last discovery outcome
 
 ## 5. Go/no-go for the full discovery scan
 
-**Recommendation: GO**, on the Pi against the master `helios_work`. It is the "before the 10th,
+**Recommendation: GO**, on the Pi against the master `helios_work`. **Owner decision
+(2026-12-04): GO, static plus `--render` (34 h).** It is the "before the 10th,
 discovery by hand" step of the pipeline-host README, until ADR-0030 Amendment 3 makes it a loop
 step on 2027-01-10.
 
@@ -401,9 +403,11 @@ step on 2027-01-10.
   - **Order with the other pre-12-10 Pi work.** If the November Overture apply (P8-43 L8, dry
     run first) goes ahead before the 10th, run the scan **after** it. Then the 34 venues that
     gain a website and the 130 whose host changes are scanned too.
-  - **#238 and `brotli` are optional.** Merging and deploying #238 first adds the ~3
-    robots_unavailable sites and the correct RFC 9309 behaviour. `brotli` would make Popeyes'
-    29 venues readable. Neither is needed for GO.
+  - **#238 and `brotli`.** The owner merged #238 (`b07d57c`, 2026-12-04). The `brotli`
+    dependency is approved and built in #240 (draft). Each reaches the scan only once it is on
+    main **and deployed to the Pi** (the Pi runs `2452604`). Deploying first adds the ~3
+    robots_unavailable sites, RFC 9309-correct behaviour, and readable Popeyes pages
+    (29 venues). Neither is needed for GO.
 - **Not a gate:** the image-only, click-only and robots-refused losses (§3, §3c) stay out under
   the standing rules whatever the scan does.
 
@@ -426,19 +430,34 @@ step on 2027-01-10.
    scan.
 7. **Go/no-go:** GO for the full scan as in §5, with or without `--render`.
 
+## Owner answers (2026-12-04, session P8-45)
+
+| Question | Answer |
+|---|---|
+| Q7: render the homepage when it shows no menu link | **Yes** (as recommended) |
+| Q8: the name as an alternative to the address | **Yes, the name or the address, matched on stripped, normalised text computed cheaply** (the owner's rule; built as set lookups over one token stream per page, see ADR-0033 Amendment 1) |
+| Q9: static `403`, browser served | **Render after a `403`** (the alternative, against the agent's recommendation). D1 still applies when the render is refused too. |
+| Q10: build order | **Fold into the D2 and D3 build PRs** (as recommended) |
+| `brotli` runtime dependency | **Add it**: built in #240 (ADR-0010 Amendment 6) |
+| #238 | **Merged by the owner** (`b07d57c`) |
+| Full scan | **GO, static plus `--render`** (34 h; start by 2026-12-08 12:00 UTC) |
+
+ADR-0033 Amendment 1 is accepted with these answers. Nothing in it is built yet: it goes into
+the D2 and D3 PRs after ADR-0030 Amendment 3.
+
 ## Doc drift found while writing this
 
 - ADR-0010 Amendment 4 (on #238) says 91 of the 98 off-site robots.txt homepages leave the host.
   `offsite_home.jsonl` has 92, the 92 that `moved_out.jsonl` crawled. Amendment 5 gives the
   moved-site CI as 7–35; the Wilson bound computes to 7–36. Amendment 4 also says 9 of the 68
   homepages answer a Cloudflare `52x`: `an2.py` gives 8, plus Baked by Amy's `200`. None of
-  these changes a decision. They are left for #238's next push.
+  these changes a decision. #238 merged first, so they are fixed in #240.
 - The P8-44 hand-off said "controls 7/10". `diag.json` has 9 controls (7 render with content)
   plus 3 re-rendered empty probe pages.
 
 ## References
 
-- [ADR-0010](../adr/0010-website-and-menu-url-resolution.md) Amendments 4–5 (PR #238),
+- [ADR-0010](../adr/0010-website-and-menu-url-resolution.md) Amendments 4–5 (#238, merged) and 6 (#240),
   [ADR-0013](../adr/0013-phase5-menu-pipeline.md) §4 and Amendment 2,
   [ADR-0030](../adr/0030-pipeline-host-runs.md) Amendment 3,
   [ADR-0032](../adr/0032-inspection-leads-and-secondary-discovery-sources.md) Amendment 1,
