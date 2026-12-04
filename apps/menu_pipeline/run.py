@@ -28,6 +28,7 @@ from contextlib import nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
 
+from apps.discovery.url_pipeline import robots_unavailable_hosts
 from apps.discovery.web_client import SiteFetcher
 from apps.menu_pipeline.bundle import BundleStore
 from apps.menu_pipeline.classifier import load_verifier
@@ -72,14 +73,19 @@ def main() -> None:
             f"the page classifier needs the `menu` extra (worker image): {error}"
         ) from error
     renderer = BrowserRenderer(user_agent=_USER_AGENT) if args.render else None
+    unavailable: dict[str, datetime] = {}  # (ADR-0010 Amendment 4) filled from Bronze below
 
     with (
         renderer or nullcontext(),
         SiteFetcher(
-            cache_dir=args.cache_dir, user_agent=_USER_AGENT, min_interval_s=args.min_interval
+            cache_dir=args.cache_dir,
+            user_agent=_USER_AGENT,
+            min_interval_s=args.min_interval,
+            robots_unavailable_since=unavailable.get,
         ) as fetcher,
         get_sessionmaker()() as session,
     ):
+        unavailable.update(robots_unavailable_hosts(session))
         report = run_menu_pages(
             session,
             fetcher=fetcher,

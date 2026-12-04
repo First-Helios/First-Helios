@@ -57,7 +57,7 @@ from sqlalchemy import select
 
 from apps.discovery.place_check import load_place_area
 from apps.discovery.registry import load_registry
-from apps.discovery.url_pipeline import resolve_urls
+from apps.discovery.url_pipeline import resolve_urls, robots_unavailable_hosts
 from apps.discovery.web_client import SiteFetcher
 from apps.menu_pipeline.classifier import load_verifier
 from apps.menu_pipeline.models import DEFAULT_ROOT
@@ -164,6 +164,7 @@ def main() -> None:
         ) from error
     now = datetime.now(UTC)
     renderer = BrowserRenderer(user_agent=_USER_AGENT) if args.render else None
+    unavailable: dict[str, datetime] = {}  # (ADR-0010 Amendment 4) filled from Bronze below
 
     with (
         renderer or nullcontext(),
@@ -174,9 +175,11 @@ def main() -> None:
             page_check=page_check,
             renderer=renderer,
             follow_menu_hubs=args.follow_menu_hubs,
+            robots_unavailable_since=unavailable.get,
         ) as fetcher,
         get_sessionmaker()() as session,
     ):
+        unavailable.update(robots_unavailable_hosts(session))
         place_area = load_place_area(session, base_dir=args.base_dir)
         venue_ids = (
             venue_ids_from_list(session, args.venues.read_text(encoding="utf-8"))

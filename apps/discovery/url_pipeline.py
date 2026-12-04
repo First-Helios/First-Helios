@@ -45,7 +45,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING, Literal, Protocol
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -68,6 +68,7 @@ from apps.discovery.web_client import (
     MenuPdfLinked,
     MenuUrlDiscovery,
     PlatformAmbiguous,
+    site_host,
 )
 from packages.helios_core.identity.commands import (
     DecisionMetadata,
@@ -101,7 +102,6 @@ from packages.helios_parsing.segment import segment
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterator
-    from datetime import datetime
 
     from sqlalchemy.orm import Session
 
@@ -109,6 +109,8 @@ if TYPE_CHECKING:
 
 WEBSITE_NAMESPACE = "website-resolution"
 MENU_URL_NAMESPACE = "menu-url-discovery"
+# (ADR-0010 Amendment 4) the menu-URL payload note of a page read under the 30-day rule
+ROBOTS_UNAVAILABLE_KEY = "robots_unavailable_since"
 RECRAWL_WINDOW = timedelta(days=20)
 # A saved menu URL is re-verified once its last passing check is this old (ADR-0015).
 REVERIFY_WINDOW = timedelta(days=90)
@@ -657,12 +659,77 @@ def _persist_and_assign(
     return "assigned"
 
 
-def _with_render(payload: dict[str, object], menu: MenuUrlDiscovery) -> dict[str, object]:
-    """Record the renderer when a browser verified the page; a static pass drops it."""
-    out = {name: value for name, value in payload.items() if name != "render"}
+def _with_fetch_notes(payload: dict[str, object], menu: MenuUrlDiscovery) -> dict[str, object]:
+    """Record how the page was read; a pass without the note drops it.
+
+    ``render``: the renderer, when a browser verified the page. ``robots_unavailable_since``
+    (ADR-0010 Amendment 4): the page's robots.txt was unreachable, and had been since then,
+    when the 30-day rule let it be read; the fetch stage reads the page under the same rule.
+    """
+    notes = ("render", ROBOTS_UNAVAILABLE_KEY)
+    out = {name: value for name, value in payload.items() if name not in notes}
     if menu.render:
         out["render"] = menu.render
+    if menu.robots_unavailable_since is not None:
+        out[ROBOTS_UNAVAILABLE_KEY] = menu.robots_unavailable_since.isoformat()
     return out
+
+
+def robots_unavailable_hosts(session: Session) -> dict[str, datetime]:
+    """(ADR-0010 Amendment 4) Since when each host's robots.txt has been unreachable, by Bronze.
+
+    Two records, keyed by :func:`~apps.discovery.web_client.site_host`:
+
+    - a host whose latest discovery Captures (any of its websites) are
+      ``robots_unavailable``: the first Capture of that trailing run. Any other
+      verdict means robots.txt was read (or the site was gone), which ends the run;
+    - a resolved menu URL whose latest Version was read under the 30-day rule: its
+      ``robots_unavailable_since`` (a successful discovery there ends the Capture run,
+      but robots.txt was never read).
+
+    A host with both keeps the earlier start.
+    """
+    captures = session.execute(
+        select(SourceEndpoint.canonical_uri, Capture.fetched_at, Capture.reason_code)
+        .join(SourceEndpoint, SourceEndpoint.id == Capture.source_endpoint_id)
+        .join(Source, Source.id == Capture.source_id)
+        .where(Source.namespace == MENU_URL_NAMESPACE)
+        .order_by(Capture.fetched_at, Capture.id)
+    ).all()
+    since: dict[str, datetime] = {}
+    for uri, fetched_at, reason in captures:
+        host = site_host(urlsplit(uri).hostname or "")
+        if reason == "robots_unavailable":
+            since.setdefault(host, fetched_at)
+        else:
+            since.pop(host, None)
+    latest = (
+        select(func.max(SourceRecordVersion.id))
+        .join(SourceRecord, SourceRecord.id == SourceRecordVersion.source_record_id)
+        .join(Source, Source.id == SourceRecord.source_id)
+        .where(Source.namespace == MENU_URL_NAMESPACE)
+        .group_by(SourceRecordVersion.source_record_id)
+    )
+    marked = session.execute(
+        select(
+            SourceRecordVersion.source_payload["menu_url"].astext,
+            SourceRecordVersion.source_payload[ROBOTS_UNAVAILABLE_KEY].astext,
+        )
+        .join(
+            CurrentResolution,
+            CurrentResolution.source_record_id == SourceRecordVersion.source_record_id,
+        )
+        .where(
+            SourceRecordVersion.id.in_(latest),
+            CurrentResolution.state == "resolved",
+            SourceRecordVersion.source_payload.has_key(ROBOTS_UNAVAILABLE_KEY),
+        )
+    ).all()
+    for menu_url, value in marked:
+        host = site_host(urlsplit(menu_url or "").hostname or "")
+        start = datetime.fromisoformat(value)
+        since[host] = min(start, since.get(host, start))
+    return since
 
 
 def _place_failure(
@@ -937,7 +1004,7 @@ def _reverify_menus(
         fields: dict[str, object] = {"menu_url": result.menu_url, "verifier": resolver.verifier}
         if _is_own_key(venue.gers_id, key):
             fields["pages"] = PAGES_VERSION
-        payload = _with_render(_checked(dict(saved.payload, **fields), place_area), result)
+        payload = _with_fetch_notes(_checked(dict(saved.payload, **fields), place_area), result)
         _persist_and_assign(
             session,
             saved=saved,
@@ -1169,7 +1236,7 @@ def _transfer_menus(
             _count_place_failure(report, place_failure)
             report.menu_urls_absent += 1
             continue
-        payload = _with_render(
+        payload = _with_fetch_notes(
             _checked(
                 dict(
                     saved.payload,
@@ -1821,7 +1888,7 @@ def _persist_menu(
         menu_payload = _checked(menu_payload, place_area)
         if not platform:
             menu_payload["pages"] = PAGES_VERSION
-    menu_payload = _with_render(menu_payload, menu)
+    menu_payload = _with_fetch_notes(menu_payload, menu)
     menu_outcome = _persist_and_assign(
         session,
         saved=saved_menu,
