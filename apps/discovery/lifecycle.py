@@ -16,7 +16,7 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 
 from apps.discovery.models import DiscoveryLifecycleState, DiscoveryReleaseCompletion
-from apps.discovery.overture import OvertureConfig
+from apps.discovery.overture import PERMANENTLY_CLOSED, TAXONOMY_BRANCH, OvertureConfig
 from packages.helios_core.identity.commands import (
     create_establishment,
     create_organization,
@@ -60,6 +60,7 @@ RELOCATION_RADIUS_M = 50.0
 MISSING_RELEASES = 2
 COUNT_FLOOR = 0.9
 FILTER_POLICY = "food-primary-or-restaurant-v1"
+TAXONOMY_FILTER_POLICY = "food-and-drink-taxonomy-v1"  # ADR-0009 Amendment 2
 
 
 @dataclass
@@ -89,11 +90,20 @@ def lock_lifecycle(session: Session) -> None:
 
 
 def coverage(config: OvertureConfig) -> tuple[str, dict[str, object]]:
-    value: dict[str, object] = {
-        "bbox": asdict(config.bbox),
-        "categories": sorted(set(config.food_categories)),
-        "filter_policy": FILTER_POLICY,
-    }
+    # A new filter is a new coverage: absence never spans a change of selection.
+    value: dict[str, object] = (
+        {
+            "bbox": asdict(config.bbox),
+            "categories": [TAXONOMY_BRANCH],
+            "filter_policy": TAXONOMY_FILTER_POLICY,
+        }
+        if config.uses_taxonomy
+        else {
+            "bbox": asdict(config.bbox),
+            "categories": sorted(set(config.food_categories)),
+            "filter_policy": FILTER_POLICY,
+        }
+    )
     key = hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
     return key, value
 
@@ -248,6 +258,9 @@ def project_observation(
         _is_current(session, p) for p in (est.organization_subject_id, est.place_subject_id)
     ):
         report.skip(f"venue {est.subject_id}: parent needs lifecycle re-home")
+        return
+    if poi.operating_status == PERMANENTLY_CLOSED:
+        _close_explicitly(session, est, record_id=record_id, version=version, report=report)
         return
     # Presence may reopen only the exact inferred closure, and only after its horizon.
     closure = _closure(session, est.subject_id)
@@ -405,6 +418,45 @@ def project_observation(
                 action="projected",
             )
         )
+    session.flush()
+
+
+def _close_explicitly(
+    session: Session,
+    est: Establishment,
+    *,
+    record_id: int,
+    version: SourceRecordVersion,
+    report: LifecycleReport,
+) -> None:
+    """Close a venue its own Overture record marks permanently closed (ADR-0012 Amendment 1).
+
+    The closure starts at the release that says so. It is recorded like an inferred
+    closure, with ``first_missing_at`` at that release, so a later release that lists
+    the place again (and no longer as closed) reopens it, and nothing else does.
+    """
+    if est.operating_status == "closed":
+        return  # already closed: by absence, by hand or by an earlier release
+    if overture_records(session, est.subject_id) != [record_id]:
+        # Another Overture record also maps here; one closed claim doesn't close the venue.
+        report.skip(f"venue {est.subject_id}: closed by one of several Overture records")
+        return
+    if version.observed_at <= est.valid_from:
+        report.skip(f"venue {est.subject_id}: closure would have empty effective interval")
+        return
+    est.operating_status, est.valid_to = "closed", version.observed_at
+    session.add(
+        DiscoveryLifecycleState(
+            subject_id=est.subject_id,
+            source_record_id=record_id,
+            version_id=version.id,
+            release_at=version.observed_at,
+            action="closed",
+            first_missing_at=version.observed_at,
+        )
+    )
+    report.closed += 1
+    report.closed_venues.append((est.subject_id, version.observed_at.isoformat()))
     session.flush()
 
 
@@ -568,7 +620,7 @@ def refresh_readiness(
 def _closure_window(
     session: Session, release: str, report: LifecycleReport
 ) -> list[DiscoveryReleaseCompletion]:
-    key, _ = coverage(OvertureConfig())
+    key, _ = coverage(OvertureConfig(release=release))
     rows = list(
         session.scalars(
             select(DiscoveryReleaseCompletion)

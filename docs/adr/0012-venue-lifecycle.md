@@ -343,3 +343,28 @@ to them: relocation, rebrand, reopen, a refused partial run, and demotion.
   `alembic/versions/91f4c2a7d6e8_fix_typed_grain_update_trigger.py` (parent
   immutability), `apps/api/routes/venues.py` (`_current_venue_select`),
   `packages/helios_core/domains/menu/selection.py` (`_operating_ok`)
+
+## Amendment 1 (2026-12-04): Overture's explicit `permanently_closed`
+
+**Status: accepted** (owner, session P8-46, 2026-12-04: "we should not list closed stores";
+close on Overture alone; absence keeps the three-release rule).
+
+Taxonomy-era Overture releases carry `operating_status` (ADR-0009 Amendment 2). In November,
+545 catalog venues (29 with Gold menus) are `permanently_closed`; absence inference would
+never close them, because they are present.
+
+- **Close on the venue's own record.** When the winning version of a venue's Overture record
+  says `permanently_closed`, the venue closes at that release (`operating_status = 'closed'`,
+  `valid_to` = the release instant). The API venue list already hides closed venues.
+- **Recorded as a lifecycle closure.** A `closed` row in `bronze.discovery_lifecycle_state` with
+  `first_missing_at = release_at` = that release, plus the record and version. The existing
+  reopen rule then applies unchanged: a later release that lists the place again, and not as
+  closed, reopens it; a manual or historical closure is never reopened.
+- **Conservative.** It is not applied when another Overture record also maps to the venue (one
+  closed claim among several), when the venue is already closed, or when the closure would
+  have an empty effective interval. No sibling or parent changes.
+- **Never minted.** A closed place without a venue is observed in Bronze and skipped
+  (`closed_not_minted` in the CLI report), before dedupe and minting.
+- **Absence is unchanged.** A venue that is simply missing from a release (257 in November)
+  still needs §3's three-release window. Other closure signals (Foursquare `date_closed`, APH
+  `OOB -`) are not used here.

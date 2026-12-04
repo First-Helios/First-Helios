@@ -342,3 +342,34 @@ release; omission, custom coverage, conflicting completion claims, count
 anomalies, or an unknown/skipped predecessor veto absence inference.
 See the [S13 implementation review](https://github.com/First-Helios/First-Helios/blob/ddb5579dbd439005468581fde99f254a64a2d824/docs/reviews/2026-09-28-s13-venue-lifecycle.md).
 This implementation does not authorize Pi execution or reopen the precision gate.
+
+## Amendment 2 (2026-12-04): Overture's taxonomy schema and the `food_and_drink` scope
+
+**Status: accepted** (owner, session P8-46, 2026-12-04: scope A).
+
+Overture's September 2026 schema removed `categories` (`primary`, `alternate`) and added
+`taxonomy` (`primary`, `hierarchy`, `alternates`), `basic_category` and `operating_status`.
+The reader's `categories.primary IN (…) OR LIKE '%restaurant%'` filter fails on any release
+from 2026-09 on, so the November release (2026-11-18.0) could not be applied.
+
+- **Layout by release date.** A release dated 2026-09-01 or later is read with `taxonomy`; an
+  older one keeps its exact original SELECT, so its payloads and their hashes replay unchanged.
+- **Scope A: the whole `food_and_drink` branch** (`list_contains(taxonomy.hierarchy,
+  'food_and_drink')`). No hand-kept list of leaves. Measured on November (Austin bbox): 12,295
+  places; it keeps 9,101 of the 9,996 catalog venues (the rest are `permanently_closed` 545,
+  absent 257, no taxonomy 5) and adds 3,194 (2,507 with a website): sandwich, donut, dessert
+  and juice shops, steakhouses, cocktail and sports bars, wineries and distilleries. The two
+  rejected alternatives were the old list mapped onto the renamed leaves (+1,403; misses
+  `steakhouse`, `sandwich_shop`, `cocktail_bar`) and that plus every bar leaf (+2,075).
+- **Payload.** `primary_category` / `alternate_categories` now carry `taxonomy.primary` /
+  `taxonomy.alternates` (ADR-0028 reads them), plus `operating_status` (ADR-0012 Amendment 1).
+  Closed places are read so their venues can close; they are never minted.
+- **Coverage.** The taxonomy filter is a new coverage key (`food-and-drink-taxonomy-v1`):
+  absence never spans the change of selection, so ADR-0012's three-release absence window
+  restarts at November. The closure window now keys on the release being applied, not on the
+  default release.
+- **ADR-0028 tags.** November renamed three mapped leaves: `food_truck` → `food_truck_stand`
+  (432 venues), `southern_restaurant` → `southern_american_restaurant` (30), and
+  `noodles_restaurant` is gone (21; `ramen_restaurant`, 21 in November, is mapped to noodles as
+  the likely successor, unverified). The new names are added next to the old ones
+  (`overture-venue-v2`), so site filters keep their venues.

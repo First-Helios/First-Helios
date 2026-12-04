@@ -9,10 +9,17 @@ the spatial extension or WKB decoding.
 This module is the one place that touches DuckDB and the network. The pipeline
 consumes plain :class:`OverturePoi` values, so tests inject fixtures and CI
 makes no live calls (ADR-0009 §1).
+
+Overture's September 2026 schema replaced ``categories`` with ``taxonomy``
+(ADR-0009 Amendment 2). Releases from 2026-09-01 on select the whole
+``food_and_drink`` taxonomy branch and also read ``operating_status``, so a venue
+the source marks ``permanently_closed`` can close (ADR-0012 Amendment 1). Older
+releases keep their original selection, so their payload hashes still replay.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -23,7 +30,7 @@ if TYPE_CHECKING:
 
 # Overture's public GeoParquet release. Override per run; releases are monthly.
 DEFAULT_RELEASE = (
-    "s3://overturemaps-us-west-2/release/2026-08-19.0/theme=places/type=place/*.parquet"
+    "s3://overturemaps-us-west-2/release/2026-11-18.0/theme=places/type=place/*.parquet"
 )
 DEFAULT_S3_REGION = "us-west-2"
 
@@ -32,8 +39,16 @@ DEFAULT_S3_REGION = "us-west-2"
 AUSTIN_METRO_BBOX_LAT = (30.02, 30.85)
 AUSTIN_METRO_BBOX_LON = (-98.17, -97.37)
 
-# Overture Places category leaves that denote a food/beverage venue. Overridable;
-# the ``%restaurant%`` fallback catches the long tail of cuisine-specific leaves.
+# The first release with ``taxonomy`` in place of ``categories`` (ADR-0009 Amendment 2).
+TAXONOMY_SINCE = "2026-09-01"
+# The taxonomy branch a taxonomy-era release selects (ADR-0009 Amendment 2, owner's scope A).
+TAXONOMY_BRANCH = "food_and_drink"
+# Overture's ``operating_status`` for a closed place (ADR-0012 Amendment 1).
+PERMANENTLY_CLOSED = "permanently_closed"
+_RELEASE_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+# Category-era (pre-2026-09) Overture Places leaves that denote a food/beverage venue.
+# Overridable; the ``%restaurant%`` fallback catches the long tail of cuisine leaves.
 DEFAULT_FOOD_CATEGORIES: tuple[str, ...] = (
     "restaurant",
     "cafe",
@@ -81,6 +96,14 @@ class OvertureConfig:
     bbox: MetroBbox = field(default_factory=MetroBbox.austin)
     food_categories: tuple[str, ...] = DEFAULT_FOOD_CATEGORIES
 
+    @property
+    def uses_taxonomy(self) -> bool:
+        """Whether the release has ``taxonomy`` (2026-09 on) rather than ``categories``."""
+        date = _RELEASE_DATE.search(self.release)
+        if date is None:
+            raise ValueError("release must contain a stable YYYY-MM-DD publication date")
+        return date.group() >= TAXONOMY_SINCE
+
 
 @dataclass(frozen=True, slots=True)
 class OverturePoi:
@@ -96,9 +119,30 @@ class OverturePoi:
     longitude: float | None
     confidence: float | None
     raw: dict[str, Any]
+    operating_status: str | None = None  # taxonomy-era releases only (ADR-0012 Amendment 1)
 
 
-def _select_sql(food_categories: tuple[str, ...]) -> str:
+def _select_sql(config: OvertureConfig) -> str:
+    if config.uses_taxonomy:
+        # One fixed branch; every value is bound by the caller (no category parameters).
+        return f"""
+        SELECT
+            id,
+            names.primary AS name,
+            taxonomy.primary AS primary_category,
+            taxonomy.alternates AS alternate_categories,
+            operating_status,
+            websites,
+            addresses,
+            bbox.xmin AS longitude,
+            bbox.ymin AS latitude,
+            confidence
+        FROM read_parquet(?, hive_partitioning => true, union_by_name => true)
+        WHERE bbox.xmin BETWEEN ? AND ?
+          AND bbox.ymin BETWEEN ? AND ?
+          AND list_contains(taxonomy.hierarchy, '{TAXONOMY_BRANCH}')
+    """  # noqa: S608 - TAXONOMY_BRANCH is a module constant
+    food_categories = config.food_categories
     placeholders = ", ".join("?" for _ in food_categories)
     category_filter = (
         f"(categories.primary IN ({placeholders}) OR categories.primary LIKE '%restaurant%')"
@@ -161,6 +205,9 @@ def _to_poi(row: dict[str, Any]) -> OverturePoi:
         longitude=float(row["longitude"]) if row.get("longitude") is not None else None,
         confidence=float(row["confidence"]) if row.get("confidence") is not None else None,
         raw=row,
+        operating_status=(
+            str(row["operating_status"]) if row.get("operating_status") is not None else None
+        ),
     )
 
 
@@ -177,16 +224,17 @@ def read_overture_pois(
         con.execute("INSTALL httpfs; LOAD httpfs;")
         con.execute(f"SET s3_region='{config.s3_region}';")
         # Param order matches the ? order in _select_sql: read_parquet path, then
-        # the bbox lon/lat bounds, then the category placeholders.
+        # the bbox lon/lat bounds, then (category-era releases only) the category
+        # placeholders.
         ordered: list[Any] = [
             config.release,
             config.bbox.lon_min,
             config.bbox.lon_max,
             config.bbox.lat_min,
             config.bbox.lat_max,
-            *config.food_categories,
+            *(() if config.uses_taxonomy else config.food_categories),
         ]
-        cursor = con.execute(_select_sql(config.food_categories), ordered)
+        cursor = con.execute(_select_sql(config), ordered)
         columns = [description[0] for description in cursor.description or []]
         while True:
             rows = cursor.fetchmany(batch_size)

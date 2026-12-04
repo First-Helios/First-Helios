@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
     from sqlalchemy.orm.attributes import InstrumentedAttribute
 
-MAPPING_VERSION = "overture-venue-v1"
+MAPPING_VERSION = "overture-venue-v2"  # v2: taxonomy-era leaves (ADR-0009 Amendment 2)
 # (stable key, display label, exact source tags). No suffix/keyword inference.
 CATEGORY_OPTIONS: dict[str, tuple[tuple[str, str, tuple[str, ...]], ...]] = {
     "cuisine": (
@@ -38,7 +38,7 @@ CATEGORY_OPTIONS: dict[str, tuple[tuple[str, str, tuple[str, ...]], ...]] = {
         ("french", "French", ("french_restaurant",)),
         ("middle_eastern", "Middle Eastern", ("middle_eastern_restaurant",)),
         ("cajun_creole", "Cajun & Creole", ("cajun_and_creole_restaurant",)),
-        ("southern", "Southern", ("southern_restaurant",)),
+        ("southern", "Southern", ("southern_restaurant", "southern_american_restaurant")),
         ("latin_american", "Latin American", ("latin_american_restaurant",)),
         ("asian_fusion", "Asian fusion", ("asian_fusion_restaurant",)),
     ),
@@ -52,12 +52,12 @@ CATEGORY_OPTIONS: dict[str, tuple[tuple[str, str, tuple[str, ...]], ...]] = {
         ("sushi", "Sushi places", ("sushi_restaurant",)),
         ("sandwiches", "Sandwich places", ("sandwich_shop",)),
         ("wings", "Wing places", ("chicken_wings_restaurant",)),
-        ("noodles", "Noodle places", ("noodles_restaurant",)),
+        ("noodles", "Noodle places", ("noodles_restaurant", "ramen_restaurant")),
         ("poke", "Poke places", ("poke_restaurant",)),
         ("hot_dogs", "Hot dog places", ("hot_dog_restaurant",)),
     ),
     "place_type": (
-        ("food_truck", "Food trucks", ("food_truck",)),
+        ("food_truck", "Food trucks", ("food_truck", "food_truck_stand")),
         ("cafe", "Cafes", ("cafe",)),
         ("coffee_shop", "Coffee shops", ("coffee_shop",)),
         ("bakery", "Bakeries", ("bakery",)),

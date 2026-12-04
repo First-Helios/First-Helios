@@ -31,6 +31,7 @@ from apps.discovery.lifecycle import (
     winning_version,
 )
 from apps.discovery.location_overrides import effective_location, located
+from apps.discovery.overture import PERMANENTLY_CLOSED
 from packages.helios_core.identity.commands import (
     DecisionMetadata,
     assign_source_record,
@@ -78,6 +79,7 @@ class DiscoveryReport:
     ambiguous: int = 0
     needs_review: int = 0
     skipped: int = 0
+    closed_not_minted: int = 0  # permanently closed places with no venue (ADR-0012 Am 1)
     geocoded: int = 0
     overrides_applied: int = 0
     override_stale: int = 0
@@ -294,6 +296,9 @@ def run_discovery(
             continue
         if result.state == "needs_review":
             report.needs_review += 1
+            continue
+        if poi.operating_status == PERMANENTLY_CLOSED:
+            report.closed_not_minted += 1  # ADR-0012 Amendment 1: never mint a closed place
             continue
 
         latitude, longitude, geocoded = _resolve_coordinates(poi, geocoder)
