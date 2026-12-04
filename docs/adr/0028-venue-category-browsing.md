@@ -192,3 +192,7 @@ items; specialty labels refer to places, while the separate suggested buttons
 retain literal food-name search semantics. No item taxonomy or course classifier
 is introduced. See [the implementation review](../reviews/2026-11-03-venue-category-browsing.md)
 for measured coverage and checks.
+
+**2026-12-04 (ADR-0009 Amendment 2):** taxonomy-era Overture leaves added to the mapping
+(`overture-venue-v2`): `food_truck_stand` (Food trucks), `southern_american_restaurant`
+(Southern), `ramen_restaurant` (Noodle places; likely successor of `noodles_restaurant`).

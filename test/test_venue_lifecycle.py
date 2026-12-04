@@ -538,3 +538,59 @@ def test_failed_successor_remap_rolls_back_all_venue_changes(
     monkeypatch.setattr(lifecycle, "remap_source_record", real_remap)
     retry = ingest(session, [changed], 1)
     assert retry.lifecycle.rebranded == retry.lifecycle.relocated == 1
+
+
+def _with_status(row: OverturePoi, status: str) -> OverturePoi:
+    return replace(row, operating_status=status, raw=row.raw | {"operating_status": status})
+
+
+def test_explicit_closure_closes_hides_and_only_a_listing_reopens(session: Session) -> None:
+    """ADR-0012 Amendment 1: the venue's own record says permanently_closed."""
+    first = poi()
+    ingest(session, [first], 0)
+    est = mapped(session, first.gers_id)
+    query = _current_venue_select().where(Establishment.subject_id == est.subject_id)
+    closed = _with_status(first, "permanently_closed")
+    report = ingest(session, [closed], 1)
+    assert report.lifecycle.closed == 1
+    [(closed_id, closed_at)] = report.lifecycle.closed_venues
+    assert (closed_id, datetime.fromisoformat(closed_at)) == (est.subject_id, TIMES[1])
+    session.refresh(est)
+    assert (est.operating_status, est.valid_to) == ("closed", TIMES[1])
+    assert session.execute(query).first() is None
+    state = session.scalar(
+        select(DiscoveryLifecycleState).where(
+            DiscoveryLifecycleState.subject_id == est.subject_id,
+            DiscoveryLifecycleState.action == "closed",
+        )
+    )
+    assert state is not None
+    assert (state.release_at, state.first_missing_at) == (TIMES[1], TIMES[1])
+    assert ingest(session, [closed], 1).lifecycle.closed == 0  # replay
+    still = ingest(session, [closed], 2).lifecycle
+    assert (still.closed, still.reopened) == (0, 0)
+    session.refresh(est)
+    assert est.operating_status == "closed"
+    reopened = ingest(session, [_with_status(first, "open")], 3).lifecycle
+    assert reopened.reopened == 1
+    session.refresh(est)
+    assert (est.operating_status, est.valid_to) == ("unknown", None)
+    assert session.execute(query).first() is not None
+
+
+def test_closed_place_without_a_venue_is_never_minted(session: Session) -> None:
+    report = ingest(session, [_with_status(poi(), "permanently_closed")], 0)
+    assert (report.minted, report.closed_not_minted) == (0, 1)
+    assert session.scalar(select(func.count()).select_from(Establishment)) == 0
+
+
+def test_one_closed_record_of_several_does_not_close_the_venue(session: Session) -> None:
+    first, twin = poi(), poi(lat=30.30001)
+    assert ingest(session, [first, twin], 0).deduped == 1
+    est = mapped(session, first.gers_id)
+    assert mapped(session, twin.gers_id).subject_id == est.subject_id
+    report = ingest(session, [_with_status(first, "permanently_closed")], 1)
+    assert report.lifecycle.closed == 0
+    assert "closed by one of several Overture records" in " ".join(report.lifecycle.reasons)
+    session.refresh(est)
+    assert est.operating_status != "closed"

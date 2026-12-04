@@ -122,6 +122,7 @@ def main() -> None:
         f"fetched={report.fetched} minted={report.minted} deduped={report.deduped} "
         f"reused={report.reused} ambiguous={report.ambiguous} "
         f"needs_review={report.needs_review} geocoded={report.geocoded} skipped={report.skipped} "
+        f"closed_not_minted={report.closed_not_minted} "
         f"overrides_applied={report.overrides_applied} override_stale={report.override_stale} "
         f"override_unmatched={report.override_unmatched} "
         f"stale_override_ids={report.stale_override_ids}"
