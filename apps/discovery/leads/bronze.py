@@ -23,6 +23,7 @@ from apps.discovery.leads.stage import Inputs, sql_str
 from packages.helios_core.provenance.contracts import BronzeObservation
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
     from pathlib import Path
 
 NAMESPACES = {
@@ -60,6 +61,31 @@ def _sha(value: str) -> str:
     return "sha256:" + hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
+def bronze_observation(
+    source: str,
+    key: str,
+    payload: dict[str, Any],
+    observed_at: datetime,
+    locator: str,
+    source_url: str,
+) -> BronzeObservation:
+    """One record's observation in its §1 namespace: JSON-normalized payload, ``sha256:`` hash."""
+    namespace, kind, _ = NAMESPACES[source]
+    payload_json = json.dumps(payload, sort_keys=True, default=str)
+    content_hash = _sha(payload_json)
+    return BronzeObservation(
+        source_namespace=namespace,
+        source_kind=kind,
+        external_key=key.strip(),
+        observed_at=observed_at,
+        content_hash=content_hash,
+        source_payload=json.loads(payload_json),
+        evidence_locator=locator,
+        source_url=source_url,
+        capture_content_hash=content_hash,
+    )
+
+
 def _observation(
     source: str,
     key: str,
@@ -68,20 +94,7 @@ def _observation(
     locator: str,
     release: str,
 ) -> dict[str, Any]:
-    namespace, kind, _ = NAMESPACES[source]
-    payload_json = json.dumps(payload, sort_keys=True, default=str)
-    content_hash = _sha(payload_json)
-    obs = BronzeObservation(
-        source_namespace=namespace,
-        source_kind=kind,
-        external_key=key.strip(),
-        observed_at=observed_at,
-        content_hash=content_hash,
-        source_payload=json.loads(payload_json),
-        evidence_locator=locator,
-        source_url=release,
-        capture_content_hash=content_hash,
-    )
+    obs = bronze_observation(source, key, payload, observed_at, locator, release)
     return {
         "source_namespace": obs.source_namespace,
         "source_kind": obs.source_kind,
@@ -101,6 +114,48 @@ def _rows(
     cur = con.execute(sql, params or [])
     cols = [d[0] for d in cur.description or []]
     return [dict(zip(cols, r, strict=True)) for r in cur.fetchall()]
+
+
+OSM_LOCATOR = "$['tags']['name']"
+FSQ_LOCATOR = "$['name','address']"
+
+
+def osm_payloads(
+    con: duckdb.DuckDBPyConnection, staged: Path, keys: Iterable[str]
+) -> dict[str, dict[str, Any]]:
+    """The staged OSM records' observation payloads (element fields and every tag), by ref."""
+    out = {}
+    for r in _rows(
+        con,
+        f"""
+        SELECT osm_ref, osm_type, osm_id, latitude, longitude, is_area, tags_json
+        FROM read_parquet({sql_str(f"{staged}/osm.parquet")}) WHERE osm_ref IN (SELECT unnest(?::VARCHAR[]))
+        ORDER BY osm_ref
+    """,
+        [sorted(keys)],
+    ):
+        out[r["osm_ref"]] = {
+            **{k: v for k, v in r.items() if k != "tags_json"},
+            "tags": json.loads(r["tags_json"]),
+        }
+    return out
+
+
+def fsq_payloads(
+    con: duckdb.DuckDBPyConnection, staged: Path, keys: Iterable[str]
+) -> dict[str, dict[str, Any]]:
+    """The staged Foursquare records' observation payloads (every staged field), by id."""
+    return {
+        r["fsq_place_id"]: r
+        for r in _rows(
+            con,
+            f"""
+            SELECT * FROM read_parquet({sql_str(f"{staged}/fsq.parquet")}) WHERE fsq_place_id IN (SELECT unnest(?::VARCHAR[]))
+            ORDER BY fsq_place_id
+        """,
+            [sorted(keys)],
+        )
+    }
 
 
 def _plan(row: dict[str, str]) -> dict[str, str]:
@@ -211,40 +266,19 @@ def write_bronze_staging(work: Path, inputs: Inputs, reference: date) -> dict[st
                 )
             )
     if wanted["osm"]:
-        for r in _rows(
-            con,
-            f"""
-            SELECT osm_ref, osm_type, osm_id, latitude, longitude, is_area, tags_json
-            FROM read_parquet({sql_str(f"{staged}/osm.parquet")}) WHERE osm_ref IN (SELECT unnest(?::VARCHAR[]))
-            ORDER BY osm_ref
-        """,
-            [sorted(wanted["osm"])],
-        ):
-            payload = {
-                **{k: v for k, v in r.items() if k != "tags_json"},
-                "tags": json.loads(r["tags_json"]),
-            }
+        for ref, payload in osm_payloads(con, staged, wanted["osm"]).items():
             lines["osm"].append(
-                _observation(
-                    "osm", r["osm_ref"], payload, observed, "$['tags']['name']", inputs.osm.name
-                )
+                _observation("osm", ref, payload, observed, OSM_LOCATOR, inputs.osm.name)
             )
     if wanted["fsq"] and (staged / "fsq.parquet").exists():
-        for r in _rows(
-            con,
-            f"""
-            SELECT * FROM read_parquet({sql_str(f"{staged}/fsq.parquet")}) WHERE fsq_place_id IN (SELECT unnest(?::VARCHAR[]))
-            ORDER BY fsq_place_id
-        """,
-            [sorted(wanted["fsq"])],
-        ):
+        for fsq_id, payload in fsq_payloads(con, staged, wanted["fsq"]).items():
             lines["fsq"].append(
                 _observation(
                     "fsq",
-                    r["fsq_place_id"],
-                    r,
+                    fsq_id,
+                    payload,
                     observed,
-                    "$['name','address']",
+                    FSQ_LOCATOR,
                     f"{inputs.fsq_release.parent.parent.name}/{inputs.fsq_release.name}",
                 )
             )

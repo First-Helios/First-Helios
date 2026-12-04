@@ -10,18 +10,38 @@ transaction and writes only under ``--work``::
 Re-running is safe: unchanged sources are not re-staged, Foursquare is staged
 once its release directory is complete, the cohort stays frozen, and reviewer
 columns edited in ``review.csv`` are carried into ``decisions.csv`` and back.
+
+ADR-0032 Amendment 1, catalog venues' secondary websites::
+
+    python -m apps.discovery.leads match-catalog --staged <dir>/staged --matches matches.csv
+    python -m apps.discovery.leads assign-catalog --staged <dir>/staged --matches matches.csv
+
+``match-catalog`` only reads the database (current Establishments) and writes the
+CSV. ``assign-catalog`` is the one command that writes to the database: it persists
+and assigns the CSV's ``assign`` rows (see ``apps.discovery.leads.catalog``).
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
 from apps.discovery.leads.bronze import write_bronze_staging
+from apps.discovery.leads.catalog import assign_catalog, run_match_catalog
 from apps.discovery.leads.review import CohortParams, build_review
-from apps.discovery.leads.stage import Inputs, database_url_from_env, fsq_status, stage_all
+from apps.discovery.leads.stage import (
+    MANIFEST,
+    Inputs,
+    database_url_from_env,
+    fsq_status,
+    stage_all,
+)
 
 
 def _parse_args() -> argparse.Namespace:
@@ -30,7 +50,18 @@ def _parse_args() -> argparse.Namespace:
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("command", choices=("stage", "review", "bronze", "run", "fsq-status"))
+    parser.add_argument(
+        "command",
+        choices=(
+            "stage",
+            "review",
+            "bronze",
+            "run",
+            "fsq-status",
+            "match-catalog",
+            "assign-catalog",
+        ),
+    )
     parser.add_argument("--work", type=Path, default=Path("var/discovery-leads/20261202"))
     parser.add_argument("--data", type=Path, default=Path("var/Data"))
     parser.add_argument(
@@ -39,6 +70,12 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--reference-date", type=date.fromisoformat, default=date(2026, 12, 2))
     parser.add_argument("--fsq-expected-place-files", type=int, default=100)
     parser.add_argument("--force", action="store_true", help="re-stage every source")
+    parser.add_argument(
+        "--staged", type=Path, default=None, help="staged files (default: <work>/staged)"
+    )
+    parser.add_argument(
+        "--matches", type=Path, default=None, help="catalog match CSV (default: <work>/...)"
+    )
     return parser.parse_args()
 
 
@@ -53,6 +90,9 @@ def main() -> None:
         base.fsq_release,
         args.fsq_expected_place_files,
     )
+    if args.command in {"match-catalog", "assign-catalog"}:
+        _catalog(args)
+        return
     if args.command == "fsq-status":
         status = fsq_status(inputs.fsq_release, inputs.fsq_expected_place_files)
         print(json.dumps({k: v for k, v in status.items() if k != "files"}, indent=2))
@@ -74,6 +114,37 @@ def main() -> None:
         print(json.dumps(summary, indent=2))
     if args.command in {"bronze", "run"}:
         print(json.dumps(write_bronze_staging(args.work, inputs, args.reference_date), indent=2))
+
+
+def _catalog(args: argparse.Namespace) -> None:
+    staged = args.staged or args.work / "staged"
+    matches = args.matches or args.work / "catalog_matches.csv"
+    if not (staged / MANIFEST).exists():
+        raise SystemExit(f"no {MANIFEST} in {staged}")
+    manifest = json.loads((staged / MANIFEST).read_text(encoding="utf-8"))
+    database_url = args.database_url or database_url_from_env()
+    if database_url is None:
+        raise SystemExit("pass --database-url or set DATABASE_URL")
+    if args.command == "match-catalog":
+        print(json.dumps(run_match_catalog(database_url, staged, manifest, matches), indent=2))
+        return
+    with matches.open(newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    engine = create_engine(database_url)
+    try:
+        with Session(engine) as session:
+            counts = assign_catalog(
+                session,
+                rows,
+                staged=staged,
+                manifest=manifest,
+                decided_at=datetime.now(UTC),
+                on_batch=session.commit,
+            )
+            session.commit()
+    finally:
+        engine.dispose()
+    print(json.dumps(counts, indent=2))
 
 
 if __name__ == "__main__":
