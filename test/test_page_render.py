@@ -19,7 +19,7 @@ from apps.discovery.menu_url import (
     ordering_platform_host,
     platform_links_by_host,
 )
-from apps.discovery.url_pipeline import _with_render
+from apps.discovery.url_pipeline import WITHDRAW_REASONS, _with_render
 from apps.discovery.web_client import (
     MAX_BODY_BYTES,
     MAX_RENDER_CANDIDATES,
@@ -282,6 +282,39 @@ def test_reverify_renders_a_js_only_own_site_menu(tmp_path: Path) -> None:
             "https://site.com/", "https://site.com/menu", not_before=_NOW
         )
     assert isinstance(result, MenuUrlDiscovery) and result.render == "headed-test"
+
+
+def test_reverify_without_a_renderer_keeps_a_js_only_own_site_menu(tmp_path: Path) -> None:
+    # A Pi run has no renderer (ADR-0013 §4): a static shell is no verdict on a menu a
+    # render verified, so it is a skipped Capture that keeps the URL, not a withdrawal.
+    with _fetcher(tmp_path, _own_site(_SHELL), page_check=_MarkerCheck()) as fetcher:
+        result = fetcher.verify_menu_attempt(
+            "https://site.com/", "https://site.com/menu", not_before=_NOW
+        )
+    assert isinstance(result, CaptureFailure)
+    assert (result.outcome, result.reason_code) == ("skipped", "js_only")
+    assert result.reason_code not in WITHDRAW_REASONS
+
+
+def test_reverify_without_a_renderer_keeps_a_platform_page_failing_statically(
+    tmp_path: Path,
+) -> None:
+    url = "https://shop.square.site/order"
+    with _fetcher(tmp_path, {url: (200, _SHELL, _HTML)}, page_check=_MarkerCheck()) as fetcher:
+        result = fetcher.verify_menu_attempt("https://venue.com/", url, not_before=_NOW)
+    assert isinstance(result, CaptureFailure)
+    assert (result.outcome, result.reason_code) == ("skipped", "js_only")
+
+
+def test_reverify_without_a_renderer_still_rejects_a_readable_non_menu_page(
+    tmp_path: Path,
+) -> None:
+    text_page = "<html><body><h1>About</h1><p>" + "We cook. " * 100 + "</p></body></html>"
+    with _fetcher(tmp_path, _own_site(text_page), page_check=_MarkerCheck()) as fetcher:
+        result = fetcher.verify_menu_attempt(
+            "https://site.com/", "https://site.com/menu", not_before=_NOW
+        )
+    assert isinstance(result, CaptureFailure) and result.reason_code == "no_menu_found"
 
 
 # -- pacing ------------------------------------------------------------------------
