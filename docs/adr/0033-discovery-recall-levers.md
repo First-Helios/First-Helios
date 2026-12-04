@@ -3,6 +3,7 @@
 **Status:** Accepted 2026-12-03 by the owner (session P8-43), with changes to D1, D2 and D3.1:
 see [Owner answers](#owner-answers-2026-12-03). Nothing is built.
 **Date:** 2026-12-03
+**Amended:** 2026-12-04 — chain and order-flow menus, see [Amendment 1](#amendment-1-2026-12-04-accepted-chain-and-order-flow-menus) (session P8-44; **accepted** with changes to Q8 and Q9, not built)
 
 ## Context
 
@@ -168,3 +169,129 @@ probe find (Bombay Walaa Chaat's Boons page, no address).
   [ADR-0022](./0022-several-menu-pages-per-venue.md), [ADR-0025](./0025-menu-page-location-choice.md),
   [ADR-0030](./0030-pipeline-host-runs.md) Amendment 3, [ADR-0032](./0032-inspection-leads-and-secondary-discovery-sources.md) Amendment 1
 - Bug fix: #234 (re-verification without a renderer keeps a JavaScript-only menu URL)
+
+## Amendment 1 (2026-12-04, accepted): chain and order-flow menus
+
+**Status:** Proposed by the agent (session P8-44). **Accepted 2026-12-04 by the owner, with
+changes to Q8 and Q9** (session P8-45; see [Owner answers](#owner-answers-amendment-1-2026-12-04)).
+**Not built.** It is folded into the D2 and D3 build PRs. Record:
+[P8-44](../reviews/2026-12-04-p8-44-pre-scan-loss-refinement.md) §3 and §3c.
+
+**Context.** P8-44 read the pages of 199 `no_menu_found` websites (150 random, 49 Pflugerville).
+Two buckets hold almost half the loss:
+- **25 % (CI 19–32 %, ~514 websites):** chain store pages whose menu sits on the brand's own
+  domain.
+- **17 % (CI 12–24 %, ~359 websites):** menus reachable only through an order button or
+  ordering app.
+
+**Measured** (record §3c). One Pi probe of 179 websites, discovery User-Agent, robots.txt obeyed
+on every host and sub-request, 1 request/s per host, no challenge solved, read-only database:
+- **Chain brands:** one store page for each of the 49 brands with ≥ 5 `no_menu_found` venues
+  (685 venues), and for 20 of the 56 brands with 3–4 (188 venues).
+- **Order buttons:** the 31 labelled order-only sites, plus 70 random non-chain sites (of 1,381).
+- **What the probe tried:** the menu, order and iframe links a visitor would use, up to four,
+  store-id links first. Static first, then a render. Page check, prices, venue name and address,
+  `place-v3`.
+
+The probe found 25 menus with prices that today's crawl misses:
+
+| What finds it | Finds | Examples |
+|---|---|---|
+| **Already accepted:** D2 render + D3.1 sibling own-site | 9 | Chipotle (store page, address shown), IHOP ×2 (`StoreNumber=`), Subway (store 25297), Taco Bell (`store=`), Panera, Perky Beans, Pieous, Applebee's (`storenumber=80001`, probably a default store) |
+| **Already accepted:** D3.2 off-site link with the address | 5 | Tadashi and Bamboo Garden (MealKeyway), Feral Pizza (Square), Ike's (orderexperience), Dosa Labs (order.online) |
+| **New:** render the homepage when it shows no menu link | 6 | Go Crawfish, Cowbells, Buffet King, The Table (Canva), Barrio, Lil Nonna's |
+| **New:** the venue's name instead of its address, on its own off-site order link | 5 | Special Noodle (bestfoodtoday, 228 prices), Afuga (Cash App), Counter Cafe, Lamppost (Square), Baskin Robbins (its DoorDash store) |
+
+- **Other finds:** 2 more were found by today's static crawl (counted in record §3). The place
+  check rejected 3 menus of another location, e.g. Michi Ramen's Spicewood store for its North
+  Lamar venue.
+- **Static 403, browser 200:** 5 of the 25 came after our static client got `403`: IHOP ×2,
+  Perky Beans, Dosa Labs, Baskin Robbins. The browser was served, with the same User-Agent and no
+  challenge. See Q9.
+
+**Out of reach under the standing rules:**
+- **robots.txt refuses the menu or order page:** 29 of the 179 sites, 11 of the 49 big brands.
+  Wingstop, Little Caesars, Pizza Hut, KFC, Krispy Krunchy, Papa John's, Waffle House, Papa
+  Murphy's, Marble Slab: about 170 venues.
+- **Items only after clicking category tiles or choosing a location:** Whataburger, Burger
+  King, Jack in the Box.
+- **Brand menus without prices:** Domino's, Five Guys, Raising Cane's, MOD, Wendy's, Church's,
+  Tacodeli, Via 313: 9 of 49 big brands.
+- **Pages that need clicks** are out of reach because discovery never clicks. **Challenge pages**
+  (5 renders) are recorded as `bot_challenge` and never solved.
+
+**Proposal.**
+
+1. **Render the website page when the static homepage shows no menu or order link** (fewer than
+   two candidate links), not only when it looks JavaScript-only (D2). The rendered page is
+   page-checked as the website (ADR-0026), and its links feed the crawl. Non-chain websites:
+   5 of 70, about **99 websites (CI 43–216)**. Step 1 measured almost nothing here because it
+   rendered only pages that looked JavaScript-only. These pages carry static text but build their
+   menu links in script.
+2. **Off-site links from the venue's own homepage: the venue's name is a guard too (D3.2).** Today
+   the page must show the street address. Proposed: the address **or** every distinctive token of
+   the venue's name (generic words like "restaurant" or "Austin" dropped). `place-v3` still runs
+   and rejects another location's page; the link must still come from the venue's own website.
+   This adds 5 of the 25 finds, about **20–35 websites** catalog-wide (the name-only finds come
+   from the labelled and chain-mid sets, so the CI is wide).
+3. **Candidate order for D3.1/D3.2 (agent decision inside D3).** Links carrying a store id
+   (`store=`, `StoreNumber=`, `unitNum=`, `/restaurant/<n>`) are tried first. Candidates are tried
+   until one passes the page check **and** the place check, up to the existing cap. Today the
+   first page-check pass ends the search, which keeps another location's menu.
+
+**Expected (catalog, websites unless noted).**
+- **Already-accepted D2 + D3 builds:** about 50–60 chain venues (Chipotle 32, Subway 7,
+  Panera 9, Taco Bell 4; Applebee's 5 if its store page is real), plus ~39 non-chain websites
+  through off-site order links with the address (2 of 70, CI 11–136).
+- **Items 1–2:** about 120–135 more.
+- **With Q9 as "render after a 403":** +IHOP 12, Perky Beans 3, Baskin Robbins 5 and ~1 in 70
+  non-chain sites.
+- **Together:** roughly **230–270 websites**, about twice the full scan's static yield (~128,
+  record §3).
+
+**Owner questions.**
+
+- **Q7.** Render the homepage when it shows no menu link, not only when it looks JavaScript-only
+  (recommended), or keep D2's trigger.
+- **Q8.** The venue's name as an alternative to the address on its own off-site order link
+  (recommended, with `place-v3` kept), or address only (D3.2 as accepted).
+- **Q9.** When the static client gets `403` and the browser is served, with no challenge and the
+  same User-Agent:
+  - **Recommended:** treat the `403` as a refusal (bot-blocked, labelled per D1 item 4) and
+    don't render. This costs IHOP, Perky Beans, Baskin Robbins and Dosa Labs: ~20 venues.
+  - **Alternative:** render it, since nothing is solved.
+- **Q10. Order.** Fold items 1–3 into the D2 and D3 build PRs already scheduled (recommended), or
+  a separate PR after D3.
+
+### Owner answers (Amendment 1, 2026-12-04)
+
+- **Q7: render the homepage** when the static homepage shows no menu or order link (item 1, as
+  recommended).
+- **Q8: the name or the address, matched on stripped, normalised text, computed cheaply**
+  (item 2, as recommended, with the owner's matching rule). For the build:
+  - The page text is normalised **once per page**: tags, scripts and styles dropped, casefolded,
+    accents and punctuation stripped, whitespace collapsed, into one token stream. It builds on
+    the tokenizer `address_on_page` already uses (`_ordered_tokens` in
+    `apps/discovery/menu_url.py`: lowercase, split on punctuation) and adds accent folding.
+  - The venue's name is normalised the same way once per venue, and its generic words
+    ("restaurant", "cafe", "grill", "austin", "tx", "the", …) are dropped.
+  - The guard passes when the street address matches (`address_on_page`), **or** every remaining
+    name token appears in the page's token set. A name left with no distinctive token passes
+    only on the address.
+  - Set lookups only: linear in the page's length, with no fuzzy or pairwise string distance.
+    `place-v3` still runs after the guard.
+- **Q9: render after a `403`** (the alternative, against the agent's recommendation). When the
+  static client gets `403` on a page discovery would fetch, the page is rendered once with the
+  same User-Agent under every ADR-0013 Amendment 2 rule: browser-read robots.txt, sub-request
+  checks, and a challenge recorded as `bot_challenge` and never solved. **Agent decisions inside
+  Q9:**
+  - If the render is served and verifies, the menu is kept like any rendered find. The site is
+    not labelled bot-blocked.
+  - If the render also gets `403` or a challenge, the site is bot-blocked: D1 applies (the move
+    to an alternative on another host, and the `bot_blocked.csv` label).
+  - **Cost:** about one render per `403` site. 679 websites end at `http_403` today, about 1.5 h
+    of renders at the probe's median of 8 s.
+  - **Expected:** IHOP 12, Perky Beans 3 and Baskin Robbins 5 venues, plus Dosa Labs and about
+    1 in 70 non-chain sites (record §3c).
+- **Q10: fold items 1–3 and Q9 into the D2 and D3 build PRs** (as recommended). The order stays
+  ADR-0030 Amendment 3 → D2 (with item 1 and Q9) → D1 → D3 (with items 2–3).
