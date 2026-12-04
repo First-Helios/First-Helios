@@ -368,3 +368,28 @@ never close them, because they are present.
 - **Absence is unchanged.** A venue that is simply missing from a release (257 in November)
   still needs §3's three-release window. Other closure signals (Foursquare `date_closed`, APH
   `OOB -`) are not used here.
+
+## Amendment 2 (2026-12-04): a rename or a refined point is not a new venue
+
+**Status: accepted** (owner, session P8-46, 2026-12-04: "tighten both").
+
+§2 made any change of name fingerprint a rebrand and any point move over 50 m a relocation, and
+each closes the venue and mints a successor. The first second release (the November dry run,
+on a copy of the master) showed those rules firing on noise: 249 rebrands, about 240 of them
+name variants (Pluckers → Pluckers Wing Bar, Starbucks → Starbucks Coffee Company), and 179
+relocations, 173 of them with the same house number and the point moved 55–330 m. 32 venues
+with Gold menus would have been superseded.
+
+- **Rebrand** only when the old and new name fingerprints share no telling word (ignoring
+  generic words such as articles, legal suffixes, "Austin"/"TX" and venue-type words), neither
+  name's words contain the other's, and they differ with spaces and generic words removed.
+  Otherwise the Organization is renamed in place (`canonical_name` and `name_fingerprint`).
+- **Relocate** only when the point moves more than 50 m **and** either more than 500 m or to a
+  different address (normalised address text differs and the house number differs). Otherwise
+  the Place's address and point are updated in place.
+- On the November dry run these rules leave 5 rebrands (from 249) and 18 relocations (from
+  179). Two superseded venues still have Gold menus (Kababque → Kababeque, Stubblefield's →
+  TeamStubblefield): spelling the token rule doesn't catch.
+- Known edge: a source error that keeps one shared word renames in place (Happy Lobster →
+  "Happy Hamburgueria Sorveteria Açaiteria", with a Brazilian address, 212 m away: relocated
+  by address, renamed by word).

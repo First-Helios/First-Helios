@@ -46,6 +46,9 @@ TAXONOMY_BRANCH = "food_and_drink"
 # Overture's ``operating_status`` for a closed place (ADR-0012 Amendment 1).
 PERMANENTLY_CLOSED = "permanently_closed"
 _RELEASE_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+# Taxonomy-era releases write the region as ISO 3166-2 (``US-TX``); earlier ones and every
+# other source (pages, Foursquare, OSM) use the postal code (``TX``).
+_ISO_US_REGION = re.compile(r"^US-([A-Z]{2})$")
 
 # Category-era (pre-2026-09) Overture Places leaves that denote a food/beverage venue.
 # Overridable; the ``%restaurant%`` fallback catches the long tail of cuisine leaves.
@@ -171,6 +174,12 @@ def _select_sql(config: OvertureConfig) -> str:
     """  # noqa: S608
 
 
+def state_code(region: str) -> str:
+    """``US-TX`` -> ``TX``; any other region unchanged (ADR-0009 Amendment 3)."""
+    match = _ISO_US_REGION.match(region.strip())
+    return match.group(1) if match else region.strip()
+
+
 def _format_address(addresses: object) -> str | None:
     if not isinstance(addresses, list) or not addresses:
         return None
@@ -178,7 +187,7 @@ def _format_address(addresses: object) -> str | None:
     if not isinstance(first, dict):
         return None
     parts = [
-        str(first[key]).strip()
+        state_code(str(first[key])) if key == "region" else str(first[key]).strip()
         for key in ("freeform", "locality", "region", "postcode")
         if first.get(key)
     ]

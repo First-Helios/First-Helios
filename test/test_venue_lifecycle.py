@@ -594,3 +594,42 @@ def test_one_closed_record_of_several_does_not_close_the_venue(session: Session)
     assert "closed by one of several Overture records" in " ".join(report.lifecycle.reasons)
     session.refresh(est)
     assert est.operating_status != "closed"
+
+
+def test_name_variant_and_refined_point_update_the_venue_in_place(session: Session) -> None:
+    """ADR-0012 Amendment 2: no successor for a longer name or a point refined ~200 m."""
+    first = poi(name="Pluckers", address="104 E Highway 290, Austin, TX, 78701")
+    ingest(session, [first], 0)
+    est = mapped(session, first.gers_id)
+    refined = poi(
+        key=first.gers_id,
+        name="Pluckers Wing Bar",
+        lat=30.302,  # ~220 m north
+        address="104 E Hwy 290, Austin, US-TX, 78701-3893",
+    )
+    report = ingest(session, [refined], 1).lifecycle
+    assert (report.rebranded, report.relocated, report.updated) == (0, 0, 1)
+    assert mapped(session, first.gers_id).subject_id == est.subject_id
+    org = session.get(Organization, est.organization_subject_id, populate_existing=True)
+    place = session.get(Place, est.place_subject_id, populate_existing=True)
+    assert org is not None and place is not None
+    assert (org.canonical_name, org.name_fingerprint) == ("Pluckers Wing Bar", "pluckers wing bar")
+    assert place.latitude == Decimal("30.302000")
+    assert place.address == "104 E Hwy 290, Austin, US-TX, 78701-3893"
+
+
+@pytest.mark.parametrize(
+    ("lat", "address", "relocated"),
+    [
+        (30.3005, "1501 E 6th St", 1),  # ~55 m, another house number: moved
+        (30.306, "1 Main St", 1),  # ~670 m with the same address: too far for a refinement
+        (30.3005, "1 Main St", 0),  # ~55 m, same address: refined
+    ],
+)
+def test_relocation_needs_a_new_address_or_a_long_move(
+    session: Session, lat: float, address: str, relocated: int
+) -> None:
+    first = poi()
+    ingest(session, [first], 0)
+    report = ingest(session, [poi(key=first.gers_id, lat=lat, address=address)], 1).lifecycle
+    assert (report.relocated, report.rebranded) == (relocated, 0)
