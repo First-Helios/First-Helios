@@ -156,7 +156,10 @@ This section is the single current-status page. Other docs link here.
 - **Website and menu-URL resolution**: `apps/discovery/resolve_urls.py`,
   `url_pipeline.py`, `menu_url.py`, `web_client.py`, `registry.py`
   (+ `config/sources.yaml`). Bronze-first, robots-aware, rate-limited
-  (ADR-0010, ADR-0011). Saved menu URLs record their page verifier and are
+  (ADR-0010, ADR-0011). When a venue's website is a wrong link (dead domain,
+  refused redirect, social link, homepage 404, robots unavailable), the websites
+  of its assigned Foursquare and OSM records are tried next, through the same
+  checks (ADR-0032 Amendment 1, `apps/discovery/leads/catalog.py`). Saved menu URLs record their page verifier and are
   re-verified when it changes or after 90 days; one that fails is re-discovered
   or withdrawn to `needs_review`. Platform pages pass the same page check, and a
   chain homepage's platform links are kept only for the location whose address
@@ -632,7 +635,13 @@ uv run python -m apps.menu_pipeline.models download potion-base-8M
 uv run python -m apps.menu_pipeline.models download Qwen3-4B-Instruct-2507-Q4_0
 
 # Resolve website + menu URL (Pi gate 1b must be open before a Pi run)
-uv run --extra menu python -m apps.discovery.resolve_urls --config config/sources.yaml [--limit N]
+uv run --extra menu python -m apps.discovery.resolve_urls --config config/sources.yaml \
+    [--limit N] [--venues <file of Establishment or GERS ids>]
+
+# ADR-0032 Am 1: match catalog venues to staged Foursquare/OSM records (read-only, writes a
+# CSV), then persist and assign the CSV's `assign` rows (the one step that writes)
+uv run python -m apps.discovery.leads match-catalog --staged <work>/staged --matches <csv>
+uv run python -m apps.discovery.leads assign-catalog --staged <work>/staged --matches <csv>
 
 # Fetch saved menu URLs into menu-page Bronze (--render off on the Pi)
 uv run --extra menu python -m apps.menu_pipeline.run [--limit N] [--render]
