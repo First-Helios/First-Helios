@@ -33,6 +33,14 @@ start of the run from the Overture records and the stored menu-page bundles unde
 ``--base-dir`` (the deploy directory). A re-checked URL it rejects is withdrawn
 like one that fails the verifier (``menu_urls_wrong_place``,
 ``menu_urls_other_location``).
+
+Websites are tried in order (ADR-0032 Amendment 1): the registry's or Overture's, then
+the Foursquare and OSM records assigned to the venue (``python -m apps.discovery.leads
+match-catalog`` then ``assign-catalog``). The next is tried only when the current one is a
+wrong link (``dns_unresolved``, ``redirect_refused``, ``social_link``, a homepage
+``http_404``, ``robots_unavailable``), or found no menu and the next is a branch page
+on its host (``website_fallbacks``). ``--venues FILE`` limits a run to the listed venues
+(one Establishment id or GERS id per line), e.g. a measured slice.
 """
 
 from __future__ import annotations
@@ -43,6 +51,9 @@ from contextlib import nullcontext
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+from sqlalchemy import select
 
 from apps.discovery.place_check import load_place_area
 from apps.discovery.registry import load_registry
@@ -52,6 +63,11 @@ from apps.menu_pipeline.classifier import load_verifier
 from apps.menu_pipeline.models import DEFAULT_ROOT
 from apps.menu_pipeline.render import BrowserRenderer
 from packages.helios_core.db.session import get_sessionmaker
+from packages.helios_core.identity.models import CurrentResolution
+from packages.helios_core.provenance.models import Source, SourceRecord
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 _USER_AGENT = "helios-v2-discovery/0.1 (+https://github.com/First-Helios/First-Helios)"
 _DEFAULT_CONFIG = Path("config/sources.yaml")
@@ -89,11 +105,52 @@ def _parse_args() -> argparse.Namespace:
         help="render pages that need JavaScript with headed Chromium (run under xvfb-run -a)",
     )
     parser.add_argument(
+        "--venues",
+        type=Path,
+        default=None,
+        help="only these venues: a file of Establishment ids or GERS ids, one per line",
+    )
+    parser.add_argument(
         "--follow-menu-hubs",
         action="store_true",
         help="try menu links on rejected candidates within the existing fetch cap",
     )
     return parser.parse_args()
+
+
+def parse_venue_list(text: str) -> tuple[frozenset[int], frozenset[str]]:
+    """Establishment ids (digits) and GERS ids from a list; blanks and ``#`` comments skip."""
+    ids: set[int] = set()
+    gers: set[str] = set()
+    for line in text.splitlines():
+        value = line.split("#", 1)[0].strip()
+        if value.isdigit():
+            ids.add(int(value))
+        elif value:
+            gers.add(value)
+    return frozenset(ids), frozenset(gers)
+
+
+def venue_ids_from_list(session: Session, text: str) -> frozenset[int]:
+    """The listed venues as Establishment ids; a GERS id names the venue it resolves to."""
+    ids, gers = parse_venue_list(text)
+    found = dict(
+        session.execute(
+            select(SourceRecord.external_key, CurrentResolution.subject_id)
+            .join(Source, Source.id == SourceRecord.source_id)
+            .join(CurrentResolution, CurrentResolution.source_record_id == SourceRecord.id)
+            .where(
+                Source.namespace == "overture",
+                SourceRecord.external_key.in_(gers),
+                CurrentResolution.state == "resolved",
+            )
+        )
+        .tuples()
+        .all()
+    )
+    if missing := sorted(gers - found.keys()):
+        raise SystemExit(f"GERS ids not resolved to a venue: {', '.join(missing)}")
+    return ids | frozenset(subject for subject in found.values() if subject is not None)
 
 
 def main() -> None:
@@ -121,6 +178,11 @@ def main() -> None:
         get_sessionmaker()() as session,
     ):
         place_area = load_place_area(session, base_dir=args.base_dir)
+        venue_ids = (
+            venue_ids_from_list(session, args.venues.read_text(encoding="utf-8"))
+            if args.venues is not None
+            else None
+        )
         report = resolve_urls(
             session,
             resolver=fetcher,
@@ -130,6 +192,7 @@ def main() -> None:
             limit=args.limit,
             on_batch=session.commit,  # commit every 100 venues (D3.3)
             place_area=place_area,
+            venue_ids=venue_ids,
         )
         session.commit()
 

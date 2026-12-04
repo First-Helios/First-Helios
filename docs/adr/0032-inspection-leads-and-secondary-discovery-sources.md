@@ -1,6 +1,8 @@
 # ADR-0032: Inspection leads and secondary discovery sources (APH, TABC, OSM, Foursquare)
 
-**Status:** Proposed — stop for owner review before any Bronze write
+**Status:** Accepted 2026-12-03. The owner answered Q1–Q7 as recommended (see
+[Owner decision](#owner-decision-2026-12-03)). Amendment 1 is built; APH lead
+promotion (decision 3) is not built yet.
 **Date:** 2026-12-02
 
 ## Context
@@ -72,7 +74,7 @@ candidate pairs are in `candidates.csv`.
 | `attach_to_parent_facility` (store departments) | 18 | record only |
 | `excluded_from_cohort` | 23 | record only |
 
-## Decision (proposed)
+## Decision
 
 ### 1. Four Bronze sources, staged as files first
 
@@ -178,6 +180,26 @@ against a copy of the refreshed catalog, carrying `decisions.csv` forward.
    all? *Recommendation:* catalog food-secondary venues only after review; keep
    no-menu retail out of the menu pipeline.
 
+### Owner decision (2026-12-03)
+
+Q1–Q7 accepted as recommended:
+
+1. OSM is match and location evidence only, never the source of a published
+   value (name, coordinates or URL).
+2. Foursquare OS Places attribution is accepted; it goes into the public site's
+   credits with the first promoted venue.
+3. DuckDB's `spatial` extension stays local tooling for the OSM staging step,
+   not in the Docker image or CI.
+4. Minted coordinates: the OSM area centroid when the lead is inside it, else
+   Foursquare, else APH, with the choice recorded.
+5. The promotion bar stays at two independent sources; single-source rows are
+   reviewed.
+6. Closure signals (APH `OOB -`, TABC `Out of Business Date`, Foursquare
+   `date_closed`) go into a lifecycle amendment, drafted separately and not
+   built here.
+7. Food-secondary venues are catalogued only after review; no-menu retail stays
+   out of the menu pipeline.
+
 ## Alternatives considered
 
 | Option | Pros | Cons |
@@ -218,7 +240,7 @@ only for APH leads. Matching them to *catalog* venues as well gives 22 of the
 212 a different website: 15 from Foursquare, 7 only from OSM. About half look
 right, and some are wrong (a gift-card page, a parent company).
 
-### Decision (proposed)
+### Decision
 
 1. **Match catalog venues too.** Run the §2 strong rule (name ≥ 0.85; an
    address match, inside the OSM area, or ≤ 75 m; chains ≤ 40 m) between current
@@ -283,6 +305,41 @@ right, and some are wrong (a gift-card page, a parent company).
 - Run size: a re-resolution of fewer than 200 websites may run directly on the
   Pi or the laptop. Pi database writes keep the runbook rules (fresh dump,
   loop stopped, code merged to main and deployed).
+
+### Build (P8-42)
+
+- `python -m apps.discovery.leads match-catalog` reads the target database's
+  current Establishments (READ ONLY) and the staged `fsq.parquet`/`osm.parquet`,
+  checks the staged row counts against `manifest.json`, and writes a CSV of every
+  strong pair with a decision: `assign`, `ambiguous_venue` (two open strong
+  records from one source), `ambiguous_record` (one record strong for two venues;
+  a record resolves to one Subject only) or `closed_record` (Foursquare
+  `date_closed` or a closed/doesn't-exist flag, OSM `disused:`/`was:`; a closed
+  record's website is no seed). It writes nothing to the database.
+- `python -m apps.discovery.leads assign-catalog` persists each `assign` row's
+  record in its §1 namespace and assigns it to the Establishment
+  (`apps.discovery.leads.ingest.persist_and_assign`: `actor_class="rule"`,
+  method `leads-catalog-strong-match`, Evidence on the observation). The same
+  function is meant for the APH `assign_to_existing` step. A record already
+  resolved, or one in `needs_review`, is left alone. The namespaces are created
+  on first persist; no migration.
+- Observation endpoints follow ADR-0011's release-prefix convention:
+  `s3://fsq-os-places-us-east-1/release/dt=<date>/places/parquet/` and the
+  Geofabrik dated extract URL. `observed_at` is the snapshot date (the Foursquare
+  `dt=` date, the extract's `YYMMDD`).
+- `resolve_urls` tries registry or Overture, then Foursquare, then OSM
+  (`url_pipeline._resolve_venue`). A website whose last verdict already moves on
+  is not crawled again while cooling down (20 days), a dead domain never is, and
+  neither is one when a later website holds the venue's verified menu; otherwise
+  it is retried first. An old `non_public_host` capture is past its cooldown, so
+  it is re-crawled and a name with no DNS is then recorded as `dns_unresolved`.
+  `redirect_refused` cannot tell a cross-site redirect from a malformed one; both
+  move on. The website record names the last website tried, so a fall-through
+  appends a website Version. `--venues FILE` limits a run to listed venues.
+- The registry applies to the Overture website's host only, as before; a
+  Foursquare/OSM website gets no registry entry.
+- No API change: the API has no website field, and a test checks that no
+  response schema or API/Gold read path carries one.
 
 ### Measured yield (Pflugerville, 2026-12-03)
 

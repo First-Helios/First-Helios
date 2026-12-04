@@ -301,27 +301,7 @@ def load_candidates(
     if manifest.get("osm", {}).get("status") == "complete":
         used.append("osm")
         for r in rows(f"SELECT * FROM read_parquet({sql_str(f'{staged}/osm.parquet')})"):
-            street = " ".join(x for x in (r["housenumber"], r["street"]) if x)
-            if r["unit"]:
-                street += f" Unit {r['unit']}"
-            pending.append(
-                Candidate(
-                    "osm",
-                    r["osm_ref"],
-                    r["name"] or "",
-                    f"{street}, {r['postcode'] or ''}".strip(", "),
-                    parse_address(street, r["postcode"] or ""),
-                    r["latitude"],
-                    r["longitude"],
-                    normalize_phone(r["phone"]),
-                    r["website"] or "",
-                    r["social"] or "",
-                    r["amenity"] or r["shop"] or r["cuisine"] or "",
-                    bool(r["disused"]),
-                    "osm disused/was tag" if r["disused"] else "",
-                    _rings(r["rings"]),
-                )
-            )
+            pending.append(osm_candidate(r))
     if manifest.get("permits", {}).get("status") == "complete":
         used.append("tabc")
         for r in rows(f"SELECT * FROM read_parquet({sql_str(f'{staged}/permits.parquet')})"):
@@ -349,35 +329,63 @@ def load_candidates(
     if manifest.get("fsq", {}).get("status") == "complete":
         used.append("fsq")
         for r in rows(f"SELECT * FROM read_parquet({sql_str(f'{staged}/fsq.parquet')})"):
-            flags = set(r["unresolved_flags"] or [])
-            closed = bool(r["date_closed"]) or bool(flags & {"closed", "doesnt_exist"})
-            social = f"https://www.facebook.com/{r['facebook_id']}" if r["facebook_id"] else ""
-            if not social and r["instagram"]:
-                social = f"https://www.instagram.com/{r['instagram']}"
-            pending.append(
-                Candidate(
-                    "fsq",
-                    r["fsq_place_id"],
-                    r["name"] or "",
-                    f"{r['address'] or ''}, {r['locality'] or ''} {r['postcode'] or ''}".strip(
-                        ", "
-                    ),
-                    parse_address(r["address"] or "", r["postcode"] or ""),
-                    r["latitude"],
-                    r["longitude"],
-                    normalize_phone(r["tel"]),
-                    r["website"] or "",
-                    social,
-                    "; ".join(r["fsq_category_labels"] or [])[:200],
-                    closed,
-                    f"date_closed {r['date_closed']}"
-                    if r["date_closed"]
-                    else ", ".join(sorted(flags))
-                    if closed
-                    else "",
-                )
-            )
-    # Chain flag: the same cleaned name at 3+ current catalog venues or 4+ Foursquare places.
+            pending.append(fsq_candidate(r))
+    return with_chain_flags(pending), used
+
+
+def osm_candidate(r: dict[str, Any]) -> Candidate:
+    """A staged ``osm.parquet`` row as a Candidate."""
+    street = " ".join(x for x in (r["housenumber"], r["street"]) if x)
+    if r["unit"]:
+        street += f" Unit {r['unit']}"
+    return Candidate(
+        "osm",
+        r["osm_ref"],
+        r["name"] or "",
+        f"{street}, {r['postcode'] or ''}".strip(", "),
+        parse_address(street, r["postcode"] or ""),
+        r["latitude"],
+        r["longitude"],
+        normalize_phone(r["phone"]),
+        r["website"] or "",
+        r["social"] or "",
+        r["amenity"] or r["shop"] or r["cuisine"] or "",
+        bool(r["disused"]),
+        "osm disused/was tag" if r["disused"] else "",
+        _rings(r["rings"]),
+    )
+
+
+def fsq_candidate(r: dict[str, Any]) -> Candidate:
+    """A staged ``fsq.parquet`` row as a Candidate."""
+    flags = set(r["unresolved_flags"] or [])
+    closed = bool(r["date_closed"]) or bool(flags & {"closed", "doesnt_exist"})
+    social = f"https://www.facebook.com/{r['facebook_id']}" if r["facebook_id"] else ""
+    if not social and r["instagram"]:
+        social = f"https://www.instagram.com/{r['instagram']}"
+    return Candidate(
+        "fsq",
+        r["fsq_place_id"],
+        r["name"] or "",
+        f"{r['address'] or ''}, {r['locality'] or ''} {r['postcode'] or ''}".strip(", "),
+        parse_address(r["address"] or "", r["postcode"] or ""),
+        r["latitude"],
+        r["longitude"],
+        normalize_phone(r["tel"]),
+        r["website"] or "",
+        social,
+        "; ".join(r["fsq_category_labels"] or [])[:200],
+        closed,
+        f"date_closed {r['date_closed']}"
+        if r["date_closed"]
+        else ", ".join(sorted(flags))
+        if closed
+        else "",
+    )
+
+
+def with_chain_flags(pending: list[Candidate]) -> list[Candidate]:
+    """Chain flag: the same cleaned name at 3+ current catalog venues or 4+ Foursquare places."""
     counts: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for c in pending:
         if not c.closed:
@@ -385,7 +393,7 @@ def load_candidates(
     chains = {k for k, n in counts["helios"].items() if n >= 3} | {
         k for k, n in counts["fsq"].items() if n >= 4
     }
-    out = [
+    return [
         Candidate(
             c.source,
             c.source_id,
@@ -406,7 +414,6 @@ def load_candidates(
         )
         for c in pending
     ]
-    return out, used
 
 
 class CandidateIndex:
@@ -423,7 +430,9 @@ class CandidateIndex:
                 self.by_number[c.address.number].append(c)
             self.tokens[id(c)] = frozenset(name_tokens(c.name)) - _GENERIC
 
-    def block(self, lead: Lead) -> list[Candidate]:
+    def block(self, lead: Lead, *, near_only: bool = False) -> list[Candidate]:
+        """Candidates sharing the house number, or nearby; ``near_only`` drops the
+        same-name search out to :data:`NEARBY_NAME_M`, which no strong pair needs."""
         seen: dict[int, Candidate] = {}
         lead_tokens = frozenset(name_tokens(lead.name)) - _GENERIC
         for c in self.by_number.get(lead.address.number, []):
@@ -432,7 +441,7 @@ class CandidateIndex:
         if lead.lat is not None and lead.lon is not None:
             cy, cx = math.floor(lead.lat / GRID), math.floor(lead.lon / GRID)
             near_cells = math.ceil((NEAR_M * 4) / 111_000 / GRID)
-            far_cells = math.ceil(NEARBY_NAME_M / 96_000 / GRID)
+            far_cells = near_cells if near_only else math.ceil(NEARBY_NAME_M / 96_000 / GRID)
             for dy in range(-far_cells, far_cells + 1):
                 for dx in range(-far_cells, far_cells + 1):
                     near = abs(dy) <= near_cells and abs(dx) <= near_cells
