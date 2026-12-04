@@ -3,7 +3,7 @@
 **Status:** Accepted 2026-12-03 by the owner (session P8-43), with changes to D1, D2 and D3.1:
 see [Owner answers](#owner-answers-2026-12-03). Nothing is built.
 **Date:** 2026-12-03
-**Amended:** 2026-12-04 — chain and order-flow menus, see [Amendment 1](#amendment-1-2026-12-04-proposed-chain-and-order-flow-menus) (session P8-44; **proposed**, owner questions Q7–Q10)
+**Amended:** 2026-12-04 — chain and order-flow menus, see [Amendment 1](#amendment-1-2026-12-04-accepted-chain-and-order-flow-menus) (session P8-44; **accepted** with changes to Q8 and Q9, not built)
 
 ## Context
 
@@ -170,10 +170,11 @@ probe find (Bombay Walaa Chaat's Boons page, no address).
   [ADR-0030](./0030-pipeline-host-runs.md) Amendment 3, [ADR-0032](./0032-inspection-leads-and-secondary-discovery-sources.md) Amendment 1
 - Bug fix: #234 (re-verification without a renderer keeps a JavaScript-only menu URL)
 
-## Amendment 1 (2026-12-04, proposed): chain and order-flow menus
+## Amendment 1 (2026-12-04, accepted): chain and order-flow menus
 
-**Status:** Proposed by the agent (session P8-44). **Not accepted, nothing built.** Owner
-questions Q7–Q10 below. Record:
+**Status:** Proposed by the agent (session P8-44). **Accepted 2026-12-04 by the owner, with
+changes to Q8 and Q9** (session P8-45; see [Owner answers](#owner-answers-amendment-1-2026-12-04)).
+**Not built.** It is folded into the D2 and D3 build PRs. Record:
 [P8-44](../reviews/2026-12-04-p8-44-pre-scan-loss-refinement.md) §3 and §3c.
 
 **Context.** P8-44 read the pages of 199 `no_menu_found` websites (150 random, 49 Pflugerville).
@@ -261,3 +262,36 @@ The probe found 25 menus with prices that today's crawl misses:
   - **Alternative:** render it, since nothing is solved.
 - **Q10. Order.** Fold items 1–3 into the D2 and D3 build PRs already scheduled (recommended), or
   a separate PR after D3.
+
+### Owner answers (Amendment 1, 2026-12-04)
+
+- **Q7: render the homepage** when the static homepage shows no menu or order link (item 1, as
+  recommended).
+- **Q8: the name or the address, matched on stripped, normalised text, computed cheaply**
+  (item 2, as recommended, with the owner's matching rule). For the build:
+  - The page text is normalised **once per page**: tags, scripts and styles dropped, casefolded,
+    accents and punctuation stripped, whitespace collapsed, into one token stream. It builds on
+    the tokenizer `address_on_page` already uses (`_ordered_tokens` in
+    `apps/discovery/menu_url.py`: lowercase, split on punctuation) and adds accent folding.
+  - The venue's name is normalised the same way once per venue, and its generic words
+    ("restaurant", "cafe", "grill", "austin", "tx", "the", …) are dropped.
+  - The guard passes when the street address matches (`address_on_page`), **or** every remaining
+    name token appears in the page's token set. A name left with no distinctive token passes
+    only on the address.
+  - Set lookups only: linear in the page's length, with no fuzzy or pairwise string distance.
+    `place-v3` still runs after the guard.
+- **Q9: render after a `403`** (the alternative, against the agent's recommendation). When the
+  static client gets `403` on a page discovery would fetch, the page is rendered once with the
+  same User-Agent under every ADR-0013 Amendment 2 rule: browser-read robots.txt, sub-request
+  checks, and a challenge recorded as `bot_challenge` and never solved. **Agent decisions inside
+  Q9:**
+  - If the render is served and verifies, the menu is kept like any rendered find. The site is
+    not labelled bot-blocked.
+  - If the render also gets `403` or a challenge, the site is bot-blocked: D1 applies (the move
+    to an alternative on another host, and the `bot_blocked.csv` label).
+  - **Cost:** about one render per `403` site. 679 websites end at `http_403` today, about 1.5 h
+    of renders at the probe's median of 8 s.
+  - **Expected:** IHOP 12, Perky Beans 3 and Baskin Robbins 5 venues, plus Dosa Labs and about
+    1 in 70 non-chain sites (record §3c).
+- **Q10: fold items 1–3 and Q9 into the D2 and D3 build PRs** (as recommended). The order stays
+  ADR-0030 Amendment 3 → D2 (with item 1 and Q9) → D1 → D3 (with items 2–3).

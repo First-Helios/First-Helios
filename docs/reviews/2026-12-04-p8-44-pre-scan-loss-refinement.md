@@ -330,7 +330,7 @@ and saw no challenge. ADR-0033 Amendment 1 Q9 asks whether that `403` is a refus
   6 of 49 = 70 of 685 venues, mid about 47.
 
 **Catalog projection** (`an4b.py`/`an4c.py`; detail and owner questions in
-[ADR-0033 Amendment 1](../adr/0033-discovery-recall-levers.md#amendment-1-2026-12-04-proposed-chain-and-order-flow-menus)):
+[ADR-0033 Amendment 1](../adr/0033-discovery-recall-levers.md#amendment-1-2026-12-04-accepted-chain-and-order-flow-menus)):
 
 | Lever | Basis | Catalog |
 |---|---|---|
