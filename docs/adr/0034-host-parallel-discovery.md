@@ -1,6 +1,8 @@
 # ADR-0034: Host-parallel discovery: several sites at once, one request per second per host
 
-**Status:** Proposed (session P8-47, 2026-12-05). Nothing is built.
+**Status:** Proposed by the agent (session P8-47, 2026-12-05). **Accepted 2026-12-05 by the owner
+(session P8-48), all four questions as recommended;** see [Owner answers](#owner-answers-2026-12-05).
+Build: session P8-48.
 **Date:** 2026-12-05
 
 ## Context
@@ -138,6 +140,16 @@ transaction boundary, not the resolution logic.
   (decision item 7).
 - **Q4. Order of work:** build this before the ADR-0030 Amendment 3 build PR (recommended:
   Amendment 3's step then passes `--workers 4` from its first run, 2027-01-10), or after it.
+
+## Owner answers (2026-12-05)
+
+Given in session P8-48, before any code was written:
+
+- **Q1:** 4 workers on the Pi.
+- **Q2:** one venue per transaction in parallel mode.
+- **Q3:** if the build is merged and deployed with more than ~8 h of the December scan left, stop
+  it cleanly and resume with `--workers 4`, with the owner's OK at the time.
+- **Q4:** build this before the ADR-0030 Amendment 3 build PR.
 
 ## References
 
