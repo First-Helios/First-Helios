@@ -1,0 +1,13 @@
+group_before_scan,venues,websites,venues_new_menu_url,websites_new_menu_url,new_menu_url_records,venues_lost_menu_url,website_changed,signals,top_last_outcomes_after,prediction_p8_44
+failed/no_menu_found,2316,2036,131,112,187,0,174,crawled=104;homepage=31;pdf=23;well_known=14;platform=8;website=7,failed/no_menu_found=2118;skipped/robots_unavailable=46;failed/http_403=44;succeeded/None=20;failed/menu_pdf_only=17,"~128 websites (69-233), ~147 venues"
+skipped/non_public_host,834,813,16,16,34,0,88,crawled=26;well_known=6;platform=1;pdf=1,failed/dns_unresolved=680;failed/network_error=37;failed/no_menu_found=30;skipped/non_public_host=27;skipped/robots_unavailable=22,"~0 on the dead host; relabelled dns_unresolved, ADR-0032 Am 1 fallback"
+failed/http_403,828,661,13,13,14,0,36,crawled=6;well_known=5;platform=3,failed/http_403=732;failed/no_menu_found=35;skipped/robots_unavailable=23;failed/not_html=13;failed/dns_unresolved=5,~0
+skipped/robots_unavailable,663,604,17,17,32,0,141,crawled=18;well_known=10;pdf=2;website=2,skipped/robots_unavailable=476;failed/no_menu_found=79;skipped/redirect_refused=39;failed/dns_unresolved=16;failed/http_403=16,~3 websites (1-18)
+skipped/redirect_refused,236,215,15,12,18,0,41,crawled=11;pdf=3;well_known=3;homepage=1,skipped/redirect_refused=192;none=11;failed/no_menu_found=9;failed/http_403=9;failed/dns_unresolved=5,not measured
+failed/http_404,237,225,11,11,16,0,41,crawled=10;pdf=3;platform=2;website=1,failed/http_404=188;failed/no_menu_found=29;skipped/robots_unavailable=6;failed/http_403=4;none=3,not measured
+skipped/robots_disallowed,151,147,2,2,4,0,9,well_known=3;crawled=1,skipped/robots_disallowed=128;failed/no_menu_found=9;failed/dns_unresolved=5;skipped/robots_unavailable=3;none=2,0 unless robots.txt changed
+other failure,381,335,16,12,18,0,30,crawled=14;well_known=3;pdf=1,skipped/platform_root=71;skipped/social_link=59;failed/wrong_place=53;failed/not_html=46;failed/menu_pdf_only=45,not measured; small
+"website, never captured",17,15,0,0,0,0,1,,none=16;failed/other_location=1,
+no website,1838,143,23,22,37,0,144,crawled=20;well_known=11;platform=4;pdf=2,none=1714;failed/no_menu_found=44;failed/http_403=17;failed/dns_unresolved=17;skipped/robots_unavailable=17,
+had menu URL,1929,1556,24,20,47,1,78,crawled=44;well_known=3,none=1254;failed/no_menu_found=370;failed/menu_pdf_only=143;failed/http_403=89;skipped/robots_unavailable=23,
+nov-new venue,3164,2236,560,452,886,0,2446,crawled=504;well_known=280;platform=56;pdf=20;homepage=16;website=10,none=1237;failed/no_menu_found=864;failed/dns_unresolved=242;failed/http_403=236;skipped/robots_unavailable=176,
