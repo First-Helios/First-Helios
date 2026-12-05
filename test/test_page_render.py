@@ -387,6 +387,7 @@ class _Resp:
     subrequests: tuple[tuple[str, str], ...] = ()  # (url, resource type)
     timeout: bool = False
     fails: bool = False  # Chromium: an empty 4xx/5xx body fails the navigation
+    crashes: bool = False  # the tab dies after loading: reading it and closing it raise
 
 
 class _Request:
@@ -469,6 +470,7 @@ class _Page:
         self._listeners: list[Callable[[Any], None]] = []
         self._html = ""
         self._ids = 0
+        self.crashed = False
 
     def on(self, _event: str, listener: Callable[[Any], None]) -> None:
         self._listeners.append(listener)
@@ -501,6 +503,7 @@ class _Page:
                 break
             prev, url = request, answer.location
         self.url, self._html = url, answer.body
+        self.crashed = answer.crashes
         for sub_url, kind in answer.subrequests:
             self._through(_Request(sub_url, kind, self.main_frame, False, None))
 
@@ -508,6 +511,8 @@ class _Page:
         return None
 
     def content(self) -> str:
+        if self.crashed:
+            raise _FakeError("Page.content: Target crashed")
         return self._html
 
     def evaluate(self, _script: str) -> str:
@@ -520,15 +525,19 @@ class _Page:
 class _Context:
     def __init__(self, web: _Web) -> None:
         self._web = web
+        self._pages: list[_Page] = []
 
     def new_page(self) -> _Page:
-        return _Page(self._web)
+        page = _Page(self._web)
+        self._pages.append(page)
+        return page
 
     def new_cdp_session(self, page: _Page) -> _Cdp:
         return page.cdp
 
     def close(self) -> None:
-        return None
+        if any(page.crashed for page in self._pages):
+            raise _FakeError("BrowserContext.close: Target crashed")
 
 
 class _Browser:
@@ -709,6 +718,7 @@ def test_redirect_off_the_site_is_refused_but_a_platform_alias_is_not() -> None:
         (_Resp(503, "maintenance"), "failed", "http_503"),
         (_Resp(200, "x" * (MAX_BODY_BYTES + 1)), "failed", "too_large"),
         (_Resp(timeout=True), "failed", "render_timeout"),
+        (_Resp(crashes=True), "failed", "render_crashed"),
     ],
 )
 def test_render_failures(answer: _Resp, outcome: str, reason: str) -> None:
@@ -718,6 +728,25 @@ def test_render_failures(answer: _Resp, outcome: str, reason: str) -> None:
     assert isinstance(result, CaptureFailure)
     assert (result.outcome, result.reason_code) == (outcome, reason)
     assert renderer.stats.failures[reason] == 1
+
+
+def test_a_crashed_tab_fails_one_render_and_the_browser_goes_on() -> None:
+    """P8-47: a runaway page crashed its tab; the error stopped the whole scan."""
+    bad, good = "https://p.example/product/1", "https://p.example/menu"
+    renderer, _web, paced = _renderer(
+        {
+            "https://p.example/robots.txt": _ALLOW_ALL,
+            bad: _Resp(200, _MENU, crashes=True),
+            good: _Resp(200, _MENU),
+        }
+    )
+    crashed = _render(renderer, paced, bad)
+    assert isinstance(crashed, CaptureFailure)
+    assert (crashed.outcome, crashed.reason_code) == ("failed", "render_crashed")
+    after = _render(renderer, paced, good)
+    assert isinstance(after, FetchResult)
+    assert after.text == _MENU
+    assert renderer.stats.summary()["rendered"] == 1
 
 
 def test_a_non_public_page_is_refused_before_the_browser_starts() -> None:
