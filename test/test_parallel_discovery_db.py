@@ -54,8 +54,10 @@ def migrated_engine(disposable_database_engine: Engine) -> Engine:
     return disposable_database_engine
 
 
-class _BarrierVerifier(HeuristicVerifier):
+class _BarrierVerifier:
     """The S4 check, holding each Toast page check until both workers reach one."""
+
+    name = "s4-v1"  # HeuristicVerifier's
 
     def __init__(self, probe: Engine) -> None:
         self._barrier = threading.Barrier(2, timeout=20)
@@ -70,7 +72,7 @@ class _BarrierVerifier(HeuristicVerifier):
                     connection.execute(text("SELECT pg_advisory_unlock(48454, 13)"))
             self.lock_13_free_during_run.append(free)
             self._barrier.wait()
-        return super().is_menu(html, url, trust_path=trust_path)
+        return HeuristicVerifier().is_menu(html, url, trust_path=trust_path)
 
 
 def _menu_subject(session: Session, key: str) -> int | None:
