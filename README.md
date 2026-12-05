@@ -159,7 +159,8 @@ This section is the single current-status page. Other docs link here.
   (ADR-0010, ADR-0011). When a venue's website is a wrong link (dead domain,
   refused redirect, social link, homepage 404, robots unavailable), the websites
   of its assigned Foursquare and OSM records are tried next, through the same
-  checks (ADR-0032 Amendment 1, `apps/discovery/leads/catalog.py`). Saved menu URLs record their page verifier and are
+  checks (ADR-0032 Amendment 1, `apps/discovery/leads/catalog.py`). `--workers N` works
+  venues in threads that share one host pacer (ADR-0034, `url_workers.py`). Saved menu URLs record their page verifier and are
   re-verified when it changes or after 90 days; one that fails is re-discovered
   or withdrawn to `needs_review`. Platform pages pass the same page check, and a
   chain homepage's platform links are kept only for the location whose address
@@ -636,7 +637,9 @@ uv run python -m apps.menu_pipeline.models download Qwen3-4B-Instruct-2507-Q4_0
 
 # Resolve website + menu URL (Pi gate 1b must be open before a Pi run)
 uv run --extra menu python -m apps.discovery.resolve_urls --config config/sources.yaml \
-    [--limit N] [--venues <file of Establishment or GERS ids>]
+    [--limit N] [--venues <file of Establishment or GERS ids>] [--workers N]
+# --workers N (ADR-0034; the Pi uses 4): N venues at once, still one request per
+# interval per host; each venue commits on its own; SIGTERM drains and exits 128+15
 
 # ADR-0032 Am 1: match catalog venues to staged Foursquare/OSM records (read-only, writes a
 # CSV), then persist and assign the CSV's `assign` rows (the one step that writes)

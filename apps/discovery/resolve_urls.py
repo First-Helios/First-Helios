@@ -41,13 +41,24 @@ wrong link (``dns_unresolved``, ``redirect_refused``, ``social_link``, a homepag
 ``http_404``, ``robots_unavailable``), or found no menu and the next is a branch page
 on its host (``website_fallbacks``). ``--venues FILE`` limits a run to the listed venues
 (one Establishment id or GERS id per line), e.g. a measured slice.
+
+``--workers N`` (ADR-0034; the Pi uses 4) works N venues at once in threads of this
+process (:mod:`apps.discovery.url_workers`), still at most one request per interval per
+host whichever worker sends it. The run holds the lifecycle-writer lock throughout and
+commits each venue on its own. SIGTERM or SIGINT then stops handing out venues, lets the
+ones in flight finish, prints the report and exits ``128 + signal``. ``N = 1`` (the
+default) is the sequential run, committing every 100 venues.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-from contextlib import nullcontext
+import os
+import signal
+import sys
+import threading
+from contextlib import contextmanager, nullcontext
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -57,20 +68,40 @@ from sqlalchemy import select
 
 from apps.discovery.place_check import load_place_area
 from apps.discovery.registry import load_registry
-from apps.discovery.url_pipeline import resolve_urls, robots_unavailable_hosts
-from apps.discovery.web_client import SiteFetcher
+from apps.discovery.url_pipeline import (
+    UrlDiscoveryReport,
+    resolve_urls,
+    robots_unavailable_hosts,
+)
+from apps.discovery.url_workers import LockedVerifier, resolve_urls_parallel
+from apps.discovery.web_client import HostState, SiteFetcher
 from apps.menu_pipeline.classifier import load_verifier
 from apps.menu_pipeline.models import DEFAULT_ROOT
-from apps.menu_pipeline.render import BrowserRenderer
-from packages.helios_core.db.session import get_sessionmaker
+from apps.menu_pipeline.render import BrowserRenderer, RenderStats
+from packages.helios_core.db.session import get_engine, get_sessionmaker
 from packages.helios_core.identity.models import CurrentResolution
 from packages.helios_core.provenance.models import Source, SourceRecord
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from types import FrameType
+
     from sqlalchemy.orm import Session
+
+    from apps.discovery.registry import RegistryEntry
+    from apps.discovery.web_client import PageVerifier
 
 _USER_AGENT = "helios-v2-discovery/0.1 (+https://github.com/First-Helios/First-Helios)"
 _DEFAULT_CONFIG = Path("config/sources.yaml")
+# A connection each, plus the run lock's, within the engine's default pool (5 + 10 overflow).
+MAX_WORKERS = 8
+
+
+def _workers(value: str) -> int:
+    workers = int(value)
+    if not 1 <= workers <= MAX_WORKERS:
+        raise argparse.ArgumentTypeError(f"--workers must be 1 to {MAX_WORKERS}")
+    return workers
 
 
 def _parse_args() -> argparse.Namespace:
@@ -115,6 +146,12 @@ def _parse_args() -> argparse.Namespace:
         action="store_true",
         help="try menu links on rejected candidates within the existing fetch cap",
     )
+    parser.add_argument(
+        "--workers",
+        type=_workers,
+        default=1,
+        help="venues worked at once (ADR-0034; 1 = the sequential run, the Pi uses 4)",
+    )
     return parser.parse_args()
 
 
@@ -153,6 +190,116 @@ def venue_ids_from_list(session: Session, text: str) -> frozenset[int]:
     return ids | frozenset(subject for subject in found.values() if subject is not None)
 
 
+def batch_done() -> None:
+    """The parallel run's ``on_batch``: every 100 venues, all already committed.
+
+    A no-op hook, so a wrapper (e.g. a scan's progress log) can wrap it.
+    """
+
+
+@contextmanager
+def stop_on_signals(stop: threading.Event) -> Iterator[list[int]]:
+    """SIGTERM/SIGINT set ``stop`` (the run drains); a second one ends the process at once
+    (its connections drop, so the venues in flight roll back).
+
+    Yields the signals received; the previous handlers come back on exit.
+    """
+    received: list[int] = []
+
+    def handle(signum: int, _frame: FrameType | None) -> None:
+        if received:
+            signal.signal(signum, signal.SIG_DFL)
+            os.kill(os.getpid(), signum)
+            return
+        received.append(signum)
+        stop.set()
+        sys.stderr.write(
+            f"{signal.Signals(signum).name}: no new venues; the ones in flight finish\n"
+        )
+
+    previous = {sig: signal.signal(sig, handle) for sig in (signal.SIGTERM, signal.SIGINT)}
+    try:
+        yield received
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+
+
+def _print_report(report: UrlDiscoveryReport, renders: RenderStats | None) -> None:
+    print(  # noqa: T201 - CLI output
+        "url resolution complete: "
+        + " ".join(f"{name}={value}" for name, value in asdict(report).items())
+    )
+    if renders is not None:
+        print("renders: " + json.dumps(renders.summary()))  # noqa: T201 - CLI output
+
+
+def _main_parallel(
+    args: argparse.Namespace,
+    *,
+    registry: dict[str, RegistryEntry],
+    page_check: PageVerifier,
+    now: datetime,
+) -> None:
+    """``--workers N > 1`` (ADR-0034): one shared host state, a resolver per worker."""
+    hosts = HostState(min_interval_s=args.min_interval)
+    verifier = LockedVerifier(page_check)
+    renderers: list[BrowserRenderer] = []
+    unavailable: dict[str, datetime] = {}  # (ADR-0010 Amendment 4) filled from Bronze below
+
+    @contextmanager
+    def worker_resolver() -> Iterator[SiteFetcher]:
+        # Called in the worker's thread: its browser starts and closes there.
+        renderer = BrowserRenderer(user_agent=_USER_AGENT, hosts=hosts) if args.render else None
+        if renderer is not None:
+            renderers.append(renderer)
+        with (
+            renderer or nullcontext(),
+            SiteFetcher(
+                cache_dir=args.cache_dir,
+                user_agent=_USER_AGENT,
+                page_check=verifier,
+                renderer=renderer,
+                follow_menu_hubs=args.follow_menu_hubs,
+                robots_unavailable_since=unavailable.get,
+                hosts=hosts,
+            ) as fetcher,
+        ):
+            yield fetcher
+
+    with get_sessionmaker()() as session:
+        unavailable.update(robots_unavailable_hosts(session))
+        place_area = load_place_area(session, base_dir=args.base_dir)
+        venue_ids = (
+            venue_ids_from_list(session, args.venues.read_text(encoding="utf-8"))
+            if args.venues is not None
+            else None
+        )
+    stop = threading.Event()
+    with stop_on_signals(stop) as received:
+        report = resolve_urls_parallel(
+            engine=get_engine(),
+            workers=args.workers,
+            make_resolver=worker_resolver,
+            registry=registry,
+            decided_at=now,
+            observed_at=now,
+            limit=args.limit,
+            on_batch=batch_done,
+            place_area=place_area,
+            venue_ids=venue_ids,
+            stop=stop,
+        )
+    renders = None
+    if args.render:
+        renders = RenderStats()
+        for renderer in renderers:
+            renders.add(renderer.stats)
+    _print_report(report, renders)
+    if received:
+        raise SystemExit(128 + received[0])
+
+
 def main() -> None:
     args = _parse_args()
     registry = load_registry(args.config or _DEFAULT_CONFIG, missing_ok=args.config is None)
@@ -163,6 +310,9 @@ def main() -> None:
             f"the page classifier needs the `menu` extra (worker image): {error}"
         ) from error
     now = datetime.now(UTC)
+    if args.workers > 1:
+        _main_parallel(args, registry=registry, page_check=page_check, now=now)
+        return
     renderer = BrowserRenderer(user_agent=_USER_AGENT) if args.render else None
     unavailable: dict[str, datetime] = {}  # (ADR-0010 Amendment 4) filled from Bronze below
 
@@ -199,12 +349,7 @@ def main() -> None:
         )
         session.commit()
 
-    print(  # noqa: T201 - CLI output
-        "url resolution complete: "
-        + " ".join(f"{name}={value}" for name, value in asdict(report).items())
-    )
-    if renderer is not None:
-        print("renders: " + json.dumps(renderer.stats.summary()))  # noqa: T201 - CLI output
+    _print_report(report, renderer.stats if renderer is not None else None)
 
 
 if __name__ == "__main__":
