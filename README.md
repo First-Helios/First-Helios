@@ -831,6 +831,8 @@ The ADR index. Status is the short form of each ADR's Status line.
 | [0030](./docs/adr/0030-pipeline-host-runs.md) | Repeatable pipeline-host runs: one master database, a batch loop and a gated swap | Accepted (P8-28, under the owner's delegation; stage 1 built separately); Amendment 1 (Phase 6 monthly runs) accepted under delegation and built (P8-29); the timer is installed on the Pi, first firing 2026-12-10 |
 | [0031](./docs/adr/0031-phase8-operations-basics.md) | Phase 8 operations basics on the Pi: off-box backups, a restore drill, image health, frontend serving, alerting, and the Pi as production | Accepted 2026-11-28 (P8-31; owner answered Q6a, Q7/Q9, Q19, Q24, the rest under delegation); D1–D5 merged, not deployed; D6's doc changes made (P8-34); Amendment 1 (drawn-area cost limits) accepted 2026-11-30, A1–A3 built, not deployed, Q29's Cloudflare rule changed by the owner |
 | [0032](./docs/adr/0032-inspection-leads-and-secondary-discovery-sources.md) | Inspection leads and secondary discovery sources (APH, TABC, OSM, Foursquare) | Proposed; review tooling built, no Bronze writes until accepted |
+| [0033](./docs/adr/0033-discovery-recall-levers.md) | Discovery recall levers: bot-blocked sites, off-site menu links, rendering on the Pi | Accepted 2026-12-03 with changes to D1, D2, D3.1; Amendment 1 accepted 2026-12-04; not built |
+| [0034](./docs/adr/0034-host-parallel-discovery.md) | Host-parallel discovery: several sites at once, one request per second per host | Accepted |
 
 Also: [RFC-0001](./docs/rfc/0001-menu-pricing-first.md) (menu-and-pricing-first
 scope) and the
