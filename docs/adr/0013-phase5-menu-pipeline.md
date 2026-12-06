@@ -1,7 +1,8 @@
 # ADR-0013: Phase 5 menu pipeline — page classifier, on-device LLM extraction, validator
 
-**Status:** Accepted 2026-09-29 (owner, session P5-0), as amended by Amendments 1–38, each with
-its own status below (30 accepted in part; 32 not adopted; 38 accepted 2026-12-03, not yet built).
+**Status:** Accepted 2026-09-29 (owner, session P5-0), as amended by Amendments 1–39, each with
+its own status below (30 accepted in part; 32 not adopted; 38 accepted 2026-12-03, not yet built;
+39 proposed 2026-12-06).
 The page classifier parts were accepted earlier the same day (session S6d;
 [Amendment 1](#amendment-1-2026-09-29-page-classifier-accepted-early-rendering-decision)).
 Rendering for discovery was built in session S6f and open question 3 decided
@@ -3785,3 +3786,94 @@ Pi CPU (1/3), with both hosts working at once and their results merged. ADR-0030
 master database, so the merge goes through the saved-answer store, not the database. The
 mechanism is proposed as
 [ADR-0030 Amendment 2](./0030-pipeline-host-runs.md#amendment-2-2026-12-03-proposed-the-laptop-and-the-pi-share-one-runs-model-work).
+
+## Amendment 39 (2026-12-06, proposed): a request cap per render pass
+
+**Status: Proposed 2026-12-06 (session P8-49), at the owner's direction: a per-pass request cap
+instead of a 30 GB end-of-run pass. Not built until accepted.**
+
+Record: [P8-49 December discovery finish](../reviews/2026-12-06-p8-49-december-discovery-finish.md)
+(root cause, method, per-process memory).
+
+**The gap.** §4 and Amendment 2 bound a render by the navigation timeout (30 s), the settle wait
+(network idle, 15 s at most) and three passes. Nothing bounds what a page's own script does
+after that, and `page.content()` has no timeout.
+
+- In P8-47 one candidate rendered for 1,464 s and grew its container to 18.4 GB before
+  `Target crashed`. #246 now fails that one render as `render_crashed` instead of the run, but
+  only once the tab dies.
+- The page was a Square Online product page (venue 9561). With its product API allowed (pass 3),
+  the page's own component re-mounted about 11 times a second.
+  - It made 4,942 requests in about 70 s: about 3,300 to the restaurant's host and 1,600 to
+    Square's store API.
+  - Chromium's renderer process grew about 100 MB/s, and nothing else grew.
+  - Its main thread never yielded, so every CDP call after the settle wait blocked.
+- More memory doesn't help: under 6 GB the renderer was killed at 146 s, and with no cap it ran
+  until 18.4 GB. The page loops until something stops it, and meanwhile it loads the site.
+- ADR-0015 Amendment 5 (#248) stops product pages being candidates, which removes this page.
+  It doesn't stop the next page whose script loops.
+
+**What normal renders make.**
+
+| | Requests |
+|---|---|
+| P8-47 segment 3, final pass, mean per render (30,369 over 625 renders) | ~49 |
+| S6f DoorDash store page (Amendment 2 item 5), one CDN | hundreds |
+| Miranda's product page, pass 3 | 4,942 in ~70 s |
+
+A per-render maximum isn't recorded today (`RenderStats` keeps totals), so the tail of normal
+renders is not measured. That is why the build adds it (item 4).
+
+### Proposal
+
+1. **Cap: 1,000 requests per pass** (`MAX_PASS_REQUESTS`).
+   - Every request the CDP `Fetch` handler pauses in one pass counts: main-frame documents,
+     redirect hops and sub-requests, whether continued or failed. A loop of refused requests
+     spins the renderer too.
+   - The 1,001st request is failed. The handler then sends `Page.crash` on the page's CDP
+     session, so the renderer dies and the blocked `page.content()` returns.
+   - The pass fails as **`failed/render_runaway`**, and no further pass runs.
+   - At ~70 requests a second, Miranda's pass 3 would have ended after about 14 s and 1,000
+     requests, instead of 1,464 s and 18.4 GB.
+2. **`render_runaway` is a failure reason, not a withdrawal reason** (like `render_timeout`
+   and `render_crashed`). A saved menu URL is kept. In discovery the candidate fails as any
+   failed render does, and the site's next candidate goes on. The site cache replays it for
+   7 days, as for other failures.
+3. **Unchanged:** robots.txt for every request (Amendment 2 item 1), images, fonts and media
+   never fetched, three passes, the timeouts, and the navigation pacing. Sub-requests stay
+   unpaced (§4). The cap also bounds them: at most ~3,000 per render.
+4. **Measured from the build on:** `RenderStats` records the largest pass's request count and
+   counts `render_runaway`, and the run report prints both. The cap can then be checked
+   against real renders. If a normal page comes near it, revisit the cap before raising it.
+5. **To verify when it is built**, on the Pi in a one-off worker container: one render of the
+   Miranda's URL under the cap, recording that `Page.crash` ends a saturated renderer and that
+   the pass returns `render_runaway` within seconds of the 1,001st request.
+   - If `Page.crash` doesn't end the tab, the fallback is `Target.closeTarget` from the browser
+     session, which the browser process handles.
+   - Like the P8-49 diagnosis, this sends about 1,000 requests to that site and Square. That is
+     the only live test.
+
+### Alternatives considered
+
+- **More room (30 GB) for an end-of-run pass of crashed venues.** Rejected by the owner
+  2026-12-06: the loop is endless, so room only delays the kill and lengthens the load on the
+  site. So no automatic deferral is proposed for ADR-0034 either.
+- **A permanent container `mem_limit`.** It bounds the host, not the page, and it is an infra
+  change. It is still an open owner question, separate from this amendment.
+- **A wall-clock limit per pass.** It catches a runaway that makes no requests, which hasn't
+  been seen. It would need a watchdog thread, because the blocked call is synchronous. Not
+  proposed (Q3).
+- **A V8 heap cap** (`--max-old-space-size`): tried in P8-47, and it didn't bound the growth.
+
+### Open questions for the owner
+
+- **Q1, the cap.**
+  - **Recommended: 1,000 per pass**, about 20× the mean.
+  - 500 is closer to the S6f DoorDash page's hundreds, a real menu page.
+  - 2,000 would let Miranda's run about 28 s, with about 2,000 loop requests to a small site.
+- **Q2, a `render_runaway` venue.**
+  - **Recommended:** a failed attempt like any other, with no automatic retry. The 20-day
+    cooldown applies.
+- **Q3, a wall-clock limit per pass.**
+  - **Recommended: not now.** If `render_crashed` keeps appearing with no `render_runaway`
+    before it, that is the signal to propose one.
