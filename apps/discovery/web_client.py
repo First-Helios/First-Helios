@@ -4,14 +4,14 @@ Etiquette is a hard requirement (ADR-0010 §3, amended by review session S2):
 
 - **robots.txt** is parsed with ``protego`` (RFC 9309: longest match wins,
   ``*``/``$`` wildcards, Allow wins ties) and checked before every request,
-  including each redirect hop. robots.txt 2xx → its rules; 4xx → allow all;
-  5xx, network error or a refused redirect → the whole site is skipped. A
-  ``Crawl-delay`` is honoured; one above :data:`MAX_CRAWL_DELAY_S` skips the
-  site rather than stall the run. (ADR-0010 Amendment 4, RFC 9309 §2.3.1.4) A
-  robots.txt that answers 5xx or can't be reached, and has been unreachable for
-  at least :data:`ROBOTS_UNAVAILABLE_AFTER` by the caller's record
-  (``robots_unavailable_since``), counts as unavailable: allow all. It is read
-  again every run, and any successful read applies its rules at once.
+  including each redirect hop. (ADR-0010 Amendment 7) robots.txt is read
+  through up to :data:`MAX_REDIRECTS` redirects to any host (RFC 9309 §2.3.1.2);
+  a readable 2xx → its rules, anything else (4xx, 5xx, a network error, too
+  many redirects, an oversized or odd answer) → allow all. It is read again
+  every run, and any readable 2xx applies its rules at once. A ``Crawl-delay``
+  is honoured; one above :data:`MAX_CRAWL_DELAY_S` skips the site rather than
+  stall the run. A 5xx or unreachable robots.txt still dates the host for the
+  caller's record (``robots_unavailable_since``, Amendment 4's provenance).
 - **Redirects** are followed by hand, at most :data:`MAX_REDIRECTS` hops, only
   over http/https, only within the same site (host, ``www.`` ignored), and only
   to hosts that resolve to public addresses, so a site cannot point the
@@ -76,7 +76,7 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Protocol
 from urllib.parse import quote, urljoin, urlsplit
@@ -118,9 +118,6 @@ if TYPE_CHECKING:
 MAX_REDIRECTS = 5
 MAX_BODY_BYTES = 3 * 1024 * 1024  # owner decision D2.4
 MAX_CRAWL_DELAY_S = 60.0
-# (ADR-0010 Amendment 4, RFC 9309 §2.3.1.4) An unreachable robots.txt counts as
-# unavailable (allow all) once it has been unreachable this long.
-ROBOTS_UNAVAILABLE_AFTER = timedelta(days=30)
 # Own-site candidates rendered per site when none verifies statically (S6f).
 MAX_RENDER_CANDIDATES = 2
 # Below this much segmented text a page with scripts is treated as
@@ -401,7 +398,8 @@ class SiteFetcher:
     ) -> None:
         """``robots_unavailable_since(host)``: since when the host's robots.txt has been
         unreachable by the caller's record (host without ``www.``), or ``None``
-        (ADR-0010 Amendment 4). Without it an unreachable robots.txt always skips the site.
+        (ADR-0010 Amendment 4). It only dates a crawl under an unreachable robots.txt
+        (Amendment 7: such a site is crawled at once); without it the date is this attempt's.
 
         ``hosts``: the pacer, Crawl-delays and robots.txt verdicts shared with the run's
         other fetchers and renderers (ADR-0034); its own interval and clocks then apply
@@ -545,8 +543,11 @@ class SiteFetcher:
         assert self._site_failure is not None  # noqa: S101 - set by _note_failure
         return self._site_failure
 
-    def _get(self, url: str, *, obey_robots: bool) -> FetchResult | None:
+    def _get(self, url: str, *, obey_robots: bool, robots_file: bool = False) -> FetchResult | None:
         cached = self._read_cache(url)
+        if robots_file and cached is None and self._failure_reason == "redirect_refused":
+            # (ADR-0010 Amendment 7) cached under the old same-site rule: read it again
+            cached = _MISS
         if self._not_before and (
             cached is None
             or isinstance(cached, FetchResult)
@@ -555,21 +556,25 @@ class SiteFetcher:
             cached = _Miss()
         if not isinstance(cached, _Miss):
             return cached
-        outcome = self._follow(url, obey_robots=obey_robots)
+        outcome = self._follow(url, obey_robots=obey_robots, robots_file=robots_file)
         if isinstance(outcome, _Blocked):
             return None  # robots decisions are cached via robots.txt itself
         self._write_cache(url, outcome)
         return outcome
 
-    def _follow(self, url: str, *, obey_robots: bool) -> FetchResult | None | _Blocked:
+    def _follow(
+        self, url: str, *, obey_robots: bool, robots_file: bool = False
+    ) -> FetchResult | None | _Blocked:
         """Follow redirects by hand under the same-site, public-address policy.
 
         (ADR-0029 D2) A PDF link may redirect to another host (a site builder's file CDN), if
         it ends in a PDF there; every hop still obeys its host's robots.txt and must resolve to
-        public addresses.
+        public addresses. (ADR-0010 Amendment 7) A robots.txt read (``robots_file``) may
+        redirect to any host, every hop paced and public.
         """
         current = url
-        any_host = is_pdf_link(url)
+        pdf_link = is_pdf_link(url)
+        any_host = pdf_link or robots_file
         self._failure_reason = "redirect_refused"
         for _ in range(MAX_REDIRECTS + 1):
             try:
@@ -586,7 +591,7 @@ class SiteFetcher:
             response = self._request(current)
             if not isinstance(response, _Redirect):
                 if (
-                    any_host
+                    pdf_link
                     and response is not None
                     and not same_site(current, url)
                     and not is_pdf(response.content_type, response.body)
@@ -703,19 +708,20 @@ class SiteFetcher:
         return verdict
 
     def _load_robots(self, origin: str, host: str) -> _RobotsVerdict:
-        """An origin's verdict: its rules, or ``None`` to skip the site (owner decision D2.2).
+        """An origin's verdict: its rules, or ``None`` to skip the site.
 
-        RFC 9309 §2.3.1: 4xx means "unavailable" (allow all); 5xx or an
-        unreachable server means "assume complete disallow", until it has been
-        unreachable for :data:`ROBOTS_UNAVAILABLE_AFTER` (§2.3.1.4, ADR-0010
-        Amendment 4): then it is unavailable too. A refused redirect, an oversized
-        body or a status outside 2xx/4xx/5xx is not "unreachable" and still skips.
+        (ADR-0010 Amendment 7) robots.txt is read through up to :data:`MAX_REDIRECTS`
+        redirects to any host (RFC 9309 §2.3.1.2). A readable 2xx applies its rules (and a
+        Crawl-delay above :data:`MAX_CRAWL_DELAY_S` skips the site); anything else allows
+        all: 4xx, 5xx, a network error, more redirects, an oversized body or an odd status.
+        A 5xx or a network error (unreachable, RFC 9309 §2.3.1.4) still dates the host:
+        its record's start, else this attempt (Amendment 4's provenance).
 
         The verdict is dated by the robots.txt bytes behind it (:meth:`_fresh_robots`). One
         from a failed read is dated only when the read was fresh (under a floor a cached
         failure is fetched again); otherwise it counts as stale.
         """
-        result = self._get(f"{origin}/robots.txt", obey_robots=False)
+        result = self._get(f"{origin}/robots.txt", obey_robots=False, robots_file=True)
         fetched_at = (
             result.fetched_at
             if result is not None
@@ -723,38 +729,33 @@ class SiteFetcher:
         )
 
         def verdict(
-            rules: Protego | None, reason: str = "robots_unavailable", since: datetime | None = None
+            rules: Protego | None, reason: str = "robots_disallowed", since: datetime | None = None
         ) -> _RobotsVerdict:
             return _RobotsVerdict(rules, reason, since, fetched_at)
 
+        if result is not None and 200 <= result.status < 300:  # noqa: PLR2004 - status classes
+            rules = Protego.parse(result.text)
+            delay = rules.crawl_delay(self._user_agent)
+            if delay is not None:
+                if delay > MAX_CRAWL_DELAY_S:
+                    return verdict(None, "crawl_delay_too_long")
+                self._hosts.note_crawl_delay(host, float(delay))
+            return verdict(rules)
         unreachable = (
             self._failure_reason == "network_error"
             if result is None
             else 500 <= result.status < 600  # noqa: PLR2004 - HTTP status classes
         )
-        if unreachable and (since := self._unavailable_since(host)) is not None:
+        if unreachable:
+            since = self._unavailable_since(host) or datetime.fromtimestamp(self._clock(), UTC)
             return verdict(Protego.parse(""), since=since)
-        if result is None:
-            return verdict(None)
-        if 400 <= result.status < 500:  # noqa: PLR2004 - HTTP status classes
-            return verdict(Protego.parse(""))
-        if not 200 <= result.status < 300:  # noqa: PLR2004 - HTTP status classes
-            return verdict(None)
-        rules = Protego.parse(result.text)
-        delay = rules.crawl_delay(self._user_agent)
-        if delay is not None:
-            if delay > MAX_CRAWL_DELAY_S:
-                return verdict(None, "crawl_delay_too_long")
-            self._hosts.note_crawl_delay(host, float(delay))
-        return verdict(rules, "robots_disallowed")
+        return verdict(Protego.parse(""))
 
     def _unavailable_since(self, host: str) -> datetime | None:
-        """The caller's start of ``host``'s unreachable robots.txt, once it is old enough."""
+        """The caller's start of ``host``'s unreachable robots.txt (ADR-0010 Amendment 4)."""
         if self._robots_unavailable_since is None:
             return None
-        since = self._robots_unavailable_since(site_host(host))
-        now = datetime.fromtimestamp(self._clock(), UTC)
-        return since if since is not None and now - since >= ROBOTS_UNAVAILABLE_AFTER else None
+        return self._robots_unavailable_since(site_host(host))
 
     def robots_unavailable_for(self, url: str) -> datetime | None:
         """Since when ``url``'s site robots.txt was taken as unavailable this run, or ``None``."""
@@ -807,8 +808,8 @@ class SiteFetcher:
             and (failure.reason_code == "network_error" or failure.reason_code.startswith("http_5"))
             and self.robots_unavailable_for(website) is not None
         ):
-            # (ADR-0010 Amendment 4) the 30-day rule let the crawl in, but the site still
-            # doesn't answer: the verdict stays the one it had (ADR-0032 Am 1 moves on)
+            # (ADR-0010 Amendments 4, 7) an unreachable robots.txt let the crawl in, but the
+            # site still doesn't answer: the verdict stays the one it had (ADR-0032 Am 1 moves on)
             failure = CaptureFailure("skipped", "robots_unavailable", failure.fetched_at)
         return (
             found

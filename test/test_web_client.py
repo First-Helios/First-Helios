@@ -329,34 +329,81 @@ def test_robots_4xx_allows_all(tmp_path: Path, status: int) -> None:
         assert fetcher.allowed("https://k.com/menu") is True
 
 
+# -- (ADR-0010 Amendment 7) a robots.txt we can't use no longer stops the crawl ---------
+
+
 @pytest.mark.parametrize("status", [500, 503])
-def test_robots_5xx_skips_the_site(tmp_path: Path, status: int) -> None:
+def test_robots_5xx_allows_all_at_once(tmp_path: Path, status: int) -> None:
     calls: list[str] = []
     routes = {"/robots.txt": (status, "", _TEXT), "/menu": (200, "<html>m</html>", _HTML)}
     with _fetcher(tmp_path, routes, calls=calls) as fetcher:
-        assert _menus(fetcher, "https://k.com/") == ()
-    assert calls == ["https://k.com/robots.txt"], "nothing but robots.txt is requested"
+        assert fetcher.fetch("https://k.com/menu") is not None
+    assert calls == ["https://k.com/robots.txt", "https://k.com/menu"]
 
 
-def test_unreachable_robots_skips_the_site(tmp_path: Path) -> None:
+def test_unreachable_robots_allows_all_at_once(tmp_path: Path) -> None:
     calls: list[str] = []
 
     def handle(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectTimeout("slow")
 
     with _fetcher(tmp_path, {}, calls=calls, handler=handle) as fetcher:
-        assert fetcher.fetch("https://k.com/") is None
-        assert fetcher.fetch("https://k.com/menu") is None
-    assert calls == ["https://k.com/robots.txt"]
+        assert fetcher.fetch("https://k.com/") is None  # the homepage doesn't answer either
+    assert calls == ["https://k.com/robots.txt", "https://k.com/"]
 
 
-def test_robots_redirect_off_site_skips_the_site(tmp_path: Path) -> None:
-    routes = {"https://k.com/robots.txt": (301, "https://cdn.example.net/robots.txt", _TEXT)}
-    with _fetcher(tmp_path, routes) as fetcher:
+def test_robots_redirect_off_site_is_followed_and_its_rules_apply(tmp_path: Path) -> None:
+    calls: list[str] = []
+    routes = {
+        "https://k.com/robots.txt": (301, "https://cdn.example.net/robots.txt", _TEXT),
+        "https://cdn.example.net/robots.txt": (200, "User-agent: *\nDisallow: /menu", _TEXT),
+    }
+    with _fetcher(tmp_path, routes, calls=calls) as fetcher:
         assert fetcher.allowed("https://k.com/menu") is False
+        assert fetcher.allowed("https://k.com/about") is True
+        assert fetcher.robots_unavailable_for("https://k.com/") is None
+    assert calls == ["https://k.com/robots.txt", "https://cdn.example.net/robots.txt"]
 
 
-# -- (ADR-0010 Amendment 4) robots.txt unreachable for 30 days counts as unavailable ----
+def test_robots_redirect_off_site_to_a_404_allows_all(tmp_path: Path) -> None:
+    routes = {
+        "https://k.com/robots.txt": (302, "https://other.example/robots.txt", _TEXT),
+        "https://other.example/robots.txt": (404, "", _TEXT),
+    }
+    with _fetcher(tmp_path, routes) as fetcher:
+        assert fetcher.allowed("https://k.com/menu") is True
+
+
+def test_more_than_five_robots_redirects_allow_all(tmp_path: Path) -> None:
+    routes = {
+        f"https://h{i}.example/robots.txt": (301, f"https://h{i + 1}.example/robots.txt", _TEXT)
+        for i in range(8)
+    }
+    with _fetcher(tmp_path, routes) as fetcher:
+        assert fetcher.allowed("https://h0.example/menu") is True
+        assert fetcher.robots_unavailable_for("https://h0.example/") is None
+
+
+def test_an_oversized_robots_allows_all(tmp_path: Path) -> None:
+    big = "User-agent: *\nDisallow: /menu\n" + "#" * MAX_BODY_BYTES
+    with _fetcher(tmp_path, {"/robots.txt": (200, big, _TEXT)}) as fetcher:
+        assert fetcher.allowed("https://k.com/menu") is True
+
+
+def test_a_robots_redirect_cached_under_the_old_rule_is_read_again(tmp_path: Path) -> None:
+    calls: list[str] = []
+    routes = {
+        "https://k.com/robots.txt": (301, "https://cdn.example.net/robots.txt", _TEXT),
+        "https://cdn.example.net/robots.txt": (200, "User-agent: *\nDisallow: /", _TEXT),
+    }
+    with _fetcher(tmp_path, routes, calls=calls) as fetcher:
+        fetcher._failure_reason = "redirect_refused"  # noqa: SLF001 - as the old rule cached it
+        fetcher._write_cache("https://k.com/robots.txt", None)  # noqa: SLF001
+        assert fetcher.allowed("https://k.com/menu") is False
+    assert "https://cdn.example.net/robots.txt" in calls
+
+
+# -- (ADR-0010 Amendments 4, 7) the unreachable record dates the host -------------------
 
 _MENU_PAGE = "<html><head><title>Menu</title></head><body><h1>Menu</h1>Tacos $3</body></html>"
 
@@ -383,16 +430,18 @@ def test_robots_5xx_for_30_days_allows_all_and_notes_it(tmp_path: Path, status: 
     assert found[0].robots_unavailable_since == since
 
 
-def test_robots_5xx_for_under_30_days_still_skips_the_site(tmp_path: Path) -> None:
-    calls: list[str] = []
-    routes = {"/robots.txt": (503, "", _TEXT), "/menu": (200, _MENU_PAGE, _HTML)}
-    with _fetcher(
-        tmp_path, routes, calls=calls, robots_unavailable_since=_unavailable(_days_ago(29))
-    ) as fetcher:
-        attempt = fetcher.discover_menu_attempt("https://k.com/")
-    assert isinstance(attempt, CaptureFailure)
-    assert (attempt.outcome, attempt.reason_code) == ("skipped", "robots_unavailable")
-    assert calls == ["https://k.com/robots.txt"]
+def test_robots_5xx_for_under_30_days_is_crawled_and_keeps_the_record(tmp_path: Path) -> None:
+    # (ADR-0010 Amendment 7) no wait any more; the record still dates the host
+    since = _days_ago(2)
+    routes = {
+        "/robots.txt": (503, "", _TEXT),
+        "/": (200, "<html><body><a href='/menu'>Menu</a></body></html>", _HTML),
+        "/menu": (200, _MENU_PAGE, _HTML),
+    }
+    with _fetcher(tmp_path, routes, robots_unavailable_since=_unavailable(since)) as fetcher:
+        found = _menus(fetcher, "https://k.com/")
+    assert [m.menu_url for m in found] == ["https://k.com/menu"]
+    assert found[0].robots_unavailable_since == since
 
 
 def test_a_readable_robots_applies_its_rules_whatever_the_record(tmp_path: Path) -> None:
@@ -404,13 +453,13 @@ def test_a_readable_robots_applies_its_rules_whatever_the_record(tmp_path: Path)
         assert fetcher.robots_unavailable_for("https://k.com/") is None
 
 
-def test_robots_redirected_off_site_is_not_unavailable(tmp_path: Path) -> None:
-    # Not "unreachable": the 30-day rule doesn't cover it (an owner question, P8-44)
-    routes = {"https://k.com/robots.txt": (301, "https://cdn.example.net/robots.txt", _TEXT)}
+def test_a_4xx_robots_carries_no_unreachable_note(tmp_path: Path) -> None:
+    routes = {"/robots.txt": (404, "", _TEXT)}
     with _fetcher(
         tmp_path, routes, robots_unavailable_since=_unavailable(_days_ago(90))
     ) as fetcher:
-        assert fetcher.allowed("https://k.com/menu") is False
+        assert fetcher.allowed("https://k.com/menu") is True
+        assert fetcher.robots_unavailable_for("https://k.com/") is None
 
 
 def test_an_unreachable_site_keeps_its_robots_unavailable_verdict(tmp_path: Path) -> None:
@@ -467,10 +516,16 @@ def test_reverification_reads_robots_again_and_drops_the_note(tmp_path: Path) ->
     assert again.robots_unavailable_since is None
 
 
-def test_without_a_record_an_unreachable_robots_skips_as_before(tmp_path: Path) -> None:
+def test_without_a_record_an_unreachable_robots_is_dated_by_this_attempt(tmp_path: Path) -> None:
+    clock = FakeClock()
     routes = {"/robots.txt": (503, "", _TEXT), "/menu": (200, _MENU_PAGE, _HTML)}
-    with _fetcher(tmp_path, routes, robots_unavailable_since=_unavailable(None)) as fetcher:
-        assert fetcher.allowed("https://k.com/menu") is False
+    with _fetcher(
+        tmp_path, routes, clock=clock, robots_unavailable_since=_unavailable(None)
+    ) as fetcher:
+        assert fetcher.allowed("https://k.com/menu") is True
+        assert fetcher.robots_unavailable_for("https://k.com/") == datetime.fromtimestamp(
+            clock.wall, UTC
+        )
 
 
 def test_crawl_delay_slows_the_host(tmp_path: Path) -> None:
