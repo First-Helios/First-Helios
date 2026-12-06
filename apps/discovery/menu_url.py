@@ -32,11 +32,14 @@ must pass the same page check as an own-site candidate (ADR-0015 item 4).
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from html import unescape
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 from xml.etree import ElementTree as ET
+
+from packages.helios_core.identity.normalize import GENERIC_NAME_WORDS, normalize_name
 
 # Well-known menu paths, tried before any crawled signal and in this order.
 MENU_PATHS: tuple[str, ...] = ("/menu", "/menus", "/food", "/our-menu")
@@ -197,6 +200,31 @@ def same_site(a: str, b: str) -> bool:
     """True when two absolute URLs share a host (a leading ``www.`` ignored)."""
     host_a, host_b = _host(a), _host(b)
     return bool(host_a) and host_a == host_b
+
+
+def _domain(host: str) -> str:
+    """The host minus its first label when that leaves at least two labels (ADR-0033 Q4)."""
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        labels = host.split(".")
+        return ".".join(labels[1:]) if len(labels) > 2 else host  # noqa: PLR2004
+    return host  # an address has no subdomains
+
+
+def same_domain(a: str, b: str) -> bool:
+    """True when two URLs are on one site or on sibling subdomains of one domain.
+
+    (ADR-0033 Q4, owner) Sibling subdomains count as the same site: ``www.k.com``,
+    ``k.com`` and ``order.k.com`` are one site. A host's domain is the host minus its
+    first label when that leaves at least two labels; no public-suffix list, since
+    two-label domains cover the catalog.
+    """
+    host_a, host_b = _host(a), _host(b)
+    if not host_a or not host_b:
+        return False
+    domain_a, domain_b = _domain(host_a), _domain(host_b)
+    return domain_a == domain_b or host_a == domain_b or host_b == domain_a
 
 
 def _tokens(value: str) -> set[str]:
@@ -496,6 +524,37 @@ def address_on_page(html: str, address: str | None) -> bool:
             if next(following, None) == name:
                 return True
     return False
+
+
+# (ADR-0033 Amendment 1, Q8) Words the name guard also drops, beside GENERIC_NAME_WORDS.
+_NAME_GUARD_GENERIC = GENERIC_NAME_WORDS | {"atx"}
+
+
+def page_tokens(html: str) -> frozenset[str]:
+    """A page's text as one token set, normalised once (ADR-0033 Amendment 1, Q8).
+
+    Tags, scripts and styles dropped, then :func:`normalize_name`: casefolded,
+    accents and punctuation stripped, apostrophes elided ("Torchy's" → "torchys").
+    """
+    return frozenset(normalize_name(_page_text(html)).split())
+
+
+def name_tokens(name: str | None) -> frozenset[str]:
+    """A venue name's distinctive tokens: normalised like a page, generic words dropped."""
+    return frozenset(
+        token for token in normalize_name(name or "").split() if token not in _NAME_GUARD_GENERIC
+    )
+
+
+def name_on_page(html: str, name: str | None) -> bool:
+    """True when every distinctive token of the venue's name is in the page's text.
+
+    The venue-name guard (ADR-0033 Amendment 1 item 2, Q8): set lookups only, no
+    fuzzy matching. A name with no distinctive token never passes (only the
+    address can then).
+    """
+    tokens = name_tokens(name)
+    return bool(tokens) and tokens <= page_tokens(html)
 
 
 def rank_by_address(urls: list[str], address: str | None) -> list[str]:

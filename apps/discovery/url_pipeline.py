@@ -44,7 +44,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass
+import logging
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING, Literal, Protocol
@@ -53,7 +54,14 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import aliased
 
-from apps.discovery.menu_url import ordering_platform_host, platform_signal, same_resource
+from apps.discovery.menu_url import (
+    address_on_page,
+    name_on_page,
+    ordering_platform_host,
+    platform_signal,
+    same_domain,
+    same_resource,
+)
 from apps.discovery.models import DiscoveryLifecycleState
 from apps.discovery.place_check import (
     PLACE_CHECK,
@@ -133,6 +141,8 @@ WITHDRAW_REASONS = frozenset(
         "not_pdf",
         "pdf_unreadable",
         "pdf_no_text",
+        # (ADR-0010 Amendment 5) a moved website's page that no longer shows the venue
+        "moved_unconfirmed",
     }
 )
 WITHDRAW_METHOD = "menu-url-reverify"
@@ -162,6 +172,10 @@ FALLBACK_REASONS = frozenset(
 _TRACKING_PARAMETERS = ("utm_", "y_source")
 
 _Outcome = Literal["assigned", "updated", "unchanged", "needs_review"]
+# (ADR-0010 Amendment 5) why a page found on a moved website's new host is kept
+MovedGuard = Literal["same_site", "address", "name"]
+# One JSON line per page found on a moved website's new host: kept (and why) or dropped.
+MOVED_LOG = logging.getLogger("apps.discovery.moved")
 
 
 class MenuUrlResolver(Protocol):
@@ -209,6 +223,7 @@ class VenueToResolve:
     content_hash: str
     address: str | None = None
     place: VenuePlace | None = None  # the Overture address fields (ADR-0015 Amendment 2)
+    name: str | None = None  # the Overture primary name (the moved website's guard)
     secondary_websites: tuple[SecondaryWebsite, ...] = ()  # Foursquare first, then OSM
 
 
@@ -258,6 +273,13 @@ class UrlDiscoveryReport:
     cooldown_skipped: int = 0
     dns_unresolved_skipped: int = 0  # (ADR-0027 Q4) a dead domain's website, not retried
     website_fallbacks: int = 0  # (ADR-0032 Am 1) moved past a failed website to the next one
+    # (ADR-0010 Amendment 5) pages found on a moved website's new host: kept after
+    # place-v3 because the new host is a sibling subdomain (ADR-0033 Q4), or shows the
+    # venue's address or its name; dropped by the guard (place-v3 never ran)
+    moved_pages_kept_same_site: int = 0
+    moved_pages_kept_address: int = 0
+    moved_pages_kept_name: int = 0
+    moved_pages_dropped: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -516,6 +538,7 @@ def iter_venues_to_resolve(session: Session, *, page_size: int = 100) -> Iterato
             addresses = payload.get("addresses") if isinstance(payload, dict) else None
             first = addresses[0] if isinstance(addresses, list) and addresses else None
             freeform = first.get("freeform") if isinstance(first, dict) else None
+            name = payload.get("name") if isinstance(payload, dict) else None
             yield VenueToResolve(
                 establishment_subject_id=subject_id,
                 organization_subject_id=org_subject_id,
@@ -527,6 +550,7 @@ def iter_venues_to_resolve(session: Session, *, page_size: int = 100) -> Iterato
                 address=freeform if isinstance(freeform, str) else None,
                 place=venue_place(payload) if isinstance(payload, dict) else None,
                 secondary_websites=secondary.get(subject_id, ()),
+                name=name if isinstance(name, str) else None,
             )
         if len(rows) < page_size:
             return
@@ -764,6 +788,84 @@ def _count_place_failure(report: UrlDiscoveryReport, reason: PlaceFailure) -> No
         report.menu_urls_other_location += 1
 
 
+def moved_guard(venue: VenueToResolve, menu: MenuUrlDiscovery, website: str) -> MovedGuard | None:
+    """Why a page found on a moved website's new host may be kept, or ``None`` to drop it.
+
+    (ADR-0010 Amendment 5) The page already passed the page check; ``place-v3`` runs
+    after this. ``same_site``: the new host is a sibling subdomain of the website's
+    domain, one site under ADR-0033 Q4, so its pages are own-site pages. Otherwise the
+    page or the new homepage must show the venue's street address (``address_on_page``)
+    or every distinctive token of its name (``name_on_page``, ADR-0033 Amendment 1
+    item 2); the address decides first. A parked or hijacked domain shows neither.
+    """
+    if menu.moved_to is not None and same_domain(website, menu.moved_to):
+        return "same_site"
+    pages = [html for html in (menu.page_html, menu.site_html) if html]
+    if any(address_on_page(html, venue.address) for html in pages):
+        return "address"
+    if any(name_on_page(html, venue.name) for html in pages):
+        return "name"
+    return None
+
+
+def _log_moved(
+    venue: VenueToResolve,
+    menu: MenuUrlDiscovery,
+    website: str,
+    *,
+    guard: MovedGuard | None,
+    place: PlaceFailure | None,
+) -> None:
+    MOVED_LOG.info(
+        json.dumps(
+            {
+                "gers_id": venue.gers_id,
+                "website": website,
+                "moved_to": menu.moved_to,
+                "menu_url": menu.menu_url,
+                "guard": guard,
+                "place": place,
+                "kept": guard is not None and place is None,
+            }
+        )
+    )
+
+
+def _count_moved_kept(report: UrlDiscoveryReport, guard: MovedGuard) -> None:
+    if guard == "same_site":
+        report.moved_pages_kept_same_site += 1
+    elif guard == "address":
+        report.moved_pages_kept_address += 1
+    else:
+        report.moved_pages_kept_name += 1
+
+
+def _check_site(payload: dict[str, object], website: str) -> str:
+    """The website a saved menu URL is re-checked against: a moved website's new homepage."""
+    moved_to = payload.get("moved_to")
+    return moved_to if isinstance(moved_to, str) else website
+
+
+def _moved_unconfirmed(
+    venue: VenueToResolve,
+    key: str,
+    payload: dict[str, object],
+    result: MenuUrlDiscovery,
+    website: str,
+) -> bool:
+    """A saved own-site page of a moved website whose re-check no longer passes the guard.
+
+    Its re-check read the new homepage, so the page or that homepage must still show the
+    venue. A platform key's re-check reads no homepage and keeps the platform rules.
+    """
+    moved_to = payload.get("moved_to")
+    return (
+        isinstance(moved_to, str)
+        and _is_own_key(venue.gers_id, key)
+        and moved_guard(venue, replace(result, moved_to=moved_to), website) is None
+    )
+
+
 def _checked(payload: dict[str, object], place_area: PlaceArea | None) -> dict[str, object]:
     """Record the place check that accepted a menu URL, when one ran."""
     return payload if place_area is None else dict(payload, place_check=PLACE_CHECK)
@@ -978,7 +1080,9 @@ def _reverify_menus(
             )
         ):
             continue
-        result = resolver.verify_menu_attempt(website, url, not_before=observed_at)
+        result = resolver.verify_menu_attempt(
+            _check_site(saved.payload, website), url, not_before=observed_at
+        )
         worked = True
         if isinstance(result, CaptureFailure):
             if result.reason_code in WITHDRAW_REASONS:
@@ -997,6 +1101,9 @@ def _reverify_menus(
             continue
         if not _key_accepts(venue.gers_id, key, result.menu_url):
             failed[key] = CaptureFailure("failed", "no_menu_found", result.fetched_at)
+            continue
+        if _moved_unconfirmed(venue, key, saved.payload, result, website):
+            failed[key] = CaptureFailure("failed", "moved_unconfirmed", result.fetched_at)
             continue
         if (place_failure := _place_failure(venue, result, place_area)) is not None:
             _count_place_failure(report, place_failure)
@@ -1213,7 +1320,9 @@ def _transfer_menus(
         url = saved.payload.get("menu_url")
         if not isinstance(url, str):
             continue
-        result = resolver.verify_menu_attempt(website, url, not_before=not_before)
+        result = resolver.verify_menu_attempt(
+            _check_site(saved.payload, website), url, not_before=not_before
+        )
         worked = True
         if isinstance(result, CaptureFailure):
             record_capture_attempt(
@@ -1232,6 +1341,9 @@ def _transfer_menus(
             continue
         if not _key_accepts(venue.gers_id, key, result.menu_url):
             report.needs_review += 1
+            continue
+        if _moved_unconfirmed(venue, key, saved.payload, result, website):
+            report.menu_urls_absent += 1
             continue
         if (place_failure := _place_failure(venue, result, place_area)) is not None:
             _count_place_failure(report, place_failure)
@@ -1680,11 +1792,23 @@ def _resolve_with_website(
             if isinstance(discovery, CaptureFailure)
             else tuple(item for item in discovery if isinstance(item, MenuUrlDiscovery))
         )
+        # (ADR-0010 Amendment 5) a moved website's pages pass its guard before place-v3
+        guards = {id(m): moved_guard(venue, m, website) for m in verified if m.moved_to}
+        for menu in verified:
+            if menu.moved_to and guards[id(menu)] is None:
+                report.moved_pages_dropped += 1
+                _log_moved(venue, menu, website, guard=None, place=None)
+        verified = tuple(m for m in verified if not m.moved_to or guards[id(m)] is not None)
         place_failures = [_place_failure(venue, m, place_area) for m in verified]
         acquired = tuple(m for m, why in zip(verified, place_failures, strict=True) if why is None)
         for why in place_failures:
             if why is not None:
                 _count_place_failure(report, why)
+        for menu, why in zip(verified, place_failures, strict=True):
+            if (guard := guards.get(id(menu))) is not None:
+                _log_moved(venue, menu, website, guard=guard, place=why)
+                if why is None:
+                    _count_moved_kept(report, guard)
         report.menu_pdf_read += sum(m.signal == "pdf" for m in acquired)
         if not isinstance(discovery, CaptureFailure):
             report.platform_ambiguous += sum(
@@ -1693,6 +1817,10 @@ def _resolve_with_website(
         if not acquired:
             if isinstance(discovery, CaptureFailure):
                 failure = discovery
+            elif guards:
+                # (ADR-0010 Amendment 5) a moved website that kept nothing keeps its verdict,
+                # so the venue's next website is still tried (ADR-0032 Amendment 1)
+                failure = CaptureFailure("skipped", "redirect_refused", observed_at)
             elif verified:
                 # Every verified page was another place's (ADR-0015 Amendment 2),
                 # another location's (ADR-0025 D2′) or a store catalog (Amendment 4);
@@ -1870,7 +1998,9 @@ def _persist_menu(
         report.needs_review += 1
         return worked
     if transition_at is not None and (remapping or saved_menu is None):
-        verified = resolver.verify_menu_attempt(website, menu.menu_url, not_before=transition_at)
+        verified = resolver.verify_menu_attempt(
+            menu.moved_to or website, menu.menu_url, not_before=transition_at
+        )
         worked = True
         if isinstance(verified, CaptureFailure):
             record_capture_attempt(
@@ -1891,6 +2021,10 @@ def _persist_menu(
         ):
             report.menu_urls_absent += 1
             return worked
+        verified = replace(verified, moved_to=menu.moved_to)
+        if verified.moved_to is not None and moved_guard(venue, verified, website) is None:
+            report.menu_urls_absent += 1
+            return worked
         menu, source_url = verified, verified.menu_url
     menu_payload: dict[str, object] = {
         "menu_url": menu.menu_url,
@@ -1900,6 +2034,12 @@ def _persist_menu(
     }
     if platform:
         menu_payload["platform"] = platform
+    if menu.moved_to is not None:
+        # (ADR-0010 Amendment 5) found on the moved website's new host; ``website`` stays
+        # the venue's own (Overture) website, never the new host
+        menu_payload["moved_from"] = website
+        menu_payload["moved_to"] = menu.moved_to
+        menu_payload["moved_guard"] = moved_guard(venue, menu, website)
     if menu.signal != "registry":  # a registry menu is never re-verified (D3.2)
         menu_payload["verifier"] = resolver.verifier
         menu_payload = _checked(menu_payload, place_area)

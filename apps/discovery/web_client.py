@@ -15,7 +15,10 @@ Etiquette is a hard requirement (ADR-0010 §3, amended by review session S2):
 - **Redirects** are followed by hand, at most :data:`MAX_REDIRECTS` hops, only
   over http/https, only within the same site (host, ``www.`` ignored), and only
   to hosts that resolve to public addresses, so a site cannot point the
-  fetcher at the Pi's LAN.
+  fetcher at the Pi's LAN. (ADR-0010 Amendment 5) A website whose homepage
+  redirects to another host has moved: that one chain is followed to any public
+  host, robots.txt obeyed on every hop, and the final host is crawled as the
+  website for the attempt (:meth:`SiteFetcher.discover_menu_attempt`).
 - **Rate limit:** one request per ``max(min_interval_s, Crawl-delay)`` per
   host, for every hop.
 - **Size cap:** bodies are streamed and abandoned past :data:`MAX_BODY_BYTES`.
@@ -75,7 +78,7 @@ import tempfile
 import threading
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Protocol
@@ -171,6 +174,12 @@ class MenuUrlDiscovery:
     # (ADR-0010 Amendment 4) set when the page's robots.txt was unreachable and the
     # 30-day rule allowed the fetch: when it has been unreachable since
     robots_unavailable_since: datetime | None = None
+    # (ADR-0010 Amendment 5) the moved website's new homepage, when the page was found
+    # by crawling it: the website's homepage redirected to another host
+    moved_to: str | None = None
+    # The website homepage's HTML the page was found or re-checked from (the moved
+    # website's guard reads it); not part of the result's identity.
+    site_html: str | None = field(default=None, repr=False, compare=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -563,18 +572,19 @@ class SiteFetcher:
         return outcome
 
     def _follow(
-        self, url: str, *, obey_robots: bool, robots_file: bool = False
+        self, url: str, *, obey_robots: bool, robots_file: bool = False, any_host: bool = False
     ) -> FetchResult | None | _Blocked:
         """Follow redirects by hand under the same-site, public-address policy.
 
         (ADR-0029 D2) A PDF link may redirect to another host (a site builder's file CDN), if
         it ends in a PDF there; every hop still obeys its host's robots.txt and must resolve to
         public addresses. (ADR-0010 Amendment 7) A robots.txt read (``robots_file``) may
-        redirect to any host, every hop paced and public.
+        redirect to any host, every hop paced and public. (Amendment 5) So may a moved
+        website's homepage (``any_host``), every hop under its own host's robots.txt.
         """
         current = url
         pdf_link = is_pdf_link(url)
-        any_host = pdf_link or robots_file
+        any_host = any_host or pdf_link or robots_file
         self._failure_reason = "redirect_refused"
         for _ in range(MAX_REDIRECTS + 1):
             try:
@@ -782,9 +792,18 @@ class SiteFetcher:
         a chain homepage's several links on one platform. When no menu page
         verified but the homepage or a fetched candidate links a menu-named PDF,
         the result ends with :class:`MenuPdfLinked`.
+
+        (ADR-0010 Amendment 5) A website whose homepage redirects to another host is
+        crawled at its new homepage instead, as a different site under its own
+        robots.txt; the result is then only the pages verified there, each carrying
+        ``moved_to`` and the new homepage's HTML for the pipeline's guard, or
+        ``skipped/redirect_refused`` when none verified.
         """
         self._site_failure = None
         self._found_via = {}
+        moved = self._moved_homepage(website)
+        if moved is not None:
+            website = moved.url  # crawled as the website for this attempt (Amendment 5)
         found: tuple[MenuUrlDiscovery | PlatformAmbiguous | MenuPdfLinked, ...] = (
             self.discover_menu_url(website, address=address)
         )
@@ -811,11 +830,48 @@ class SiteFetcher:
             # (ADR-0010 Amendments 4, 7) an unreachable robots.txt let the crawl in, but the
             # site still doesn't answer: the verdict stays the one it had (ADR-0032 Am 1 moves on)
             failure = CaptureFailure("skipped", "robots_unavailable", failure.fetched_at)
+        if moved is not None:
+            # (ADR-0010 Amendment 5) only the new host's verified pages: the pipeline's guard
+            # decides on them. Nothing verified there keeps the moved website's verdict.
+            site_html = moved.text if moved.status == 200 and _is_html(moved) else None  # noqa: PLR2004
+            pages = tuple(
+                replace(item, moved_to=website, site_html=site_html)
+                for item in found
+                if isinstance(item, MenuUrlDiscovery)
+            )
+            self._site_failure = CaptureFailure(
+                "skipped", "redirect_refused", datetime.fromtimestamp(self._clock(), UTC)
+            )
+            return pages or self._site_failure
         return (
             found
             or failure
             or CaptureFailure("failed", "no_menu_found", datetime.fromtimestamp(self._clock(), UTC))
         )
+
+    def _moved_homepage(self, website: str) -> FetchResult | None:
+        """The moved website's new homepage, or ``None`` when the website hasn't moved.
+
+        (ADR-0010 Amendment 5) A website has moved when its homepage's redirect chain
+        leaves the site: the same-site fetch refuses it (``redirect_refused``). The chain
+        is then followed again to any host, at most :data:`MAX_REDIRECTS` hops, each to
+        public addresses only, paced and under its own host's robots.txt. The final
+        answer is the new homepage when it is on another site; a sibling subdomain of the
+        website's domain is one too (the caller treats it as the same site, ADR-0033 Q4).
+        Platform websites never move: their pages are judged as they are.
+        """
+        if platform_signal(website):
+            return None
+        homepage = self.fetch(website)
+        if homepage is not None or self._failure_reason != "redirect_refused":
+            return None
+        outcome = self._follow(website, obey_robots=True, any_host=True)
+        if not isinstance(outcome, FetchResult) or same_site(outcome.url, website):
+            return None
+        # The final URL answers itself without a redirect: cached under its own URL only,
+        # so the website's own entry keeps its same-site verdict.
+        self._write_cache(outcome.url, outcome)
+        return outcome
 
     def _note_menu_pdf(self, html: str, url: str) -> None:
         if self._menu_pdf is None:
@@ -929,7 +985,10 @@ class SiteFetcher:
                     return CaptureFailure("failed", "no_menu_found", now)
                 if result.fetched_at < self._not_before:
                     return CaptureFailure("failed", "network_error", now)  # no fresh bytes
-                return self._discovered(result, "platform" if platform else "crawled", website)
+                return replace(
+                    self._discovered(result, "platform" if platform else "crawled", website),
+                    site_html=None if homepage is None else homepage.text,
+                )
             self._note_failure(result)
             return self._site_failure or CaptureFailure(
                 "failed", "no_menu_found", datetime.fromtimestamp(self._clock(), UTC)

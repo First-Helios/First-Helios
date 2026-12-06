@@ -9,7 +9,7 @@
 **Amended:** 2026-09-27 — provenance pointer, see [Amendment — ADR-0011](#amendment--adr-0011-accepted-2026-09-27)
 **Amended:** 2026-09-29 — menu-URL re-verification, see [Amendment — ADR-0015](#amendment--adr-0015-accepted-2026-09-29)
 **Amended:** 2026-12-04 — robots.txt unreachable for 30 days counts as unavailable, see [Amendment 4](#amendment-4-2026-12-04-accepted-an-unreachable-robotstxt-counts-as-unavailable-after-30-days) (session P8-44; owner decision reverses Amendment 1 D2.2)
-**Amended:** 2026-12-04 — a website that moved to another host, see [Amendment 5](#amendment-5-2026-12-04-accepted-not-built-a-website-that-moved-to-another-host) (session P8-44; accepted, not built)
+**Amended:** 2026-12-04 — a website that moved to another host, see [Amendment 5](#amendment-5-2026-12-04-accepted-built-2026-12-06-a-website-that-moved-to-another-host) (session P8-44; built in P8-50)
 **Amended:** 2026-12-04 — brotli-encoded responses are decoded, see [Amendment 6](#amendment-6-2026-12-04-accepted-brotli-encoded-responses-are-decoded) (session P8-45; owner approved the `brotli` dependency)
 **Amended:** 2026-12-06 — a robots.txt we can't use no longer stops the crawl, see [Amendment 7](#amendment-7-2026-12-06-accepted-a-robotstxt-we-cant-use-no-longer-stops-the-crawl) (session P8-49; owner: crawl a 5xx/unreachable robots.txt at once)
 **Phase:** 4 (Venue Discovery, Identity & Geocoding)
@@ -448,10 +448,10 @@ the 68 has a JavaScript-only homepage.
   URL's next re-verification (90 days) rewrites it.
 - `record_candidates` and `coverage_replay` (measurement tools) keep the old rule.
 
-## Amendment 5 (2026-12-04, accepted, not built): a website that moved to another host
+## Amendment 5 (2026-12-04, accepted, built 2026-12-06): a website that moved to another host
 
 **Status:** Accepted 2026-12-04 by the owner (session P8-44, "guarded follow", the agent's
-recommendation). **Not built.** It extends Amendment 1 D2.3 (same-site redirects only) for one
+recommendation). **Built 2026-12-06** (session P8-50, see [Build notes](#build-notes-amendment-5-p8-50)). It extends Amendment 1 D2.3 (same-site redirects only) for one
 case. Record: [P8-44](../reviews/2026-12-04-p8-44-pre-scan-loss-refinement.md) §2.
 
 **The case.** A website whose homepage (and usually robots.txt) redirects to another host has
@@ -485,6 +485,46 @@ venue's street address on the menu page.
    (`moved_from`/`found_via`). The new host is never stored as the venue's served website.
 4. Its build goes in the ADR-0033 order of work (after D3, which shares the same-registrable-domain
    question for Sonic-style store-locator moves).
+
+### Build notes (Amendment 5, P8-50)
+
+- **Order (owner, 2026-12-06).** Item 4 placed the build after ADR-0033 D3; the owner let it go
+  first. Its code path is a homepage that redirects off its host, D3's is an off-site menu link;
+  the shared same-site question is ADR-0033 Q4, which the build follows.
+- **Where.** `SiteFetcher.discover_menu_attempt` (`apps/discovery/web_client.py`): when the
+  homepage's same-site fetch ends `redirect_refused`, the chain is followed again to any public
+  host (`_moved_homepage`), at most five hops, each under its own host's robots.txt, paced, size
+  capped. The final URL is crawled as the website; the website's own cache entry keeps its
+  same-site verdict. The guard, provenance and re-checks are in `apps/discovery/url_pipeline.py`
+  (`moved_guard`).
+- **Guard.** The page check runs first (only verified pages come back), then the guard, then
+  `place-v3`. The name match is ADR-0033 Amendment 1 item 2's (`name_on_page` in
+  `apps/discovery/menu_url.py`, built here to the owner's Q8 rule so D3.2 reuses it): every
+  distinctive token of the Overture primary name in the page's normalised token set, generic words
+  dropped (`GENERIC_NAME_WORDS`, moved to `packages/helios_core/identity/normalize.py`, plus
+  "atx"). The address match is `address_on_page`, the same as the chain guard.
+
+**Agent decisions inside the amendment** (recorded so they can be reversed):
+
+- **A sibling subdomain is not a move away (ADR-0033 Q4).** A homepage that redirects to another
+  subdomain of its domain (`k.com` → `order.k.com`, `same_domain`) is crawled the same way, but
+  its pages are own-site pages: page check and `place-v3`, no name or address guard
+  (`moved_guard = same_site`). D3.1 will make such redirects same-site anyway, so the two builds
+  agree.
+- **The address decides first.** A page that shows both is recorded as `address`.
+- **Nothing kept keeps the old verdict.** A moved website with no kept page (nothing verified, the
+  guard dropped every page, or `place-v3` rejected them) is recorded `skipped/redirect_refused` as
+  before, so ADR-0032 Amendment 1 still tries the venue's next website.
+- **Provenance.** The menu-URL payload keeps `website` (the Overture website, never the new host)
+  and adds `moved_from` (the same), `moved_to` (the new homepage URL) and `moved_guard`
+  (`same_site`, `address` or `name`); `found_via` is the new host's linking page as for any crawl.
+- **Re-checks.** A saved moved page is re-verified against `moved_to`, not the Overture website.
+  An own-site key's re-check reads the new homepage, so the guard runs again; failing it withdraws
+  the page as `failed/moved_unconfirmed` (a new failure reason). A platform key's re-check reads no
+  homepage and keeps the platform rules.
+- **The record.** Each page found on a new host is written to stderr as one `moved_page {...}`
+  JSON line (kept or dropped, guard, place verdict); the report counts `moved_pages_kept_same_site`,
+  `moved_pages_kept_address`, `moved_pages_kept_name` and `moved_pages_dropped`.
 
 ## Amendment 6 (2026-12-04, accepted): brotli-encoded responses are decoded
 
