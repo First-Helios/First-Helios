@@ -6,6 +6,8 @@ verifier is ADR-0013's page classifier (`classifier-v1`; `classifier-v2` since S
 [Amendment 2](#amendment-2-2026-10-27-proposed-a-wrong-place-page-check) (a wrong-place
 page check, `place-v1`) was accepted 2026-10-27, all questions as recommended, and built in
 P8-18.
+[Amendment 5](#amendment-5-2026-12-06-one-shop-product-is-no-menu) (one shop product is no
+menu: never a discovery candidate) is accepted for candidates, 2026-12-06 (P8-49).
 **Date:** 2026-09-28
 **Phase:** 4/5 boundary (Pi gate 1b)
 **Decides for:** the "page classifier or saved-menu re-verification path"
@@ -514,3 +516,32 @@ price per product); a catalog that prints them in fewer than 3 blocks.
   both kinds.
 - **Q4:** #170 (Amendment 3) merges first; this PR is then rebased onto it and the conflict in
   `WITHDRAW_REASONS`, `FAILURE_REASONS` and `place_sweep` resolved.
+
+## Amendment 5 (2026-12-06): one shop product is no menu
+
+**Status:** Accepted for discovery candidates by the owner's P8-49 instruction (2026-12-06: "If
+candidate selection should have excluded it, fix that in the same PR"). Saved records are an open
+owner question (below). Record: [P8-49](../reviews/2026-12-06-p8-49-december-discovery-finish.md).
+
+**Finding.** The P8-47 runaway render (venue 9561 Miranda's Cafe, 1,464 s, 18.4 GB, `Target
+crashed`) was a Square Online product page,
+`/product/3-musketeers-chocolate-singles-size-candy-bar-1-92-ounce-bar/375`. The site's
+`sitemap.xml` lists every product page, and the slug's `bar` is a candidate term
+(`_DRINK_CATERING_TERMS`), so the page became a sitemap candidate. On the master, **62 of 4,421
+resolved menu-URL records (38 URLs) are single product pages** (`/product/<slug>` or
+`/products/<handle>`: granola bars, an ice bucket, an angel food cake, one breakfast sandwich).
+
+- **The rule.** A URL path with a segment in `menu_url.PRODUCT_SEGMENTS` (`product`, `products`;
+  whole segments, any case) **followed by another non-empty segment** is one shop product
+  (`is_product_page`). A bare `/products` listing is not: some bakeries print their menu there.
+  Generic (no host or platform list), like Amendment 3.
+- **Discovery:** a product page is never a candidate: not from the sitemap, a homepage anchor or a
+  followed menu hub (`is_excluded_candidate` = article page or product page).
+- **Not changed:** re-verification and `place_sweep`. A saved product page stays until the owner
+  decides (question below).
+
+### Owner question (Amendment 5)
+
+- **Withdraw the 62 saved product-page records?** As for article pages (Amendment 3): add a
+  `product_page` withdrawal reason to re-verification and `place_sweep`, then `place_sweep` →
+  `rescore` → `apps.gold.refresh` on the Pi's `helios_work`. Not built: it changes saved data.
