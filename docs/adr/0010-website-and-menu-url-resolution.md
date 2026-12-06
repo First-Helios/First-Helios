@@ -11,6 +11,7 @@
 **Amended:** 2026-12-04 — robots.txt unreachable for 30 days counts as unavailable, see [Amendment 4](#amendment-4-2026-12-04-accepted-an-unreachable-robotstxt-counts-as-unavailable-after-30-days) (session P8-44; owner decision reverses Amendment 1 D2.2)
 **Amended:** 2026-12-04 — a website that moved to another host, see [Amendment 5](#amendment-5-2026-12-04-accepted-not-built-a-website-that-moved-to-another-host) (session P8-44; accepted, not built)
 **Amended:** 2026-12-04 — brotli-encoded responses are decoded, see [Amendment 6](#amendment-6-2026-12-04-accepted-brotli-encoded-responses-are-decoded) (session P8-45; owner approved the `brotli` dependency)
+**Amended:** 2026-12-06 — a robots.txt we can't use no longer stops the crawl, see [Amendment 7](#amendment-7-2026-12-06-proposed-a-robotstxt-we-cant-use-no-longer-stops-the-crawl) (session P8-49; proposed, owner question Q1 open)
 **Phase:** 4 (Venue Discovery, Identity & Geocoding)
 
 ## Context
@@ -513,3 +514,109 @@ measured (the rendered store page was empty).
 **Doc fixes in the same PR** (P8-44 record, "Doc drift"): Amendment 4 now says 8 Cloudflare `52x`
 homepages plus Baked by Amy's `200` (was 9 `52x`) and 92 off-site homepages (was 91).
 Amendment 5's CI is 7–36 (was 7–35).
+
+## Amendment 7 (2026-12-06, proposed): a robots.txt we can't use no longer stops the crawl
+
+**Status:** Proposed by the agent (session P8-49) on the owner's instruction of 2026-12-05:
+"`robots_unavailable` should mean proceed anyway", then re-run those sites. **Not built.** One owner
+question (Q1 below) decides the 5xx/unreachable case. It extends Amendment 4 and replaces the parts
+of Amendment 1 D2.2–D2.3 that apply to robots.txt (not to pages). Record:
+[P8-49](../reviews/2026-12-06-p8-49-december-discovery-finish.md) §4.
+
+**What `robots_unavailable` covers today.** The static fetcher (`SiteFetcher._load_robots`) skips a
+site when its robots.txt:
+
+- redirects to another host: Amendment 1 D2.3 refuses the hop, and that counts as unavailable;
+- is larger than `MAX_BODY_BYTES` (3 MB), or answers a status outside 2xx/4xx/5xx;
+- answers `5xx` or can't be reached (timeout, TLS, refused or reset connection), unless the host has
+  been unreachable for 30 days by the Bronze record (Amendment 4).
+
+The renderer reads robots.txt through the browser (ADR-0013 Amendment 2). It already follows up to
+five redirects to any host, but skips on `5xx`, `429`, unreachable, a bot challenge, more than five
+redirects or an unusual status, and it never applies Amendment 4's 30-day record.
+
+**Scale (P8-47 scan).** 793 discovery Captures ended `skipped/robots_unavailable`; 476 of the 663
+venues in that group were still there after the scan. 221 renders ended `robots_unavailable`
+(the browser's robots.txt read of the page's own host).
+
+**Census (P8-49, 2026-12-06).** 790 websites whose latest discovery Capture is a December-scan
+`robots_unavailable`. For each, robots.txt was read once with every redirect hop recorded (any host,
+up to five), and the homepage once. Discovery User-Agent, 1 request/s per host, read-only
+(`var/p8-49/robots_census.py` on the Pi).
+
+| robots.txt now | Websites | …homepage answers `200` on its own host |
+|---|---:|---:|
+| Redirects to another host; the robots.txt there allows (`2xx`) or is absent (`4xx`) | 392 | 3 |
+| Redirects to another host, then unreachable / `5xx` (20), or disallows `/` (3) | 23 | 2 |
+| Unreachable on its own host (TLS 154, timeout 67, reset 31, refused 16, other 5) | 273 | 2 |
+| `5xx` on its own host | 43 | 1 |
+| Readable now on its own host (`2xx` 20, 1 of them disallowing `/`; `4xx` 23) | 43 | 13 |
+| More than five redirects | 16 | 2 |
+
+The homepage decides more than robots.txt does: 384 homepages redirect to another host (the website
+moved: Amendment 5, not built), 383 fail (TLS 157, timeout 74, `5xx` 42, `4xx` 39, other 71), and 23
+answer `200` on their own host. Websites that are crawled (robots.txt allows **and** the homepage answers on its own
+host), by rule:
+
+| Rule | Crawled | Of which new vs today |
+|---|---:|---:|
+| Today (Amendment 4: 30-day wait; off-host redirect = skip) | 12 | — |
+| Recommended (items 1–4, 30-day wait kept) | 17 | +3 robots.txt redirects, +2 redirect loops |
+| Literal (also crawl `5xx`/unreachable at once) | 22 | +5 more (`5xx` 1, TLS 1, timeout 1, off-host DNS 2) |
+
+The 12 that today's rule already crawls (robots.txt readable again, or unreachable for 30+ days)
+are held back only by the 20-day re-crawl window: item 6 covers them. P8-44 estimated about 3
+websites through the 30-day rule and about 16 through followed redirects; the 16 were Amendment 5's
+moved websites (guarded follow of the homepage), which this amendment does not build.
+
+**Decision (recommended, RFC 9309).**
+
+1. **Redirects.** A robots.txt redirect is followed to any host, up to five hops
+   ([RFC 9309 §2.3.1.2](https://www.rfc-editor.org/rfc/rfc9309#section-2.3.1.2)). Each hop must
+   resolve to public addresses, waits on its own host's pacing and sends the discovery User-Agent.
+   The robots.txt it reaches applies to the original site, by the usual rules: `2xx` → its rules
+   (a `Disallow` still disallows), `4xx` → allow all, `5xx`/unreachable → item 3. Pages still follow
+   Amendment 1 D2.3 (same site only): a website whose homepage moved is Amendment 5 (accepted, not
+   built), so following robots.txt's redirect alone does not crawl a moved site.
+2. **Unavailable = allow all** ([§2.3.1.3](https://www.rfc-editor.org/rfc/rfc9309#section-2.3.1.3)):
+   more than five redirects, a `3xx` with no `Location`, and any status outside 2xx–5xx. An
+   oversized robots.txt is parsed up to the size cap rather than skipped
+   ([§2.5](https://www.rfc-editor.org/rfc/rfc9309#section-2.5): a crawler must parse at least
+   500 KiB and may ignore the rest). `4xx` (including `429`) stays "allow all", as today.
+3. **Unreachable** (`5xx`, timeout, TLS failure, refused or reset connection, a resolver failure
+   other than "no such name"): **Q1.** Recommended: keep Amendment 4's 30-day wait (RFC 9309
+   §2.3.1.4: assume complete disallow while unreachable, unavailable after a reasonably long
+   period). The owner's literal alternative: crawl at once.
+4. **The renderer applies the same rule.** Items 1–3 apply to the browser's robots.txt read too, and
+   the renderer reads the same Bronze record for item 3. A **bot challenge on robots.txt stays a
+   skip**: a challenge is a refusal, not an absence, and we never solve one.
+5. **Unchanged:** the User-Agent, 1 request/s per host, a robots.txt `Disallow`, `Crawl-delay` above
+   60 s (`crawl_delay_too_long`), the page size cap, and same-site redirects for pages.
+   `skipped/robots_unavailable` remains the Capture for a site that waits under item 3 (and a
+   challenged robots.txt in the renderer), so a venue still moves on to its next website
+   (ADR-0032 Amendment 1).
+6. **One-time re-crawl.** Websites skipped as `robots_unavailable` under the old rule sit inside the
+   20-day re-crawl window (`RECRAWL_WINDOW`), so a normal run would skip them until 12-25. A CLI flag
+   `--ignore-cooldown`, valid only with `--venues FILE`, crawls the listed venues' websites whatever
+   the age of their last failure, in both cooldown checks (`_known_wrong_link` and the menu-URL
+   step). It is used once for the robots run below and for P8-49's end-of-run pass, where a venue
+   whose render crashed has a fresh failed Capture. Alternative: an automatic exemption for
+   `robots_unavailable` Captures dated before this amendment's deploy (no flag, but a date constant
+   in the code forever).
+7. **The run after merge and deploy:** the venues whose latest discovery verdict is
+   `robots_unavailable`, plus venue 9561 (left out of P8-47), with
+   `--workers 4 --render --follow-menu-hubs --ignore-cooldown --venues FILE`: 774 venues on 676
+   websites (master, 2026-12-06), about 1–2 h. Pages whose render crashes go last (P8-49 §3).
+
+**Agent decisions inside the rule** (recorded so they can be reversed):
+
+- An oversized robots.txt is parsed up to the cap (RFC 9309 §2.5), not treated as "allow all".
+- `429` keeps today's split: allow all for the static fetcher (it is a `4xx`). The renderer moves to
+  the same reading, because §2.3.1.3 puts every `4xx` under "unavailable".
+- Amendment 4's record keeps one start date per host (`site_host`); a robots.txt reached through a
+  redirect is dated on the original host.
+
+### Owner question (Amendment 7)
+
+- **Q1.** Does a robots.txt that answers 5xx or can't be reached still wait 30 days, or do we crawl
+  it immediately?
