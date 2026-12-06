@@ -520,10 +520,18 @@ class BrowserRenderer:
                 if status in _CHALLENGE_STATUSES:
                     return self._failure("skipped", "bot_challenge")
                 return self._failure("failed", f"http_{status}")
-            _settle(page, session)
-            return self._result(page, documents, url)
+            try:
+                _settle(page, session)
+                return self._result(page, documents, url)
+            except session.error as error:
+                # The tab died while it was read ("Target crashed": e.g. a page whose script
+                # grows without end) or the page went away: this render fails, the browser
+                # and the run go on (P8-47).
+                crashed = "crash" in str(error).lower()
+                return self._failure("failed", "render_crashed" if crashed else "render_error")
         finally:
-            context.close()
+            with contextlib.suppress(session.error):  # a crashed tab's context may not close
+                context.close()
 
     def _result(
         self,
