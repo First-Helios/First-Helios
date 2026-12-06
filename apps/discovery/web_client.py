@@ -94,6 +94,7 @@ from apps.discovery.menu_url import (
     is_deep_link,
     is_excluded_candidate,
     is_platform_venue_page,
+    is_product_page,
     menu_links_from_html,
     menu_links_from_sitemap,
     menu_pdf_links,
@@ -892,6 +893,11 @@ class SiteFetcher:
                 # (ADR-0015 Amendment 3) a saved blog post or news item is withdrawn, unread
                 return CaptureFailure(
                     "failed", "article_page", datetime.fromtimestamp(self._clock(), UTC)
+                )
+            if not platform and is_product_page(menu_url):
+                # (ADR-0015 Amendment 5) so is one shop product's page
+                return CaptureFailure(
+                    "failed", "product_page", datetime.fromtimestamp(self._clock(), UTC)
                 )
             homepage = None if platform else self.fetch(website)
             if not platform and (homepage is None or homepage.status != 200):  # noqa: PLR2004

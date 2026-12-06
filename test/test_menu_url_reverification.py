@@ -514,6 +514,29 @@ def test_the_sweep_withdraws_saved_article_pages(session: Session, tmp_path: Pat
     )
 
 
+def test_the_sweep_withdraws_saved_product_pages(session: Session, tmp_path: Path) -> None:
+    """(ADR-0015 Amendment 5) A saved own-site product page is withdrawn as ``product_page``."""
+    for name, gers, host, path in (
+        ("Sweep Product", "p9", "sweepproduct.com", "/product/candy-bar/375"),
+        ("Sweep Listing", "p10", "sweeplisting.com", "/products"),
+    ):
+        _seed_austin(session, name, gers, host)
+        _run(session, _Reverifier(f"https://{host}{path}"), at=_NOW)
+        _stored_page(session, tmp_path, gers, f"https://{host}{path}", _HERE)
+    later = _NOW + timedelta(days=1)
+
+    report = sweep_places(
+        session, place_area=_AREA, base_dir=tmp_path, observed_at=later, decided_at=later
+    )
+
+    assert report.product_page_keys == ["p9"]
+    assert _record(session, MENU_URL_NAMESPACE, "p9").state == "needs_review"
+    assert _record(session, MENU_URL_NAMESPACE, "p10").state == "resolved"
+    assert _versions(session, MENU_URL_NAMESPACE, "p9")[-1]["verification_failure"] == (
+        "product_page"
+    )
+
+
 # --------------------------------------------------------------------------- #
 # Another location's page (ADR-0025 D2′): an own-site URL naming another metro place.
 # --------------------------------------------------------------------------- #
