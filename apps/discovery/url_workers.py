@@ -153,6 +153,7 @@ def _resolve_one(
     decided_at: datetime,
     observed_at: datetime,
     place_area: PlaceArea | None,
+    ignore_cooldown: bool = False,
 ) -> tuple[bool, UrlDiscoveryReport]:
     """One venue in its own transaction; one retry after a deadlock-class error."""
     for attempt in (1, 2):
@@ -168,6 +169,7 @@ def _resolve_one(
                 observed_at=observed_at,
                 report=scratch,
                 place_area=place_area,
+                ignore_cooldown=ignore_cooldown,
             )
             session.commit()
         except Exception as error:
@@ -271,6 +273,7 @@ def run_workers(  # noqa: PLR0913 - the sequential driver's arguments plus the w
     stop: threading.Event | None = None,
     stall_after_s: float = STALL_AFTER_S,
     log: Callable[[str], None] = _log,
+    ignore_cooldown: bool = False,
 ) -> UrlDiscoveryReport:
     """Work ``groups`` in ``workers`` threads and return the summed report.
 
@@ -299,6 +302,7 @@ def run_workers(  # noqa: PLR0913 - the sequential driver's arguments plus the w
                                 decided_at=decided_at,
                                 observed_at=observed_at,
                                 place_area=place_area,
+                                ignore_cooldown=ignore_cooldown,
                             )
                         finally:
                             run.finish_venue(index, part, worked=worked)
@@ -394,6 +398,7 @@ def resolve_urls_parallel(  # noqa: PLR0913 - mirrors resolve_urls plus the work
     venue_ids: Collection[int] | None = None,
     stop: threading.Event | None = None,
     log: Callable[[str], None] = _log,
+    ignore_cooldown: bool = False,
 ) -> UrlDiscoveryReport:
     """:func:`~apps.discovery.url_pipeline.resolve_urls` in ``workers`` threads (ADR-0034).
 
@@ -427,4 +432,5 @@ def resolve_urls_parallel(  # noqa: PLR0913 - mirrors resolve_urls plus the work
             on_batch=on_batch,
             stop=stop,
             log=log,
+            ignore_cooldown=ignore_cooldown,
         )

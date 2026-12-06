@@ -812,17 +812,27 @@ def test_renderer_requires_a_token() -> None:
         (RobotsAnswer(200, "User-agent: *\nDisallow: /a"), False),
         (RobotsAnswer(404), False),
         (RobotsAnswer(403), False),
-        (RobotsAnswer(429), True),
-        (RobotsAnswer(500), True),
-        (RobotsAnswer(None), True),
-        (RobotsAnswer(200, "", redirects=6), True),
+        # (ADR-0010 Amendment 7) anything but a readable 2xx allows all
+        (RobotsAnswer(429), False),
+        (RobotsAnswer(500), False),
+        (RobotsAnswer(None), False),
+        (RobotsAnswer(200, "User-agent: *\nDisallow: /", redirects=6), False),
+        (RobotsAnswer(302), False),
+        # a challenge is a refusal, never solved
         (RobotsAnswer(403, challenged=True), True),
+        (RobotsAnswer(200, "User-agent: *\nDisallow: /", challenged=True), True),
     ],
 )
 def test_robots_rules(answer: RobotsAnswer, skipped: bool) -> None:
     rules, reason = robots_rules(answer)
     assert (rules is None) == skipped
     assert reason == ("robots_unavailable" if skipped else "robots_disallowed")
+
+
+def test_an_unusable_browser_robots_read_allows_everything() -> None:
+    rules, _ = robots_rules(RobotsAnswer(200, "User-agent: *\nDisallow: /", redirects=6))
+    assert rules is not None
+    assert rules.can_fetch("https://k.com/menu", "helios-test")
 
 
 def test_is_challenge_is_generic() -> None:
