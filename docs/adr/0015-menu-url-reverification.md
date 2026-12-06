@@ -7,7 +7,7 @@ verifier is ADR-0013's page classifier (`classifier-v1`; `classifier-v2` since S
 page check, `place-v1`) was accepted 2026-10-27, all questions as recommended, and built in
 P8-18.
 [Amendment 5](#amendment-5-2026-12-06-one-shop-product-is-no-menu) (one shop product is no
-menu: never a discovery candidate) is accepted for candidates, 2026-12-06 (P8-49).
+menu: never a discovery candidate; saved ones withdrawn) is accepted, 2026-12-06 (P8-49).
 **Date:** 2026-09-28
 **Phase:** 4/5 boundary (Pi gate 1b)
 **Decides for:** the "page classifier or saved-menu re-verification path"
@@ -520,8 +520,8 @@ price per product); a catalog that prints them in fewer than 3 blocks.
 ## Amendment 5 (2026-12-06): one shop product is no menu
 
 **Status:** Accepted for discovery candidates by the owner's P8-49 instruction (2026-12-06: "If
-candidate selection should have excluded it, fix that in the same PR"). Saved records are an open
-owner question (below). Record: [P8-49](../reviews/2026-12-06-p8-49-december-discovery-finish.md).
+candidate selection should have excluded it, fix that in the same PR"). Saved records: withdrawn,
+answered by the owner 2026-12-06 (below). Record: [P8-49](../reviews/2026-12-06-p8-49-december-discovery-finish.md).
 
 **Finding.** The P8-47 runaway render (venue 9561 Miranda's Cafe, 1,464 s, 18.4 GB, `Target
 crashed`) was a Square Online product page,
@@ -537,11 +537,14 @@ resolved menu-URL records (38 URLs) are single product pages** (`/product/<slug>
   Generic (no host or platform list), like Amendment 3.
 - **Discovery:** a product page is never a candidate: not from the sitemap, a homepage anchor or a
   followed menu hub (`is_excluded_candidate` = article page or product page).
-- **Not changed:** re-verification and `place_sweep`. A saved product page stays until the owner
-  decides (question below).
+- **Saved records (owner answer):** re-verification and `place_sweep` withdraw a saved own-site
+  product page as **`product_page`**, decided from the URL alone like `article_page`. It is a
+  withdrawal reason and a failure reason. A platform page is never judged by it.
 
 ### Owner question (Amendment 5)
 
-- **Withdraw the 62 saved product-page records?** As for article pages (Amendment 3): add a
-  `product_page` withdrawal reason to re-verification and `place_sweep`, then `place_sweep` →
-  `rescore` → `apps.gold.refresh` on the Pi's `helios_work`. Not built: it changes saved data.
+- **Withdraw the 62 saved product-page records?** **Answered 2026-12-06: yes**, as for article pages
+  (Amendment 3).
+  - Built as the `product_page` reason in re-verification and `place_sweep`.
+  - Applied after merge, with the owner's go-ahead: `place_sweep --dry-run` (expect about 62
+    keys), then `place_sweep` → `rescore` → `apps.gold.refresh` on the Pi's `helios_work`.

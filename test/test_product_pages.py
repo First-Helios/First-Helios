@@ -1,4 +1,4 @@
-"""One shop product is no menu (ADR-0015 Amendment 5): never a menu-URL candidate.
+"""One shop product is no menu (ADR-0015 Amendment 5): never a candidate, withdrawn on re-check.
 
 P8-49: Miranda's Cafe's sitemap lists its Square Online product pages; the slug
 ``3-musketeers-…-candy-bar-…`` matched the candidate term "bar", and that page's own script
@@ -7,12 +7,15 @@ looped without end when rendered (the P8-47 runaway).
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 import pytest
 
 from apps.discovery.menu_url import is_product_page, ordered_menu_candidates
-from apps.discovery.web_client import MenuUrlDiscovery
+from apps.discovery.url_pipeline import WITHDRAW_REASONS
+from apps.discovery.web_client import CaptureFailure, MenuUrlDiscovery
+from packages.helios_core.provenance.validation import validate_outcome
 from test.test_pdf_reader import _WordVerifier
 from test.test_web_client import _HTML, _fetcher
 
@@ -95,3 +98,34 @@ def test_a_menu_hub_does_not_add_its_product_links(tmp_path: Path) -> None:
         "https://k.com/brunch"
     ]
     assert not any("/product" in call for call in calls)
+
+
+# -- (ADR-0015 Amendment 5, owner answer) saved product pages are withdrawn ---------------
+
+
+def test_a_saved_product_page_is_withdrawn_unread(tmp_path: Path) -> None:
+    website = "https://k.com/"
+    saved = "https://k.com/products/granola-bar-banana"
+    calls: list[str] = []
+    routes = {saved: (200, "<h1>Menu</h1><p>Granola bar $4</p>", _HTML)}
+    with _fetcher(tmp_path, routes, calls=calls) as fetcher:
+        result = fetcher.verify_menu_attempt(
+            website, saved, not_before=datetime(2000, 1, 1, tzinfo=UTC)
+        )
+    assert isinstance(result, CaptureFailure)
+    assert (result.outcome, result.reason_code) == ("failed", "product_page")
+    assert saved not in calls  # decided from the URL alone
+    assert "product_page" in WITHDRAW_REASONS
+    validate_outcome("failed", "product_page")
+
+
+def test_a_saved_products_listing_is_still_checked(tmp_path: Path) -> None:
+    website = "https://k.com/"
+    saved = "https://k.com/products"
+    calls: list[str] = []
+    with _fetcher(tmp_path, {}, calls=calls) as fetcher:
+        result = fetcher.verify_menu_attempt(
+            website, saved, not_before=datetime(2000, 1, 1, tzinfo=UTC)
+        )
+    assert not (isinstance(result, CaptureFailure) and result.reason_code == "product_page")
+    assert any(call.startswith("https://k.com/") for call in calls), "the page is fetched"

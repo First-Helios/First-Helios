@@ -128,6 +128,7 @@ WITHDRAW_REASONS = frozenset(
         "other_location",  # (ADR-0025 D2′) the URL names another location of the metro
         "article_page",  # (ADR-0015 Amendment 3) a blog post, news item or attachment page
         "store_catalog",  # (ADR-0015 Amendment 4) a store's product listing
+        "product_page",  # (ADR-0015 Amendment 5) one shop product's page
         # (ADR-0029 D2) a saved PDF menu that is no longer a readable PDF
         "not_pdf",
         "pdf_unreadable",
