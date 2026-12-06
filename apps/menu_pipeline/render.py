@@ -14,9 +14,11 @@ Etiquette, as for the static fetcher, plus the owner's S6f decisions:
   (``bot_challenge``).
 - **robots.txt is read through the browser** (S6f decision 2), because a
   static fetch can get a challenge page where a browser gets the real file.
-  Redirects are followed (RFC 9309 §2.3.1.2 allows five, across hosts). 2xx →
-  its rules; 4xx → allow all; 429, 5xx, unreachable, more than five redirects
-  or still challenged → the host is unavailable.
+  Redirects are followed (RFC 9309 §2.3.1.2 allows five, across hosts). A
+  readable 2xx → its rules; anything else (4xx, 5xx, unreachable, more than five
+  redirects, an odd status) → allow all (ADR-0010 Amendment 7). A robots.txt
+  still behind a bot challenge → the host is skipped (``robots_unavailable``):
+  a challenge is a refusal, never solved.
 - **Every request is checked** (S6f decision 1, ADR-0013 open question 3): the
   navigation, each redirect hop and every sub-request the page's own scripts
   make are checked against their own host's robots.txt for the Helios token,
@@ -149,15 +151,18 @@ def is_challenge(status: int, headers: Mapping[str, str], text: str) -> bool:
 
 
 def robots_rules(answer: RobotsAnswer) -> tuple[Protego | None, str]:
-    """RFC 9309 over a browser read: the rules, or ``None`` and why the host is skipped."""
-    status = answer.status
-    if status is None or answer.challenged or answer.redirects > MAX_ROBOTS_REDIRECTS:
+    """RFC 9309 over a browser read: the rules, or ``None`` and why the host is skipped.
+
+    (ADR-0010 Amendment 7) Only a readable 2xx has rules; anything else allows all. A
+    challenged robots.txt skips the host: a challenge is a refusal, not an absence.
+    """
+    if answer.challenged:
         return None, "robots_unavailable"
-    if 200 <= status < 300:  # noqa: PLR2004 - HTTP status classes
+    status = answer.status
+    readable = status is not None and 200 <= status < 300  # noqa: PLR2004 - status classes
+    if readable and answer.redirects <= MAX_ROBOTS_REDIRECTS:
         return Protego.parse(answer.text), "robots_disallowed"
-    if 400 <= status < 500 and status != 429:  # noqa: PLR2004
-        return Protego.parse(""), "robots_disallowed"
-    return None, "robots_unavailable"
+    return Protego.parse(""), "robots_disallowed"
 
 
 def stays_on(start: str, url: str) -> bool:

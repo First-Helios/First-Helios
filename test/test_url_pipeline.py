@@ -776,3 +776,48 @@ def test_a_disputed_platform_key_is_kept_and_does_not_block_the_site_menu(
         "https://old-p4.com/menu",
         "https://p4.com/menu",
     ]
+
+
+class _RobotsUnavailableResolver(_FakeResolver):
+    """Every website is skipped as robots_unavailable (the rule before ADR-0010 Amendment 7)."""
+
+    def discover_menu_attempt(
+        self, website: str, *, address: str | None = None
+    ) -> tuple[MenuUrlDiscovery, ...] | CaptureFailure:
+        self.calls.append(website)
+        return CaptureFailure("skipped", "robots_unavailable", _NOW)
+
+
+def test_ignore_cooldown_recrawls_a_recent_failure(session: Session) -> None:
+    # (ADR-0010 Amendment 7) --ignore-cooldown with --venues: the one-time re-crawl
+    _seed_website(session, "r40", "https://veracruz-robots.com", at=_NOW)
+    _resolve_at(session, _RobotsUnavailableResolver(None), at=_NOW)
+    soon = _NOW + timedelta(days=1)
+    resolver = _FakeResolver("https://veracruz-robots.com/menu")
+
+    waited = _resolve_at(session, resolver, at=soon)
+    assert resolver.calls == [], "inside the 20-day window a failed site waits"
+    assert waited.cooldown_skipped == 1
+
+    again = resolve_urls(
+        session,
+        resolver=resolver,
+        registry={},
+        decided_at=soon,
+        observed_at=soon,
+        ignore_cooldown=True,
+    )
+    assert resolver.calls == ["https://veracruz-robots.com/"]
+    assert (again.cooldown_skipped, again.menu_urls_found) == (0, 1)
+
+
+def test_ignore_cooldown_never_retries_a_dead_domain(session: Session) -> None:
+    _seed_website(session, "r41", "https://gone-veracruz-2.com", at=_NOW)
+    dead = _DeadDomainResolver(None)
+    _resolve_at(session, dead, at=_NOW)
+    soon = _NOW + timedelta(days=1)
+    report = resolve_urls(
+        session, resolver=dead, registry={}, decided_at=soon, observed_at=soon, ignore_cooldown=True
+    )
+    assert dead.calls == ["https://gone-veracruz-2.com/"], "not retried (ADR-0027 Q4)"
+    assert report.dns_unresolved_skipped == 1

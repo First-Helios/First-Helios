@@ -1,9 +1,9 @@
 """ADR-0010 Amendment 4: the Bronze record of an unreachable robots.txt (RFC 9309 §2.3.1.4).
 
-The fetcher's 30-day rule is unit-tested in ``test_web_client.py``. These database tests
-(strict in CI) cover the record it reads: the trailing run of ``robots_unavailable``
-discovery Captures per host, and the note a menu URL read under the rule carries so the
-fetch stage and re-verification read it under the same rule.
+The fetcher's rule (Amendment 7: a 5xx or unreachable robots.txt is crawled at once, dated
+by this record) is unit-tested in ``test_web_client.py``. These database tests (strict in
+CI) cover the record it reads: the trailing run of ``robots_unavailable`` discovery Captures
+per host, and the note a menu URL read under it carries.
 """
 
 from __future__ import annotations

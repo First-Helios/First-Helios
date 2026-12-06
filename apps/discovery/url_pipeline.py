@@ -1286,6 +1286,7 @@ def _resolve_venue(
     observed_at: datetime,
     report: UrlDiscoveryReport,
     place_area: PlaceArea | None = None,
+    ignore_cooldown: bool = False,
 ) -> bool:
     """Resolve one venue's website and menu-URL. True if it wrote or crawled.
 
@@ -1300,6 +1301,10 @@ def _resolve_venue(
     is cooling down, a dead domain never is, and neither is one whose later website holds
     the venue's verified menu. Every website gets the same crawl, page verifier and place
     check, and the website record names the last one tried.
+
+    ``ignore_cooldown`` (ADR-0010 Amendment 7, ``--ignore-cooldown`` with ``--venues``)
+    crawls the venue's websites whatever the age of their last failure; a dead domain is
+    still never retried.
     """
     if not venue.organization_is_current:
         report.org_not_current += 1  # e.g. merged/retired; venue lifecycle fixes it
@@ -1316,7 +1321,14 @@ def _resolve_venue(
         reason = (
             None
             if candidate.website in held
-            else _known_wrong_link(session, candidate, later, held, observed_at=observed_at)
+            else _known_wrong_link(
+                session,
+                candidate,
+                later,
+                held,
+                observed_at=observed_at,
+                ignore_cooldown=ignore_cooldown,
+            )
         )
         if reason is None:
             crawled, reason = _resolve_with_website(
@@ -1328,6 +1340,7 @@ def _resolve_venue(
                 observed_at=observed_at,
                 report=report,
                 place_area=place_area,
+                ignore_cooldown=ignore_cooldown,
             )
             worked |= crawled
         elif reason == "dns_unresolved":
@@ -1424,6 +1437,7 @@ def _known_wrong_link(
     held: frozenset[str],
     *,
     observed_at: datetime,
+    ignore_cooldown: bool = False,
 ) -> str | None:
     """The website's last verdict when it already sends the venue on, so it isn't crawled.
 
@@ -1438,7 +1452,7 @@ def _known_wrong_link(
         return None
     if (
         latest.reason_code == "dns_unresolved"
-        or observed_at - latest.fetched_at < RECRAWL_WINDOW
+        or (not ignore_cooldown and observed_at - latest.fetched_at < RECRAWL_WINDOW)
         or any(c.website in held for c in later)
     ):
         return latest.reason_code
@@ -1455,6 +1469,7 @@ def _resolve_with_website(
     observed_at: datetime,
     report: UrlDiscoveryReport,
     place_area: PlaceArea | None = None,
+    ignore_cooldown: bool = False,
 ) -> tuple[bool, str | None]:
     """Resolve the venue's website record and menu-URL from one candidate website.
 
@@ -1649,7 +1664,8 @@ def _resolve_with_website(
                 report.dns_unresolved_skipped += 1
                 return worked, None
             if (
-                latest
+                not ignore_cooldown
+                and latest
                 and latest.outcome in {"failed", "skipped"}
                 and observed_at - latest.fetched_at < RECRAWL_WINDOW
             ):
@@ -1933,6 +1949,7 @@ def resolve_urls(
     on_batch: Callable[[], None] | None = None,
     place_area: PlaceArea | None = None,
     venue_ids: Collection[int] | None = None,
+    ignore_cooldown: bool = False,
 ) -> UrlDiscoveryReport:
     """Resolve website + menu-URL for current venues. Flushes; caller commits.
 
@@ -1949,7 +1966,8 @@ def resolve_urls(
     ADR-0025 D2′; :func:`apps.discovery.place_check.load_place_area`).
 
     ``venue_ids`` (Establishment subject ids) limits the run to those venues, e.g. one
-    measured slice; the others are not counted.
+    measured slice; the others are not counted. ``ignore_cooldown`` crawls them whatever
+    the age of their last failure (ADR-0010 Amendment 7; :func:`_resolve_venue`).
     """
     from apps.discovery.lifecycle import lock_lifecycle
 
@@ -1971,6 +1989,7 @@ def resolve_urls(
             observed_at=observed_at,
             report=report,
             place_area=place_area,
+            ignore_cooldown=ignore_cooldown,
         ):
             worked += 1
         if on_batch is not None and report.venues % batch_size == 0:
