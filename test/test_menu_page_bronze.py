@@ -151,6 +151,8 @@ def test_new_reason_codes_are_valid_and_scheme_maps_to_redirect_refused() -> Non
         ("skipped", "bot_challenge"),
         ("skipped", "pdf"),
         ("failed", "render_timeout"),
+        ("failed", "render_crashed"),
+        ("failed", "render_error"),
         ("failed", "menu_pdf_only"),
         ("failed", "wrong_place"),
         ("failed", "other_location"),
