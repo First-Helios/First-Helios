@@ -39,6 +39,7 @@ from apps.menu_pipeline.render import (
     robots_rules,
     stays_on,
 )
+from packages.helios_core.provenance.validation import validate_outcome
 from test.test_web_client import _HTML, FakeClock, _fetcher
 
 if TYPE_CHECKING:
@@ -148,6 +149,20 @@ def test_a_render_challenge_is_the_platform_sites_skip_reason(tmp_path: Path) ->
         attempt = fetcher.discover_menu_attempt(url)
     assert isinstance(attempt, CaptureFailure)
     assert (attempt.outcome, attempt.reason_code) == ("skipped", "bot_challenge")
+
+
+@pytest.mark.parametrize("reason", ["render_crashed", "render_error"])
+def test_a_crashed_render_is_a_site_failure_bronze_accepts(tmp_path: Path, reason: str) -> None:
+    # (P8-49) #246's reasons reach record_attempt as the platform site's failure
+    url = "https://www.doordash.com/store/x-1/"
+    renderer = _ScriptedRenderer({url: CaptureFailure("failed", reason, _NOW)})
+    with _fetcher(
+        tmp_path, {url: (403, "no", _HTML)}, page_check=_MarkerCheck(), renderer=renderer
+    ) as fetcher:
+        attempt = fetcher.discover_menu_attempt(url)
+    assert isinstance(attempt, CaptureFailure)
+    assert (attempt.outcome, attempt.reason_code) == ("failed", reason)
+    validate_outcome(attempt.outcome, attempt.reason_code)
 
 
 def test_without_a_renderer_a_refused_platform_page_fails_as_before(tmp_path: Path) -> None:
