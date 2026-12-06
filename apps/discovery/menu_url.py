@@ -110,6 +110,12 @@ ARTICLE_SEGMENTS: frozenset[str] = frozenset(
     }
 )
 
+# (ADR-0015 Amendment 5) A path segment that an online shop puts before one product's page
+# (Square Online ``/product/<slug>/<id>``, WooCommerce ``/product/<slug>/``, Shopify
+# ``/products/<handle>``). One product is not the menu, though its slug can name a menu term
+# ("candy-bar", "breakfast-taco"); a bare ``/products`` listing is not a product page.
+PRODUCT_SEGMENTS: frozenset[str] = frozenset({"product", "products"})
+
 # Paths that name a site's root page under another name (:func:`is_deep_link`).
 _ROOT_PAGES: frozenset[str] = frozenset(
     {"index.html", "index.htm", "index.php", "home", "home.html", "en", "en-us"}
@@ -638,6 +644,23 @@ def is_article_path(url: str) -> bool:
     return any(segment.lower() in ARTICLE_SEGMENTS for segment in path.split("/"))
 
 
+def is_product_page(url: str) -> bool:
+    """Whether ``url`` names one shop product: a :data:`PRODUCT_SEGMENTS` segment followed
+    by another non-empty segment (ADR-0015 Amendment 5)."""
+    try:
+        path = urlsplit(url).path
+    except ValueError:
+        return False
+    segments = [segment.lower() for segment in path.split("/") if segment]
+    return any(segment in PRODUCT_SEGMENTS for segment in segments[:-1])
+
+
+def is_excluded_candidate(url: str) -> bool:
+    """An article page (ADR-0015 Amendment 3) or one shop product (Amendment 5): never a
+    menu-URL candidate."""
+    return is_article_path(url) or is_product_page(url)
+
+
 def ordered_menu_candidates(
     base_url: str,
     *,
@@ -657,7 +680,8 @@ def ordered_menu_candidates(
     (R75) via ``extra_sitemap_matches`` — already extracted through
     :func:`menu_links_from_sitemap`, so this function only merges and ranks.
 
-    An article page (:func:`is_article_path`) is never a candidate (ADR-0015 Amendment 3).
+    An article page (:func:`is_article_path`, ADR-0015 Amendment 3) or one shop product
+    (:func:`is_product_page`, Amendment 5) is never a candidate.
 
     Sitemap and anchor matches are interleaved rather than concatenated: a
     site with many sitemap matches (e.g. a blog's tagged posts) would
@@ -670,7 +694,7 @@ def ordered_menu_candidates(
 
     def add(url: str) -> None:
         key = _dedupe_key(url)
-        if key in seen or key == home_key or is_article_path(url):  # (ADR-0015 Amendment 3)
+        if key in seen or key == home_key or is_excluded_candidate(url):  # ADR-0015 Am 3, Am 5
             return
         seen.add(key)
         ordered.append(url)
