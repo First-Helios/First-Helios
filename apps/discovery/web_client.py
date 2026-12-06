@@ -92,6 +92,7 @@ from apps.discovery.menu_url import (
     address_on_page,
     is_article_path,
     is_deep_link,
+    is_excluded_candidate,
     is_platform_venue_page,
     menu_links_from_html,
     menu_links_from_sitemap,
@@ -1154,7 +1155,7 @@ class SiteFetcher:
                         if len(candidates) >= MAX_CANDIDATES:
                             break
                         if (
-                            not is_article_path(link)
+                            not is_excluded_candidate(link)
                             and not same_resource(link, base)
                             and not any(same_resource(link, seen) for seen in candidates)
                         ):
