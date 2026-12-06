@@ -59,6 +59,7 @@ from apps.discovery.web_client import (
     MAX_CRAWL_DELAY_S,
     CaptureFailure,
     FetchResult,
+    HostState,
     is_public_address,
 )
 
@@ -111,6 +112,18 @@ class RenderStats:
     subrequests_blocked: int = 0
     subrequests_unchecked: int = 0  # robots.txt still unknown after the last pass
     blocked_hosts: Counter[str] = field(default_factory=Counter)
+
+    def add(self, other: RenderStats) -> None:
+        """Count ``other``'s renders into these (one worker's, ADR-0034)."""
+        self.renders += other.renders
+        self.rendered += other.rendered
+        self.passes += other.passes
+        self.failures.update(other.failures)
+        self.seconds.extend(other.seconds)
+        self.subrequests += other.subrequests
+        self.subrequests_blocked += other.subrequests_blocked
+        self.subrequests_unchecked += other.subrequests_unchecked
+        self.blocked_hosts.update(other.blocked_hosts)
 
     def summary(self) -> dict[str, object]:
         ordered = sorted(self.seconds)
@@ -165,19 +178,32 @@ def _host(url: str) -> str:
 
 
 class RobotsCache:
-    """Per-origin robots.txt decisions for the run, read through ``load``."""
+    """Per-origin robots.txt decisions for the run, read through ``load``.
 
-    def __init__(self, load: Callable[[str], RobotsAnswer], user_agent: str) -> None:
+    With ``hosts`` the decisions are shared with the run's other renderers (ADR-0034):
+    one renderer reads an origin's robots.txt, the others reuse its decision.
+    """
+
+    def __init__(
+        self,
+        load: Callable[[str], RobotsAnswer],
+        user_agent: str,
+        hosts: HostState | None = None,
+    ) -> None:
         self._load = load
         self._user_agent = user_agent
-        self._rules: dict[str, tuple[Protego | None, str]] = {}
+        self._hosts = hosts or HostState()
+        self._rules = self._hosts.browser_robots
 
     def known(self, url: str) -> bool:
         return _origin(url) in self._rules
 
     def load(self, origin: str) -> None:
-        if origin not in self._rules:
-            self._rules[origin] = robots_rules(self._load(origin))
+        if origin in self._rules:
+            return
+        with self._hosts.origin_lock(f"browser {origin}"):
+            if origin not in self._rules:
+                self._rules[origin] = robots_rules(self._load(origin))
 
     def check(self, url: str) -> tuple[str | None, float]:
         """``(None, crawl delay)`` when allowed, else ``(reason, 0)``; reads if unknown."""
@@ -298,7 +324,14 @@ class BrowserRenderer:
         resolve: Callable[[str], Iterable[str]] = _resolve_host,
         clock: Callable[[], float] = time.time,
         monotonic: Callable[[], float] = time.monotonic,
+        hosts: HostState | None = None,
     ) -> None:
+        """``hosts``: browser-read robots.txt decisions shared with the run's other
+        renderers (ADR-0034). Pacing comes from the ``pace`` each render is given.
+
+        Playwright's sync objects belong to the thread that started them: the browser
+        starts on the first render, so create, use and close a renderer in one thread.
+        """
         if not user_agent.strip():
             raise ValueError("BrowserRenderer requires a non-empty User-Agent token")
         self._token = user_agent
@@ -311,7 +344,7 @@ class BrowserRenderer:
         self._robots_context: Any = None
         self._public: dict[str, bool] = {}
         self._pace: Callable[[str, float], None] = lambda _host, _delay: None
-        self._robots = RobotsCache(self._read_robots, user_agent)
+        self._robots = RobotsCache(self._read_robots, user_agent, hosts)
         self.stats = RenderStats()
 
     @property
@@ -487,10 +520,18 @@ class BrowserRenderer:
                 if status in _CHALLENGE_STATUSES:
                     return self._failure("skipped", "bot_challenge")
                 return self._failure("failed", f"http_{status}")
-            _settle(page, session)
-            return self._result(page, documents, url)
+            try:
+                _settle(page, session)
+                return self._result(page, documents, url)
+            except session.error as error:
+                # The tab died while it was read ("Target crashed": e.g. a page whose script
+                # grows without end) or the page went away: this render fails, the browser
+                # and the run go on (P8-47).
+                crashed = "crash" in str(error).lower()
+                return self._failure("failed", "render_crashed" if crashed else "render_error")
         finally:
-            context.close()
+            with contextlib.suppress(session.error):  # a crashed tab's context may not close
+                context.close()
 
     def _result(
         self,

@@ -72,6 +72,7 @@ import json
 import os
 import socket
 import tempfile
+import threading
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -289,6 +290,91 @@ def is_public_address(address: str) -> bool:
     return ip.is_global and not ip.is_multicast
 
 
+@dataclass(frozen=True, slots=True)
+class _RobotsVerdict:
+    """An origin's static robots.txt decision and how fresh the bytes behind it are."""
+
+    rules: Protego | None  # None: the site is skipped this run
+    reason: str  # the reason code a refusal under it carries
+    unavailable_since: datetime | None  # (ADR-0010 Amendment 4) taken as unavailable
+    fetched_at: float  # the robots.txt bytes' fetch time; 0.0 when unknown (a cached failure)
+
+
+class HostState:
+    """Per-host politeness shared by every fetcher and renderer of one run (ADR-0034).
+
+    The pacer: a host has at most one request in flight, and the next one starts
+    no sooner than ``max(min_interval_s, Crawl-delay)`` after the previous one
+    ended, whichever thread sends it. A thread reserves the host under the lock
+    and sleeps outside it. Crawl-delays and robots.txt verdicts (the fetcher's and
+    the browser's) are shared too, and each origin's robots.txt is loaded by one
+    thread at a time (:meth:`origin_lock`), so it is read once per run.
+
+    A lone :class:`SiteFetcher` makes its own, so one fetcher behaves as before.
+    """
+
+    def __init__(
+        self,
+        *,
+        min_interval_s: float = 1.0,
+        monotonic: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        self._min_interval_s = min_interval_s
+        self._monotonic = monotonic
+        self._sleep = sleep
+        self._lock = threading.Condition()
+        self._last_request_at: dict[str, float] = {}
+        self._busy: set[str] = set()
+        self._crawl_delay: dict[str, float] = {}
+        self._origin_locks: dict[str, threading.Lock] = {}
+        self.robots: dict[str, _RobotsVerdict] = {}  # origin -> the fetcher's verdict
+        # origin -> the browser-read verdict (apps.menu_pipeline.render.RobotsCache)
+        self.browser_robots: dict[str, tuple[Protego | None, str]] = {}
+
+    def origin_lock(self, key: str) -> threading.Lock:
+        """The lock one thread holds while it loads ``key``'s robots.txt."""
+        with self._lock:
+            return self._origin_locks.setdefault(key, threading.Lock())
+
+    def note_crawl_delay(self, host: str, delay: float) -> None:
+        """A Crawl-delay read from robots.txt: the larger known one applies from now on."""
+        with self._lock:
+            self._crawl_delay[host] = max(self._crawl_delay.get(host, 0.0), delay)
+
+    def acquire(self, host: str) -> None:
+        """Wait until ``host`` is free and its interval has passed, then hold it."""
+        with self._lock:
+            while host in self._busy:
+                self._lock.wait()
+            self._busy.add(host)
+            last = self._last_request_at.get(host)
+            interval = max(self._min_interval_s, self._crawl_delay.get(host, 0.0))
+            wait = 0.0 if last is None else interval - (self._monotonic() - last)
+        if wait > 0:
+            try:
+                self._sleep(wait)
+            except BaseException:
+                with self._lock:
+                    self._busy.discard(host)
+                    self._lock.notify_all()
+                raise
+
+    def release(self, host: str) -> None:
+        """The request to ``host`` ended now: the next one waits from here."""
+        with self._lock:
+            self._last_request_at[host] = self._monotonic()
+            self._busy.discard(host)
+            self._lock.notify_all()
+
+    def pace(self, host: str, crawl_delay: float = 0.0) -> None:
+        """Wait out ``host``'s rate limit and record a request starting now (a renderer's)."""
+        if crawl_delay:
+            self.note_crawl_delay(host, crawl_delay)
+        self.acquire(host)
+        self.release(host)
+
+
 class SiteFetcher:
     """Disk-cached, per-host rate-limited fetcher that honours robots.txt."""
 
@@ -309,16 +395,21 @@ class SiteFetcher:
         renderer: PageRenderer | None = None,
         follow_menu_hubs: bool = False,
         robots_unavailable_since: Callable[[str], datetime | None] | None = None,
+        hosts: HostState | None = None,
     ) -> None:
         """``robots_unavailable_since(host)``: since when the host's robots.txt has been
         unreachable by the caller's record (host without ``www.``), or ``None``
         (ADR-0010 Amendment 4). Without it an unreachable robots.txt always skips the site.
+
+        ``hosts``: the pacer, Crawl-delays and robots.txt verdicts shared with the run's
+        other fetchers and renderers (ADR-0034); its own interval and clocks then apply
+        instead of ``min_interval_s``, ``monotonic`` and ``sleep``. Without it the
+        fetcher makes its own.
         """
         if not user_agent.strip():
             raise ValueError("SiteFetcher requires a non-empty User-Agent")
         self._cache_dir = cache_dir
         self._user_agent = user_agent
-        self._min_interval_s = min_interval_s
         self._owns_client = client is None
         self._client = client or httpx.Client(
             headers={"User-Agent": user_agent},
@@ -327,21 +418,15 @@ class SiteFetcher:
         )
         self._resolve = resolve
         self._clock = clock
-        self._monotonic = monotonic
-        self._sleep = sleep
         self._random_token = random_token
         self._page_check: PageVerifier = page_check or HeuristicVerifier()
         self._follow_menu_hubs = follow_menu_hubs
         self._renderer = renderer
         self._render_failure: CaptureFailure | None = None
-        self._last_request_at: dict[str, float] = {}
-        self._crawl_delay: dict[str, float] = {}
-        # origin -> rules; None means the site is skipped this run.
-        self._robots: dict[str, Protego | None] = {}
-        self._robots_reasons: dict[str, str] = {}
+        self._hosts = hosts or HostState(
+            min_interval_s=min_interval_s, monotonic=monotonic, sleep=sleep
+        )
         self._robots_unavailable_since = robots_unavailable_since
-        # origin -> since when its unreachable robots.txt was taken as unavailable
-        self._robots_unavailable: dict[str, datetime] = {}
         self._failure_reason = "network_error"
         self._site_failure: CaptureFailure | None = None
         self._found_via: dict[str, str] = {}
@@ -539,30 +624,18 @@ class SiteFetcher:
             return "dns_unresolved"
         return None if all(is_public_address(a) for a in addresses) else "non_public_host"
 
-    def _throttle(self, host: str) -> None:
-        last = self._last_request_at.get(host)
-        if last is None:
-            return
-        interval = max(self._min_interval_s, self._crawl_delay.get(host, 0.0))
-        wait = interval - (self._monotonic() - last)
-        if wait > 0:
-            self._sleep(wait)
-
     def pace(self, host: str, crawl_delay: float = 0.0) -> None:
         """Wait out ``host``'s rate limit, then record a request (the renderer's hook).
 
         ``crawl_delay`` is a Crawl-delay the caller read from robots.txt; the
         larger of it and any known one applies from now on.
         """
-        if crawl_delay:
-            self._crawl_delay[host] = max(self._crawl_delay.get(host, 0.0), crawl_delay)
-        self._throttle(host)
-        self._last_request_at[host] = self._monotonic()
+        self._hosts.pace(host, crawl_delay)
 
     def _request(self, url: str) -> FetchResult | _Redirect | None:
         """One throttled GET: a final response, a redirect to follow, or ``None``."""
         host = urlsplit(url).hostname or ""
-        self._throttle(host)
+        self._hosts.acquire(host)
         try:
             with self._client.stream("GET", url, follow_redirects=False) as response:
                 location = response.headers.get("location")
@@ -596,7 +669,7 @@ class SiteFetcher:
             self._failure_reason = "network_error"
             return None
         finally:
-            self._last_request_at[host] = self._monotonic()
+            self._hosts.release(host)
 
     # -- robots ---------------------------------------------------------------
 
@@ -604,48 +677,74 @@ class SiteFetcher:
         """Whether robots.txt permits our User-Agent to fetch ``url``."""
         split = urlsplit(url)
         origin = f"{split.scheme}://{split.netloc}"
-        if origin not in self._robots:
-            self._robots[origin] = self._load_robots(origin, split.hostname or "")
-        rules = self._robots[origin]
-        allowed = rules is not None and rules.can_fetch(url, self._user_agent)
+        verdict = self._fresh_robots(origin)
+        if verdict is None:
+            with self._hosts.origin_lock(origin):  # one thread reads it; the others reuse it
+                verdict = self._fresh_robots(origin)
+                if verdict is None:
+                    verdict = self._load_robots(origin, split.hostname or "")
+                    self._hosts.robots[origin] = verdict
+        allowed = verdict.rules is not None and verdict.rules.can_fetch(url, self._user_agent)
         if not allowed:
-            self._failure_reason = self._robots_reasons.get(origin, "robots_disallowed")
+            self._failure_reason = verdict.reason
         return allowed
 
-    def _load_robots(self, origin: str, host: str) -> Protego | None:
-        """An origin's rules, or ``None`` to skip the site (owner decision D2.2).
+    def _fresh_robots(self, origin: str) -> _RobotsVerdict | None:
+        """The run's verdict for ``origin``, unless its bytes predate the freshness floor.
+
+        Re-verification (:meth:`verify_menu_attempt`) re-reads robots.txt under its
+        ``not_before`` floor this way; it never clears what other threads share.
+        """
+        verdict = self._hosts.robots.get(origin)
+        if verdict is None or (self._not_before and verdict.fetched_at < self._not_before):
+            return None
+        return verdict
+
+    def _load_robots(self, origin: str, host: str) -> _RobotsVerdict:
+        """An origin's verdict: its rules, or ``None`` to skip the site (owner decision D2.2).
 
         RFC 9309 §2.3.1: 4xx means "unavailable" (allow all); 5xx or an
         unreachable server means "assume complete disallow", until it has been
         unreachable for :data:`ROBOTS_UNAVAILABLE_AFTER` (§2.3.1.4, ADR-0010
         Amendment 4): then it is unavailable too. A refused redirect, an oversized
         body or a status outside 2xx/4xx/5xx is not "unreachable" and still skips.
+
+        The verdict is dated by the robots.txt bytes behind it (:meth:`_fresh_robots`). One
+        from a failed read is dated only when the read was fresh (under a floor a cached
+        failure is fetched again); otherwise it counts as stale.
         """
-        self._robots_reasons[origin] = "robots_unavailable"
         result = self._get(f"{origin}/robots.txt", obey_robots=False)
+        fetched_at = (
+            result.fetched_at
+            if result is not None
+            else (self._clock() if self._not_before else 0.0)
+        )
+
+        def verdict(
+            rules: Protego | None, reason: str = "robots_unavailable", since: datetime | None = None
+        ) -> _RobotsVerdict:
+            return _RobotsVerdict(rules, reason, since, fetched_at)
+
         unreachable = (
             self._failure_reason == "network_error"
             if result is None
             else 500 <= result.status < 600  # noqa: PLR2004 - HTTP status classes
         )
         if unreachable and (since := self._unavailable_since(host)) is not None:
-            self._robots_unavailable[origin] = since
-            return Protego.parse("")
+            return verdict(Protego.parse(""), since=since)
         if result is None:
-            return None
+            return verdict(None)
         if 400 <= result.status < 500:  # noqa: PLR2004 - HTTP status classes
-            return Protego.parse("")
+            return verdict(Protego.parse(""))
         if not 200 <= result.status < 300:  # noqa: PLR2004 - HTTP status classes
-            return None
+            return verdict(None)
         rules = Protego.parse(result.text)
         delay = rules.crawl_delay(self._user_agent)
         if delay is not None:
             if delay > MAX_CRAWL_DELAY_S:
-                self._robots_reasons[origin] = "crawl_delay_too_long"
-                return None
-            self._crawl_delay[host] = max(self._crawl_delay.get(host, 0.0), float(delay))
-        self._robots_reasons[origin] = "robots_disallowed"
-        return rules
+                return verdict(None, "crawl_delay_too_long")
+            self._hosts.note_crawl_delay(host, float(delay))
+        return verdict(rules, "robots_disallowed")
 
     def _unavailable_since(self, host: str) -> datetime | None:
         """The caller's start of ``host``'s unreachable robots.txt, once it is old enough."""
@@ -660,9 +759,11 @@ class SiteFetcher:
         key = site_host(urlsplit(url).hostname or "")
         return next(
             (
-                since
-                for origin, since in self._robots_unavailable.items()
-                if site_host(urlsplit(origin).hostname or "") == key
+                verdict.unavailable_since
+                for origin in list(self._hosts.robots)
+                if (verdict := self._fresh_robots(origin)) is not None
+                and verdict.unavailable_since is not None
+                and site_host(urlsplit(origin).hostname or "") == key
             ),
             None,
         )
@@ -765,9 +866,7 @@ class SiteFetcher:
         self._not_before = not_before.timestamp()
         self._site_failure = None
         self._failure_reason = "no_menu_found"
-        # Re-evaluate robots under the same freshness floor.
-        self._robots.clear()
-        self._robots_unavailable.clear()
+        # robots.txt is re-evaluated under the same freshness floor (_fresh_robots).
         try:
             if is_pdf_link(menu_url):  # (ADR-0029 D2) a PDF menu: its own fresh read
                 pdf = self._pdf_menu(menu_url, found_via=None)
@@ -1185,7 +1284,8 @@ class SiteFetcher:
         """Same-site sitemap document URLs: robots ``Sitemap:`` lines, else the default."""
         split = urlsplit(base_url)
         origin = f"{split.scheme}://{split.netloc}"
-        rules = self._robots.get(origin)
+        verdict = self._fresh_robots(origin)
+        rules = verdict.rules if verdict is not None else None
         if rules is not None:
             declared = [url for url in rules.sitemaps if same_site(url, base_url)]
             if declared:
