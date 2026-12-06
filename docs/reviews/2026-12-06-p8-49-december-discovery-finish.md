@@ -2,7 +2,7 @@
 
 **Session:** P8-49, 2026-12-05/06. Everything ran on the Orange Pi (master `helios_work`). The
 laptop only edited code and ran `make ci`.
-**Follows:** [P8-47 December scan](./2026-12-05-p8-47-december-discovery-scan.md) (#247, open) and ADR-0034
+**Follows:** [P8-47 December scan](./2026-12-05-p8-47-december-discovery-scan.md) (#247) and ADR-0034
 (parallel discovery, #245).
 
 ## 1. Summary
@@ -15,7 +15,9 @@ laptop only edited code and ran `make ci`.
 | 30 GB end pass | **Not run** (owner, 2026-12-06): more room only delays the kill (§3). A per-pass request cap is proposed instead: ADR-0013 Am 39, #252. |
 | ADR-0010 Amendment 7 | Accepted ("crawl immediately"), #249. Built in #250. |
 | Latent bug | #246's `render_crashed`/`render_error` weren't valid Capture reasons; a platform page's crash would have stopped a parallel run. Fixed in #251 (§5). |
-| Robots run | **Pending** the owner's merges (§6). |
+| Robots run | Deployed `82a1b00`; 774 venues in 34 min, 0 crashes. **2 menu URLs**: 1 plausible (Miranda's online menu), 1 false positive (a vodka brand's cocktail list) (§6). |
+| Product pages withdrawn | 38 saved records withdrawn on the master (dry run: 38, nothing else), Menu streams for 34, Gold refreshed (§6). |
+| Found on the way | The November Overture release (first taxonomy-era release on the master) carries almost no alternate categories: Gold `venue_category` 21,467 → 15,647 rows (§8). |
 
 ## 2. The runaway render: root cause
 
@@ -185,32 +187,93 @@ Built in #250:
 No run hit it (`a1fc88f` was deployed after the December scan), but the robots run would have.
 Fixed in #251, with a test that fails without the fix.
 
-## 6. The robots run: pending
+## 6. The robots run and the product-page withdrawal
 
-This needs the owner to merge, in order: #251, #248 (+ #253), #249 → #250. Then deploy and run,
-on the Pi, with a one-off 6 GB container cap and no end pass:
+**Deploy.** #247–#255 merged; main `82a1b00` CI green. Deployed to the Pi 2026-12-06 21:07–21:09
+UTC (build 1 min 14 s, tree matches, `MASTER` updated, `/readyz` ok); the worker image checked
+for `--ignore-cooldown`, `render_crashed` and `product_page` before the run.
 
-```
-python -m apps.discovery.resolve_urls --workers 4 --render --follow-menu-hubs \
-  --ignore-cooldown --venues var/p8-49/robots_venues.txt
-```
+**Run** (`var/p8-49/robots_run.sh`): 21:09–21:43 UTC, 34 min, `--workers 4 --render
+--follow-menu-hubs --ignore-cooldown --venues var/p8-49/robots_venues.txt`, one-off 6 GB cap,
+no end pass. 774 venues in 569 host groups; 765 worked, 9 without a website. Peak container
+memory 1.06 GiB; **no render crashed** (51 renders, 29 rendered, median 1.9 s, max 52.9 s).
 
-- The set is **774 venues on 676 websites**: those whose latest discovery verdict is
-  `robots_unavailable`, plus venue 9561, which P8-47 left out.
-- Expected time is about 1–2 h. It must end by 2026-12-10 12:00 UTC (the monthly timer starts
-  12-10 18:00 UTC); otherwise it is stopped cleanly.
-- The census bounds the yield at about **22 websites crawled**. How many give a menu URL is for
-  this section once the run is done.
+| Discovery Captures (from 21:09) | Websites |
+|---|---:|
+| `skipped/redirect_refused`: the homepage moved to another host (Amendment 5, not built) | 323 |
+| `skipped/robots_unavailable`: robots.txt **and** homepage unreachable (Am 7 item 3) | 165 |
+| `failed/network_error` | 151 |
+| `failed/no_menu_found` | 17 |
+| `failed/http_4xx/5xx`, `dns_unresolved`, other | 41 |
+| `skipped/robots_disallowed` | 1 |
+| **`succeeded`: a menu URL** | **2** |
+
+The renderer's 19 `robots_unavailable` are browser robots.txt reads still behind a bot challenge
+(Am 7 item 4: never solved).
+
+**The two menu URLs.**
+
+- **Venue 9561 Miranda's Cafe:** `/?item=4Q7LBCUAKC43PNM7JSJMFSI5`, which resolves to
+  `/shop/online-menu/4Q7LBCUAKC43PNM7JSJMFSI5`, Square Online's online-menu category page. The
+  static page is the app shell ("MIRANDA'S CAFE ONLINE ORDERING"); the render passed the page
+  check in 52 s without looping (#248 kept the product page out). Plausibly a real menu;
+  confirmed only when the fetch stage extracts it.
+- **`https://deepeddyvodka.com/drinks`:** a vodka brand's cocktail list (Espresso Martini, Ruby
+  Paloma, …) with **no prices**. A page-check false positive on drink names. Extraction should
+  find no prices, so it should add no Gold rows; it is left to the normal pipeline (no manual
+  entry).
+
+**Against the estimates.** The census bounded this run at 22 websites crawled (§4). P8-44
+estimated ~3 via the 30-day rule and ~16 via redirects. The yield is **1 plausible menu URL**: the
+robots.txt rule was rarely what stood between these websites and a menu. 323 of them moved
+(Amendment 5's guarded follow is the lever that remains), and ~360 don't answer at all.
+
+**Product-page withdrawal** (owner go-ahead 2026-12-06; `var/p8-49/product_sweep.sh`, under
+`db.lock`):
+
+| Step | Result |
+|---|---|
+| `place_sweep --dry-run` | 3,297 pages, 2,943 checked: `product_page` **38**, every other reason 0 |
+| `place_sweep` (21:48) | **38 withdrawn** (`menu-url-reverify` to `needs_review`) |
+| `rescore` (21:50–21:54) | 2,829 scored; Menu streams withdrawn for **34** records (`menu_url_withdrawn`) |
+| `apps.gold.refresh` (21:54–23:08, 74 min) | `current_menu` 99,204 rows (was ~99,550); price index 1,065 rows |
+
+38, not 62: the sweep only checks saved URLs whose stored menu page is the same URL. The other
+~24 of the 62 records have no stored page (no Gold rows); re-verification withdraws them as
+`product_page` when they come due (#253).
 
 ## 7. What the owner must do
 
-1. Merge #251 (crash reasons): this is required before any `--render` run on `a1fc88f`.
-2. Merge #248, then #253 (retargeted to `main`). Give the go-ahead for the product-page apply:
-   `place_sweep --dry-run` (expect about 62) → `place_sweep` → `rescore` → `apps.gold.refresh`.
-3. Merge #249, then #250 (retargeted to `main`). The agent then deploys and runs §6.
-4. Answer ADR-0013 Amendment 39 (#252) Q1–Q3.
-5. Decide on a permanent worker `mem_limit` (infra; open).
-6. #247 (the P8-47 record) is still open.
+Done 2026-12-06: #247–#255 merged; ADR-0013 Amendment 39 accepted by merging #252 (Q1–Q3 as
+recommended; not built); the product-page apply approved and run.
+
+1. Decide on the category loss (§8): a follow-up to check the November release's
+   `taxonomy.alternates` and the renamed tags, before or after the 12-10 monthly run.
+2. Build ADR-0013 Amendment 39 (the request cap) and ADR-0010 Amendment 5 (moved websites).
+3. Decide on a permanent worker `mem_limit` (infra; open).
+
+## 8. Found on the way: the November release dropped most venue categories
+
+The Gold refresh in §6 is the first since P8-47 applied the November Overture release
+(`2026-11-18.0`), the first taxonomy-era release on the master (ADR-0009 Amendment 2). Before it,
+every venue's categories came from the August release (`categories` era). Gold
+`venue_category` fell from **21,467** rows (all six refreshes 11-19 to 11-23) to **15,647**. The
+withdrawal can't cause it: categories don't depend on menus.
+
+| Overture versions on the master | Versions | With alternate categories | Alternate tags |
+|---|---:|---:|---:|
+| 2026-08-19 release (`categories.alternate`) | 10,014 | 5,777 | 10,893 |
+| 2026-11-18 release (`taxonomy.alternates`) | 12,985 | **76** | **129** |
+
+- `taxonomy.alternates` is null for 12,909 of 12,985 November venues. Whether Overture's
+  alternates really are that sparse, or the field moved and the reader
+  (`apps/discovery/overture.py`) misses it, needs the release parquet; not checked here.
+- Primary categories are fine (mapped primaries 9,245 → 10,424, more venues), except renames the
+  exact-tag mapping (`overture-venue-v2`) doesn't know: `food_truck` → `food_truck_stand` (432
+  venues), and `southern_restaurant` (30) and `noodles_restaurant` (21) gone.
+- The public site's category filters read this Gold. The 12-10 monthly run's refresh would have
+  shown the same.
+
 
 ## Files
 
