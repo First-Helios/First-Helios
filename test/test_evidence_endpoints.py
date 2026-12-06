@@ -326,7 +326,10 @@ def test_real_pipeline_recovers_page_bytes_redirect_and_cache_time(
             "skipped",
             "robots_disallowed",
         ),
-        ((503, "", "text/plain"), (200, "", "text/html"), "skipped", "robots_unavailable"),
+        # (ADR-0010 Amendment 7) a 5xx robots.txt is crawled at once; only a homepage that
+        # doesn't answer either keeps the robots_unavailable verdict
+        ((503, "", "text/plain"), (200, "Welcome", "text/html"), "failed", "no_menu_found"),
+        ((503, "", "text/plain"), (503, "", "text/html"), "skipped", "robots_unavailable"),
         ((404, "", "text/plain"), (503, "", "text/html"), "failed", "http_503"),
         ((404, "", "text/plain"), (200, "Welcome", "text/html"), "failed", "no_menu_found"),
     ],
