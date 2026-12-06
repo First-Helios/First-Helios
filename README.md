@@ -432,9 +432,11 @@ This section is the single current-status page. Other docs link here.
     chain guard implemented (S6d part 1, #51); `classifier-v1` implemented and
     merged with strict CI (S6d part 2, #52); platform-page rendering implemented
     (S6f, #54; `classifier-v2` accepts rendered platform menus);
-  - [ ] the render's Pi time and memory recorded (the owner runs the
-    [Pi measurement](./docs/reviews/2026-09-29-s6f-render-measurement.md#pi-measurement-owner-run);
-    a laptop run is recorded there). Until then Pi runs leave `--render` off;
+  - [x] the render's Pi time and memory recorded: 2,082 renders in the December
+    scan, median 6.9 s, p90 24.4 s, worker container peak 1.1 GB sequential and
+    ≤ 3.1 GB with 4 workers, apart from one runaway page
+    ([P8-47 record](./docs/reviews/2026-12-05-p8-47-december-discovery-scan.md);
+    laptop run in the [S6f measurement](./docs/reviews/2026-09-29-s6f-render-measurement.md));
   - [ ] the owner authorizes the run. After it: record website/menu-URL
     coverage (the last Phase 4 "done when" item) and a hand-checked precision
     sample of saved menu URLs.
@@ -833,7 +835,7 @@ The ADR index. Status is the short form of each ADR's Status line.
 | [0029](./docs/adr/0029-pdf-menus.md) | Reading PDF menus with `pypdf` | Accepted (all as recommended); dependency #164, reader built (#168) |
 | [0030](./docs/adr/0030-pipeline-host-runs.md) | Repeatable pipeline-host runs: one master database, a batch loop and a gated swap | Accepted (P8-28, under the owner's delegation; stage 1 built separately); Amendment 1 (Phase 6 monthly runs) accepted under delegation and built (P8-29); the timer is installed on the Pi, first firing 2026-12-10 |
 | [0031](./docs/adr/0031-phase8-operations-basics.md) | Phase 8 operations basics on the Pi: off-box backups, a restore drill, image health, frontend serving, alerting, and the Pi as production | Accepted 2026-11-28 (P8-31; owner answered Q6a, Q7/Q9, Q19, Q24, the rest under delegation); D1–D5 merged, not deployed; D6's doc changes made (P8-34); Amendment 1 (drawn-area cost limits) accepted 2026-11-30, A1–A3 built, not deployed, Q29's Cloudflare rule changed by the owner |
-| [0032](./docs/adr/0032-inspection-leads-and-secondary-discovery-sources.md) | Inspection leads and secondary discovery sources (APH, TABC, OSM, Foursquare) | Proposed; review tooling built, no Bronze writes until accepted |
+| [0032](./docs/adr/0032-inspection-leads-and-secondary-discovery-sources.md) | Inspection leads and secondary discovery sources (APH, TABC, OSM, Foursquare) | Accepted 2026-12-03 (Am 1 accepted) |
 | [0033](./docs/adr/0033-discovery-recall-levers.md) | Discovery recall levers: bot-blocked sites, off-site menu links, rendering on the Pi | Accepted 2026-12-03 with changes to D1, D2, D3.1; Amendment 1 accepted 2026-12-04; not built |
 | [0034](./docs/adr/0034-host-parallel-discovery.md) | Host-parallel discovery: several sites at once, one request per second per host | Accepted |
 

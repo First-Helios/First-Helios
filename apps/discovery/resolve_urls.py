@@ -40,7 +40,9 @@ match-catalog`` then ``assign-catalog``). The next is tried only when the curren
 wrong link (``dns_unresolved``, ``redirect_refused``, ``social_link``, a homepage
 ``http_404``, ``robots_unavailable``), or found no menu and the next is a branch page
 on its host (``website_fallbacks``). ``--venues FILE`` limits a run to the listed venues
-(one Establishment id or GERS id per line), e.g. a measured slice.
+(one Establishment id or GERS id per line), e.g. a measured slice. ``--ignore-cooldown``
+(only with ``--venues``; ADR-0010 Amendment 7) crawls the listed venues' websites whatever
+the age of their last failure, e.g. once after a rule change; dead domains stay skipped.
 
 ``--workers N`` (ADR-0034; the Pi uses 4) works N venues at once in threads of this
 process (:mod:`apps.discovery.url_workers`), still at most one request per interval per
@@ -142,6 +144,11 @@ def _parse_args() -> argparse.Namespace:
         help="only these venues: a file of Establishment ids or GERS ids, one per line",
     )
     parser.add_argument(
+        "--ignore-cooldown",
+        action="store_true",
+        help="with --venues: crawl the listed venues whatever their last failure's age",
+    )
+    parser.add_argument(
         "--follow-menu-hubs",
         action="store_true",
         help="try menu links on rejected candidates within the existing fetch cap",
@@ -152,7 +159,10 @@ def _parse_args() -> argparse.Namespace:
         default=1,
         help="venues worked at once (ADR-0034; 1 = the sequential run, the Pi uses 4)",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.ignore_cooldown and args.venues is None:
+        parser.error("--ignore-cooldown needs --venues (ADR-0010 Amendment 7)")
+    return args
 
 
 def parse_venue_list(text: str) -> tuple[frozenset[int], frozenset[str]]:
@@ -289,6 +299,7 @@ def _main_parallel(
             place_area=place_area,
             venue_ids=venue_ids,
             stop=stop,
+            ignore_cooldown=args.ignore_cooldown,
         )
     renders = None
     if args.render:
@@ -346,6 +357,7 @@ def main() -> None:
             on_batch=session.commit,  # commit every 100 venues (D3.3)
             place_area=place_area,
             venue_ids=venue_ids,
+            ignore_cooldown=args.ignore_cooldown,
         )
         session.commit()
 

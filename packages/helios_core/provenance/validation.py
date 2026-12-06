@@ -165,11 +165,15 @@ FAILURE_REASONS = frozenset(
         "not_html",
         "no_menu_found",
         "render_timeout",
+        # (ADR-0013 §4, P8-47) the tab died while it was read, or the page went away
+        "render_crashed",
+        "render_error",
         "menu_pdf_only",  # no menu URL verified, but a fetched page links a menu PDF
         "wrong_place",  # every verified menu page was another place's (ADR-0015 Amendment 2)
         "other_location",  # or another location's of the metro (ADR-0025 D2′)
         "article_page",  # a saved menu URL that is an article page (ADR-0015 Amendment 3)
         "store_catalog",  # or a store's product listing (ADR-0015 Amendment 4)
+        "product_page",  # or one shop product's page (ADR-0015 Amendment 5)
         # (ADR-0029 D2-D3) a menu PDF link fetched but not read: not a PDF, a file pypdf can't
         # open (or an encrypted one), or one with almost no text (an image-only menu)
         "not_pdf",

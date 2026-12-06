@@ -11,7 +11,8 @@ Overture address is checked against that page: another metro's page is
 location of the metro is ``other_location`` (ADR-0025 D2′), (``place-v3``, ADR-0015
 Amendment 4) a store's product listing is ``store_catalog``, and (ADR-0015 Amendment 3)
 an own-site menu URL with an article path (a blog post, news item or attachment page,
-``is_article_path``) is ``article_page``. A rejected page is
+``is_article_path``) is ``article_page``, and (ADR-0015 Amendment 5) one with a shop
+product's path (``is_product_page``) is ``product_page``. A rejected page is
 withdrawn exactly as a failed re-verification is: ``_withdraw_menu`` writes the
 ``rejected/menu_not_verified`` observation (``verification_failure`` the reason,
 the bundle Capture's fetch time) and the ``menu-url-reverify`` unassignment to
@@ -35,7 +36,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from apps.discovery.lifecycle import lock_lifecycle
-from apps.discovery.menu_url import is_article_path, ordering_platform_host
+from apps.discovery.menu_url import is_article_path, is_product_page, ordering_platform_host
 from apps.discovery.place_check import (
     PlaceArea,
     load_place_area,
@@ -69,12 +70,14 @@ class PlaceSweepReport:
     other_location: int = 0
     article_page: int = 0  # (ADR-0015 Amendment 3)
     store_catalog: int = 0  # (ADR-0015 Amendment 4)
+    product_page: int = 0  # (ADR-0015 Amendment 5)
     withdrawn: int = 0
     skipped: Counter[str] = field(default_factory=Counter)
     wrong_place_keys: list[str] = field(default_factory=list)
     other_location_keys: list[str] = field(default_factory=list)
     article_page_keys: list[str] = field(default_factory=list)
     store_catalog_keys: list[str] = field(default_factory=list)
+    product_page_keys: list[str] = field(default_factory=list)
 
     def summary(self) -> dict[str, object]:
         return {
@@ -84,12 +87,14 @@ class PlaceSweepReport:
             "other_location": self.other_location,
             "article_page": self.article_page,
             "store_catalog": self.store_catalog,
+            "product_page": self.product_page,
             "withdrawn": self.withdrawn,
             "skipped": dict(sorted(self.skipped.items())),
             "wrong_place_keys": sorted(self.wrong_place_keys),
             "other_location_keys": sorted(self.other_location_keys),
             "article_page_keys": sorted(self.article_page_keys),
             "store_catalog_keys": sorted(self.store_catalog_keys),
+            "product_page_keys": sorted(self.product_page_keys),
         }
 
 
@@ -104,7 +109,7 @@ def sweep_places(
     commit: Callable[[], None] | None = None,
 ) -> PlaceSweepReport:
     """Check every saved menu URL's stored page; withdraw the ones `place-v3` rejects and the
-    own-site article pages (ADR-0015 Amendment 3)."""
+    own-site article pages (ADR-0015 Amendment 3) and product pages (Amendment 5)."""
     report = PlaceSweepReport()
     lock_lifecycle(session)
     venues = {venue.gers_id: venue for venue in iter_venues_to_resolve(session)}
@@ -132,6 +137,9 @@ def sweep_places(
         if own_site and is_article_path(url):
             report.checked += 1
             reason = "article_page"  # decided from the URL alone
+        elif own_site and is_product_page(url):
+            report.checked += 1
+            reason = "product_page"  # so is this
         else:
             blocks = read_blocks(base_dir, bundle_path)
             if blocks is None:
@@ -150,6 +158,9 @@ def sweep_places(
         elif reason == "store_catalog":
             report.store_catalog += 1
             report.store_catalog_keys.append(key)
+        elif reason == "product_page":
+            report.product_page += 1
+            report.product_page_keys.append(key)
         else:
             report.other_location += 1
             report.other_location_keys.append(key)

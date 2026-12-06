@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import os
 import signal
+import sys
 import threading
 import time
 from contextlib import nullcontext
@@ -22,7 +23,7 @@ import pytest
 from sqlalchemy.exc import DBAPIError
 
 import apps.discovery.url_pipeline as url_pipeline
-from apps.discovery.resolve_urls import MAX_WORKERS, _workers, stop_on_signals
+from apps.discovery.resolve_urls import MAX_WORKERS, _parse_args, _workers, stop_on_signals
 from apps.discovery.url_pipeline import SecondaryWebsite, UrlDiscoveryReport, VenueToResolve
 from apps.discovery.url_workers import (
     WORKER_THREAD_PREFIX,
@@ -505,3 +506,27 @@ def test_sigterm_sets_stop_and_the_old_handler_comes_back() -> None:
     assert stop.is_set()
     assert received == [signal.SIGTERM]
     assert signal.getsignal(signal.SIGTERM) == previous
+
+
+def test_ignore_cooldown_reaches_every_venue(monkeypatch: pytest.MonkeyPatch) -> None:
+    # (ADR-0010 Amendment 7) the one-time re-crawl flag is passed to each venue's resolution
+    flags: list[bool] = []
+    lock = threading.Lock()
+
+    def fake(_session: object, _venue: VenueToResolve, *, ignore_cooldown: bool, **_: Any) -> bool:
+        with lock:
+            flags.append(ignore_cooldown)
+        return True
+
+    monkeypatch.setattr(url_pipeline, "_resolve_venue", fake)
+    _run(_groups(2, 3), [], ignore_cooldown=True)
+    assert flags == [True] * 6
+
+
+def test_ignore_cooldown_needs_a_venue_list(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "argv", ["resolve_urls", "--ignore-cooldown"])
+    with pytest.raises(SystemExit) as exit_:
+        _parse_args()
+    assert exit_.value.code == 2  # noqa: PLR2004 - argparse's usage error
+    monkeypatch.setattr(sys, "argv", ["resolve_urls", "--ignore-cooldown", "--venues", "v.txt"])
+    assert _parse_args().ignore_cooldown is True
