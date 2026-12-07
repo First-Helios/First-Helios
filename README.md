@@ -838,6 +838,7 @@ The ADR index. Status is the short form of each ADR's Status line.
 | [0032](./docs/adr/0032-inspection-leads-and-secondary-discovery-sources.md) | Inspection leads and secondary discovery sources (APH, TABC, OSM, Foursquare) | Accepted 2026-12-03 (Am 1 accepted) |
 | [0033](./docs/adr/0033-discovery-recall-levers.md) | Discovery recall levers: bot-blocked sites, off-site menu links, rendering on the Pi | Accepted 2026-12-03 with changes to D1, D2, D3.1; Amendment 1 accepted 2026-12-04; not built |
 | [0034](./docs/adr/0034-host-parallel-discovery.md) | Host-parallel discovery: several sites at once, one request per second per host | Accepted |
+| [0035](./docs/adr/0035-declared-crawler-identity.md) | Declared crawler identity for Cloudflare-refused websites (experimental, off by default) | Proposed |
 
 Also: [RFC-0001](./docs/rfc/0001-menu-pricing-first.md) (menu-and-pricing-first
 scope) and the

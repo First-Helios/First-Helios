@@ -300,3 +300,12 @@ The probe found 25 menus with prices that today's crawl misses:
 the owner's leave. It built item 2's matcher to the Q8 rule (`name_on_page` in
 `apps/discovery/menu_url.py`) and Q4's sibling rule (`same_domain`) for its own guard; D3.1 and
 D3.2 reuse both rather than adding another.
+
+**Note (2026-12-07, P8-51).** D1 item 4 left any workaround for bot-blocked websites to its own
+decision. [ADR-0035](./0035-declared-crawler-identity.md) (proposed, not accepted) is that decision
+for Cloudflare: a declared, verifiable identity (Verified bot by Web Bot Auth), experimental and off
+by default, with no change to the User-Agent's honesty, robots.txt or pacing. The
+[P8-51 record](../reviews/2026-12-07-p8-51-blocked-websites.md) §4 and §6 also propose two small
+items for the D3 build: order-page platform links under the chain rule, and `rank_by_address`
+reading host labels. They also propose a one-time re-discovery of venues whose saved page yields
+no priced rows. Owner questions Q2–Q3 there.
