@@ -123,8 +123,11 @@ Verified, signed request has said no, and that is final.
 2. **Stage 1: build, only after Cloudflare accepts.** The key and the directory come first,
    because registration needs them:
    - an Ed25519 key, stored on the Pi as a 0600 secret outside the repo;
-   - the public JWKS served at `https://firsthelios.com/.well-known/http-message-signatures-directory`
-     by the ADR-0031 D4 nginx web container, a static file.
+   - the public JWKS served at `https://firsthelios.com/.well-known/http-message-signatures-directory`.
+     **It can't be a static file:** Cloudflare requires the directory response itself to be signed
+     ("Sign your HTTP response… by attaching one signature per key"). The signature covers
+     `"@authority";req`, carries fresh `created`/`expires`, and uses the tag
+     `http-message-signatures-directory`. So something with the key has to answer that path (Q2).
 
    Then the build, behind `--signed-identity`, **off by default**, on `resolve_urls` and the
    menu-page fetch:
@@ -185,9 +188,16 @@ DataDome and Vercel programmes would each need their own ADR.
     else, and Stage 0 needs no code.
   - **Alternative:** wait until ADR-0033 D1–D3 are built and measured, then size the remaining
     refusals again.
-- **Q2. Where the bot page and key directory live.** Recommended: `firsthelios.com/bot` and
-  `/.well-known/http-message-signatures-directory` as static files in the D4 nginx web container
-  (an infra change). GitHub can't serve the directory's content type.
+- **Q2. Where the key directory is served.** The bot page is `docs/bot.md` on GitHub (#260). The
+  directory must be answered by something holding the key, because each response is signed (see
+  Stage 1).
+  - **Recommended:** one small route in the Pi's API container, reached through the existing
+    tunnel. The key stays on the Pi only, and the code is in the repo, reviewed and tested in CI.
+  - **Alternative:** a Cloudflare Worker on that path, as in Cloudflare's reference example
+    (`cloudflare/web-bot-auth`, `examples/signature-agent-card-and-registry`). It needs no Pi
+    change, but the private key is then also a Worker secret, and the config lives outside the
+    repo.
+  - GitHub can't serve the content type or sign the response.
 - **Q3. Key custody.** Recommended: a 0600 file next to the Pi's `.env`, mounted read-only into
   the worker, backed up with the deploy backups. Rotate on suspicion.
 - **Q4. The `cryptography` dependency** for Ed25519 signing (Stage 1), or PyNaCl. Recommended:
