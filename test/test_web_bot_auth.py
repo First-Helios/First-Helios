@@ -264,11 +264,16 @@ def test_signed_identity_loads_the_key(monkeypatch: pytest.MonkeyPatch, tmp_path
 
 
 @pytest.mark.usefixtures("_settings")
-def test_key_directory_is_a_signed_jwk_set(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+# The tunnel and the front door rewrite Host to a local name; the signature is still for the
+# authority Cloudflare asked, firsthelios.com.
+@pytest.mark.parametrize("host", ["firsthelios.com", "127.0.0.1:8000", "localhost"])
+def test_key_directory_is_a_signed_jwk_set(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, host: str
+) -> None:
     path = tmp_path / "web-bot-auth.pem"
     path.write_bytes(_pem(_rfc_key()))
     monkeypatch.setenv("WEB_BOT_AUTH_KEY_FILE", str(path))
-    response = TestClient(app).get(DIRECTORY_PATH, headers={"Host": "FirstHelios.com"})
+    response = TestClient(app).get(DIRECTORY_PATH, headers={"Host": host})
 
     assert response.status_code == 200  # noqa: PLR2004
     assert response.headers["content-type"] == DIRECTORY_MEDIA_TYPE

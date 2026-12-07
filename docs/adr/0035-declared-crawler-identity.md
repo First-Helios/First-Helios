@@ -243,6 +243,11 @@ Cloudflare approves.
   - The directory response is signed with `("@authority";req)`, tag
     `http-message-signatures-directory`, valid 300 s. It carries `Cache-Control: max-age=60`, so a
     cached copy never holds an expired signature.
+    The signed authority is always `firsthelios.com`, the published one, not the `Host` the API
+    receives: the tunnel rewrites `Host` to a local name before the front door (follow-up after
+    #261).
+  - Until the ADR-0031 D4 cutover to nginx `web`, the public path reaches the API through the
+    frontend's `dev_server.py`, which proxies that one path as it does `/v1/`.
 - **`SiteFetcher`** signs every static request it sends after the pacing wait: robots.txt, pages
   and each redirect hop, each for its own `@authority`. This is behind `--signed-identity` on
   `apps.discovery.resolve_urls` and `apps.menu_pipeline.run`.

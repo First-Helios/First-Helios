@@ -135,6 +135,7 @@ class WebBotAuthSigner:
         self._keyid = jwk_thumbprint(self._jwk)
         # The header's value is an sf-string, and RFC 9421 signs the field value as sent.
         self._agent_field = f'"{signature_agent}"'
+        self._authority = request_authority(signature_agent)  # where the directory is served
         self._clock = clock
         self._nonce = nonce
 
@@ -164,13 +165,16 @@ class WebBotAuthSigner:
             **self._signature_headers(covered + params, base),
         }
 
-    def directory_headers(self, authority: str) -> dict[str, str]:
-        """``Signature-Input``/``Signature`` for the directory response to a request for
-        ``authority`` (the request's ``Host``): ``"@authority";req``, as the directory
-        draft requires."""
+    def directory_headers(self) -> dict[str, str]:
+        """``Signature-Input``/``Signature`` for the directory response: ``"@authority";req``,
+        as the directory draft requires.
+
+        The authority is the published one (``Signature-Agent``'s, ``firsthelios.com``),
+        not the ``Host`` the API receives: the tunnel and the front door rewrite ``Host`` to
+        a local name, and a verifier checks against the authority it asked."""
         params = self._params(DIRECTORY_TAG, DIRECTORY_SIGNATURE_TTL_S)
         covered = '("@authority";req)'
-        base = f'"@authority";req: {authority.lower()}\n"@signature-params": {covered}{params}'
+        base = f'"@authority";req: {self._authority}\n"@signature-params": {covered}{params}'
         return self._signature_headers(covered + params, base)
 
     def _params(self, tag: str, ttl_s: int) -> str:
