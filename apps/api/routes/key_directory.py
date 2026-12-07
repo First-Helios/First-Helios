@@ -1,8 +1,9 @@
 """The crawler's Web Bot Auth key directory (ADR-0035 Stage 1, owner decision Q2).
 
 ``GET /.well-known/http-message-signatures-directory`` answers the public key as a JWK Set,
-the response signed with the same key (one signature per key, ``"@authority";req``, tag
-``http-message-signatures-directory``). Cloudflare reads it to verify the crawler's
+the response signed with the same key: one signature per key, ``"@authority";req`` for
+``firsthelios.com`` whatever ``Host`` the proxies pass on, tag
+``http-message-signatures-directory``. Cloudflare reads it to verify the crawler's
 signatures; it is reached through the tunnel at ``https://firsthelios.com``.
 
 Not part of the versioned API, so it stays out of the OpenAPI document. Without
@@ -14,7 +15,7 @@ from __future__ import annotations
 import json
 
 import structlog
-from fastapi import APIRouter, Request, status
+from fastapi import APIRouter, status
 from fastapi.responses import Response
 
 from apps.api.errors import ApiError
@@ -30,7 +31,7 @@ router = APIRouter()
 
 
 @router.get(DIRECTORY_PATH, include_in_schema=False)
-def key_directory(request: Request) -> Response:
+def key_directory() -> Response:
     """The public key, as a signed JWK Set."""
     try:
         signer = signer_from_settings()
@@ -45,6 +46,6 @@ def key_directory(request: Request) -> Response:
     if signer is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "not_found", "no key directory on this host")
     body = json.dumps(signer.directory(), separators=(",", ":"))
-    headers = signer.directory_headers(request.url.netloc)
+    headers = signer.directory_headers()
     headers["Cache-Control"] = f"max-age={DIRECTORY_MAX_AGE_S}"
     return Response(content=body, media_type=DIRECTORY_MEDIA_TYPE, headers=headers)
