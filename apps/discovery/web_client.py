@@ -22,6 +22,9 @@ Etiquette is a hard requirement (ADR-0010 §3, amended by review session S2):
 - **Rate limit:** one request per ``max(min_interval_s, Crawl-delay)`` per
   host, for every hop.
 - **Size cap:** bodies are streamed and abandoned past :data:`MAX_BODY_BYTES`.
+- **Identity:** the honest User-Agent on every request; with a signer (ADR-0035,
+  ``--signed-identity``, off by default) a Web Bot Auth signature as well, never in
+  its place.
 - **Cache:** every outcome (including failures) is written atomically to disk
   with its fetch time and reused for :data:`CACHE_TTL_S`, so a restarted run
   does not re-fetch and the next monthly run starts fresh.
@@ -117,6 +120,8 @@ from packages.helios_parsing.segment import segment
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
+
+    from packages.helios_core.web_bot_auth import WebBotAuthSigner
 
 MAX_REDIRECTS = 5
 MAX_BODY_BYTES = 3 * 1024 * 1024  # owner decision D2.4
@@ -404,6 +409,7 @@ class SiteFetcher:
         follow_menu_hubs: bool = False,
         robots_unavailable_since: Callable[[str], datetime | None] | None = None,
         hosts: HostState | None = None,
+        signer: WebBotAuthSigner | None = None,
     ) -> None:
         """``robots_unavailable_since(host)``: since when the host's robots.txt has been
         unreachable by the caller's record (host without ``www.``), or ``None``
@@ -414,6 +420,10 @@ class SiteFetcher:
         other fetchers and renderers (ADR-0034); its own interval and clocks then apply
         instead of ``min_interval_s``, ``monotonic`` and ``sleep``. Without it the
         fetcher makes its own.
+
+        ``signer`` (ADR-0035 Stage 1, ``--signed-identity``): every request this fetcher
+        sends (robots.txt, pages, each redirect hop) also carries a Web Bot Auth signature
+        for its own ``@authority``. Nothing else changes; renders stay unsigned.
         """
         if not user_agent.strip():
             raise ValueError("SiteFetcher requires a non-empty User-Agent")
@@ -436,6 +446,7 @@ class SiteFetcher:
             min_interval_s=min_interval_s, monotonic=monotonic, sleep=sleep
         )
         self._robots_unavailable_since = robots_unavailable_since
+        self._signer = signer
         self._failure_reason = "network_error"
         self._site_failure: CaptureFailure | None = None
         self._found_via: dict[str, str] = {}
@@ -654,7 +665,11 @@ class SiteFetcher:
         host = urlsplit(url).hostname or ""
         self._hosts.acquire(host)
         try:
-            with self._client.stream("GET", url, follow_redirects=False) as response:
+            # Signed after the pacing wait, so `created` is the moment the request leaves.
+            headers = self._signer.request_headers(url) if self._signer is not None else None
+            with self._client.stream(
+                "GET", url, headers=headers, follow_redirects=False
+            ) as response:
                 location = response.headers.get("location")
                 if response.status_code in _REDIRECT_STATUSES and location:
                     return _Redirect(location)

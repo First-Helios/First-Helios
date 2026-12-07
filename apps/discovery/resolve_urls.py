@@ -57,6 +57,12 @@ host whichever worker sends it. The run holds the lifecycle-writer lock througho
 commits each venue on its own. SIGTERM or SIGINT then stops handing out venues, lets the
 ones in flight finish, prints the report and exits ``128 + signal``. ``N = 1`` (the
 default) is the sequential run, committing every 100 venues.
+
+``--signed-identity`` (ADR-0035 Stage 1, off by default) adds a Web Bot Auth signature to
+every static request (robots.txt, pages, each redirect hop), signed with the key in
+``WEB_BOT_AUTH_KEY_FILE``. The User-Agent, robots.txt, pacing, the size cap and "never solve
+a challenge" are unchanged, and renders stay unsigned. Not before Cloudflare registers the
+key (ADR-0035 Stage 2).
 """
 
 from __future__ import annotations
@@ -92,6 +98,7 @@ from apps.menu_pipeline.render import BrowserRenderer, RenderStats
 from packages.helios_core.db.session import get_engine, get_sessionmaker
 from packages.helios_core.identity.models import CurrentResolution
 from packages.helios_core.provenance.models import Source, SourceRecord
+from packages.helios_core.web_bot_auth import KeyFileError, WebBotAuthSigner, signer_from_settings
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -168,10 +175,35 @@ def _parse_args() -> argparse.Namespace:
         default=1,
         help="venues worked at once (ADR-0034; 1 = the sequential run, the Pi uses 4)",
     )
+    add_signed_identity_flag(parser)
     args = parser.parse_args()
     if args.ignore_cooldown and args.venues is None:
         parser.error("--ignore-cooldown needs --venues (ADR-0010 Amendment 7)")
     return args
+
+
+def add_signed_identity_flag(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--signed-identity",
+        action="store_true",
+        help="sign every static request with Web Bot Auth (ADR-0035; key in WEB_BOT_AUTH_KEY_FILE)",
+    )
+
+
+def signed_identity_signer(enabled: bool) -> WebBotAuthSigner | None:  # noqa: FBT001
+    """The ``--signed-identity`` signer, or ``None`` when the flag is off; exits on a bad key."""
+    if not enabled:
+        return None
+    try:
+        signer = signer_from_settings()
+    except KeyFileError as error:
+        raise SystemExit(f"--signed-identity: {error}") from error
+    if signer is None:
+        raise SystemExit(
+            "--signed-identity needs WEB_BOT_AUTH_KEY_FILE, the Ed25519 key's path "
+            "(mounted read-only on the Pi by infra/docker-compose.pi.yml)"
+        )
+    return signer
 
 
 def parse_venue_list(text: str) -> tuple[frozenset[int], frozenset[str]]:
@@ -262,6 +294,7 @@ def _main_parallel(
 ) -> None:
     """``--workers N > 1`` (ADR-0034): one shared host state, a resolver per worker."""
     hosts = HostState(min_interval_s=args.min_interval)
+    signer = signed_identity_signer(args.signed_identity)
     verifier = LockedVerifier(page_check)
     renderers: list[BrowserRenderer] = []
     unavailable: dict[str, datetime] = {}  # (ADR-0010 Amendment 4) filled from Bronze below
@@ -282,6 +315,7 @@ def _main_parallel(
                 follow_menu_hubs=args.follow_menu_hubs,
                 robots_unavailable_since=unavailable.get,
                 hosts=hosts,
+                signer=signer,
             ) as fetcher,
         ):
             yield fetcher
@@ -343,6 +377,7 @@ def main() -> None:
     if args.workers > 1:
         _main_parallel(args, registry=registry, page_check=page_check, now=now)
         return
+    signer = signed_identity_signer(args.signed_identity)
     renderer = BrowserRenderer(user_agent=_USER_AGENT) if args.render else None
     unavailable: dict[str, datetime] = {}  # (ADR-0010 Amendment 4) filled from Bronze below
 
@@ -356,6 +391,7 @@ def main() -> None:
             renderer=renderer,
             follow_menu_hubs=args.follow_menu_hubs,
             robots_unavailable_since=unavailable.get,
+            signer=signer,
         ) as fetcher,
         get_sessionmaker()() as session,
     ):

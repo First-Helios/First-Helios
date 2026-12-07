@@ -13,6 +13,7 @@ and non-database tests need no database); code that connects goes through
 """
 
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -31,6 +32,10 @@ class Settings(BaseSettings):
     # Read API (ADR-0008): CORS is locked to the frontend origin(s); never a
     # wildcard. Override with a JSON list in CORS_ALLOW_ORIGINS.
     cors_allow_origins: list[str] = ["http://localhost:5173"]
+    # Web Bot Auth (ADR-0035): the crawler's Ed25519 private key, a 0600 PEM file that only
+    # the Pi holds, mounted read-only into the api and worker containers. Unset: the key
+    # directory answers 404 and `--signed-identity` refuses to start.
+    web_bot_auth_key_file: Path | None = None
 
     @field_validator("database_url")
     @classmethod

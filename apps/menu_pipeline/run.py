@@ -18,6 +18,9 @@ sites, so it makes network calls and is not exercised in CI.
 ``--render`` renders JavaScript-only pages and refused platform pages with
 headed Chromium (ADR-0013 §4; run under ``xvfb-run -a``). It stays off for Pi
 runs until the Pi measurement is recorded.
+
+``--signed-identity`` signs every static request with Web Bot Auth, as in
+:mod:`apps.discovery.resolve_urls` (ADR-0035 Stage 1, off by default).
 """
 
 from __future__ import annotations
@@ -28,6 +31,7 @@ from contextlib import nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
 
+from apps.discovery.resolve_urls import add_signed_identity_flag, signed_identity_signer
 from apps.discovery.url_pipeline import robots_unavailable_hosts
 from apps.discovery.web_client import SiteFetcher
 from apps.menu_pipeline.bundle import BundleStore
@@ -61,6 +65,7 @@ def _parse_args() -> argparse.Namespace:
         action="store_true",
         help="render pages that need JavaScript with headed Chromium (run under xvfb-run -a)",
     )
+    add_signed_identity_flag(parser)
     return parser.parse_args()
 
 
@@ -72,6 +77,7 @@ def main() -> None:
         raise SystemExit(
             f"the page classifier needs the `menu` extra (worker image): {error}"
         ) from error
+    signer = signed_identity_signer(args.signed_identity)
     renderer = BrowserRenderer(user_agent=_USER_AGENT) if args.render else None
     unavailable: dict[str, datetime] = {}  # (ADR-0010 Amendment 4) filled from Bronze below
 
@@ -82,6 +88,7 @@ def main() -> None:
             user_agent=_USER_AGENT,
             min_interval_s=args.min_interval,
             robots_unavailable_since=unavailable.get,
+            signer=signer,
         ) as fetcher,
         get_sessionmaker()() as session,
     ):

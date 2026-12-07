@@ -18,6 +18,13 @@ with the Helios token above appended, for example
 Every request we send carries a `helios-v2-…` token, rendered or not. We use no stealth plugins
 and never present ourselves as another crawler.
 
+**Signed requests.** Requests that aren't rendered may also carry a
+[Web Bot Auth](https://developers.cloudflare.com/bots/reference/bot-verification/web-bot-auth/)
+signature (`Signature-Agent: "https://firsthelios.com"`, with `Signature-Input` and `Signature`)
+that proves they come from us. The public key directory is
+<https://firsthelios.com/.well-known/http-message-signatures-directory>. The signature only adds
+to the User-Agent above; everything on this page applies to signed requests too.
+
 ## What we fetch, and how often
 
 - **Sites:** public websites of restaurants, cafés, bars and food trucks in the Austin–Round Rock
