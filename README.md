@@ -7,6 +7,9 @@ from-scratch rebuild; the scope was set menus-first by
 with a human reviewer in the loop: see [CLAUDE.md](./CLAUDE.md) for agent
 instructions and [CONTRIBUTING.md](./CONTRIBUTING.md) for the PR workflow.
 
+**Site owners:** if you saw `helios-v2-discovery` or `helios-v2-menu-pipeline` in your logs, see
+[docs/bot.md](./docs/bot.md) for what the crawler fetches, how often, and how to opt out.
+
 ## Running and checking menu extraction
 
 The pipeline publishes current menu prices through `GET /v1/venues/{venue_id}/menu`.
