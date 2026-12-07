@@ -47,6 +47,7 @@ test/
 **/r2.env
 **/hc.env
 **/restic-password
+**/web-bot-auth.pem
 
 # The Orange Pi kernel build tree, when it sits in the checkout (~224 MB)
 orangepi-build/

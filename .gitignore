@@ -21,6 +21,8 @@ data/*.db
 r2.env
 hc.env
 restic-password
+# The crawler's Web Bot Auth private key (ADR-0035): only on the Pi, next to .env
+web-bot-auth.pem
 
 # Runtime state — replay bundles, caches, local artifacts (Twelve-Factor)
 var/

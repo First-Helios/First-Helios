@@ -4,10 +4,32 @@
 # Pi, pass it after the base file in every compose command (a COMPOSE_FILE in .env
 # is ignored whenever -f is given):
 #   docker compose -f infra/docker-compose.yml -f infra/docker-compose.pi.yml --env-file .env ...
+#
+# The crawler's Web Bot Auth key (ADR-0035 Q3): web-bot-auth.pem next to .env, mode 0600,
+# owned by uid 999 (the image's `helios` user, who reads it). Only the Pi holds it; it is
+# never committed, copied off the Pi or baked into an image (.gitignore, .dockerignore, and
+# the deploy rsync excludes it). Compose refuses to start api or worker while it is missing.
+x-web-bot-auth-key: &web-bot-auth-key
+  type: bind
+  source: ../web-bot-auth.pem
+  target: /run/secrets/web-bot-auth.pem
+  read_only: true
+  bind:
+    create_host_path: false
+
 services:
   postgres:
     cpuset: "0-3"
   api:
     cpuset: "0-3"
+    environment:
+      WEB_BOT_AUTH_KEY_FILE: /run/secrets/web-bot-auth.pem
+    volumes:
+      - *web-bot-auth-key
+  worker:
+    environment:
+      WEB_BOT_AUTH_KEY_FILE: /run/secrets/web-bot-auth.pem
+    volumes:
+      - *web-bot-auth-key
   llama-server:
     cpuset: "4-7"

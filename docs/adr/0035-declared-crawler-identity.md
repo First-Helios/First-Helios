@@ -1,8 +1,10 @@
 # ADR-0035: Declared crawler identity for Cloudflare-refused websites (experimental, off by default)
 
-**Status:** Proposed by the agent (session P8-51, 2026-12-07). **Not accepted; nothing is built,
-registered or published.** It needs the owner because it adds a runtime dependency, a secret (a
-signing key), a public endpoint on firsthelios.com (infra) and an account action at Cloudflare.
+**Status:** Proposed by the agent (session P8-51, 2026-12-07). **Q1–Q4 accepted by the owner on
+2026-12-07, by commissioning the Stage 1 build; they may be overturned before merge.** Stage 1 is
+**built behind `--signed-identity`, off by default** (session P8-52, see "Owner decisions and the
+Stage 1 build" below). Nothing is registered at Cloudflare yet, and nothing crawls with the flag
+on until Cloudflare approves the bot (Stage 2, a separate session).
 **Date:** 2026-12-07
 **Record:** [P8-51 blocked websites](../reviews/2026-12-07-p8-51-blocked-websites.md) §2 (census)
 and §5 (research).
@@ -205,6 +207,61 @@ DataDome and Vercel programmes would each need their own ADR.
 - **Q5. Contact address on the bot page**, which is public. The owner chooses it; the agent won't.
 - **Q6. Category.** "Data Collection" or "Aggregator", whichever BotBase lists, never an AI
   category.
+
+## Owner decisions and the Stage 1 build (2026-12-07, P8-52)
+
+Accepted by the owner by commissioning this build; they may be overturned before merge.
+
+- **Q1, apply: yes.** The owner is setting up BotBase. The bot's documentation URL is
+  <https://github.com/First-Helios/First-Helios/blob/main/docs/bot.md> (#260), not a page on
+  firsthelios.com.
+- **Q2, the key directory:** a small route in the Pi's API container
+  (`apps/api/routes/key_directory.py`), reached through the existing tunnel at
+  <https://firsthelios.com/.well-known/http-message-signatures-directory>. Not a Worker.
+- **Q3, key custody:** a 0600 file on the Pi next to `.env` (`~/First-Helios/web-bot-auth.pem`),
+  mounted read-only into the `api` and `worker` containers. It is never committed, printed,
+  logged, copied off the Pi or put in a Cloudflare secret. This replaces the proposal's "backed up
+  with the deploy backups": the key isn't backed up. A lost key is replaced by a new one, and
+  the directory then serves the new key.
+- **Q4:** `cryptography` (Ed25519) is a new runtime dependency.
+- **robots.txt policy unchanged:** a readable `Disallow` stops us, and a missing robots.txt
+  means allowed.
+- **Q5 and Q6** stay with the owner. The bot page's contact is GitHub issues. The category is
+  chosen in the BotBase form, never an AI category.
+
+**Stage order.** The proposal put the build after Cloudflare's acceptance. Registration needs a
+live key directory, so the key and the directory come first. The crawl stays unsigned until
+Cloudflare approves.
+
+**What was built:**
+- `packages/helios_core/web_bot_auth.py` signs, following Cloudflare's page (re-read 2026-12-07,
+  dated 2026-10-08):
+  - `Signature-Agent: "https://firsthelios.com"` is an sf-string. Cloudflare rejects the
+    dictionary form that the newer drafts (architecture -04 onward) use.
+  - `Signature-Input: sig1=("@authority" "signature-agent");alg="ed25519";keyid=<thumbprint>;nonce=<64 random bytes, base64url>;tag="web-bot-auth";created=…;expires=created+60`.
+  - `keyid` is the RFC 7638 JWK thumbprint (the RFC 8037 A.3 vector is a test).
+  - The directory response is signed with `("@authority";req)`, tag
+    `http-message-signatures-directory`, valid 300 s. It carries `Cache-Control: max-age=60`, so a
+    cached copy never holds an expired signature.
+- **`SiteFetcher`** signs every static request it sends after the pacing wait: robots.txt, pages
+  and each redirect hop, each for its own `@authority`. This is behind `--signed-identity` on
+  `apps.discovery.resolve_urls` and `apps.menu_pipeline.run`.
+- **Unchanged:** the User-Agent string (its `+URL` stays the GitHub one for now), robots.txt, 1
+  request/s per host, the size cap, redirects and "never solve a challenge". **Renders stay
+  unsigned.**
+- **Infra:**
+  - `infra/docker-compose.pi.yml` mounts the key read-only at `/run/secrets/web-bot-auth.pem` and
+    sets `WEB_BOT_AUTH_KEY_FILE`. Compose refuses to start `api` or `worker` while the file is
+    missing (`create_host_path: false`).
+  - `infra/nginx/firsthelios.conf` proxies the directory path to the API.
+  - `.gitignore`, `.dockerignore` and the deploy runbook's rsync, tar and diff exclude
+    `web-bot-auth.pem`.
+  - The file is owned by uid 999, the image's `helios` user, because the containers run as that
+    user.
+- **Pre-merge check:** one signed GET to `https://crawltest.com/cdn-cgi/web-bot-auth` from the
+  laptop, with a throwaway key that was never saved, answered `401` "unknown public key or
+  unknown verified bot ID for keyid": the format was read and only the key is unknown. An
+  unsigned GET answered `400`.
 
 ## References
 
