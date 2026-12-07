@@ -37,7 +37,11 @@ from packages.helios_core.identity.models import (
     SubjectCurrentness,
     SubjectLineage,
 )
-from packages.helios_core.identity.normalize import name_fingerprint, within_radius_m
+from packages.helios_core.identity.normalize import (
+    GENERIC_NAME_WORDS,
+    name_fingerprint,
+    within_radius_m,
+)
 from packages.helios_core.provenance.contracts import canonicalize_source_url
 from packages.helios_core.provenance.models import (
     Capture,
@@ -61,40 +65,6 @@ RELOCATION_RADIUS_M = 50.0
 # (ADR-0012 Amendment 2) A point that moves less than this, with the same house number and
 # ZIP, is the source refining its coordinates, not the venue moving.
 SAME_ADDRESS_RADIUS_M = 500.0
-# Words that don't tell one business from another, for the rebrand rule (Amendment 2).
-GENERIC_NAME_WORDS = frozenset(
-    [
-        "a",
-        "an",
-        "and",
-        "at",
-        "of",
-        "the",
-        "co",
-        "company",
-        "corp",
-        "corporation",
-        "inc",
-        "llc",
-        "lp",
-        "ltd",
-        "austin",
-        "texas",
-        "tx",
-        "bar",
-        "bakery",
-        "bistro",
-        "cafe",
-        "coffee",
-        "food",
-        "foods",
-        "grill",
-        "house",
-        "kitchen",
-        "restaurant",
-        "shop",
-    ]
-)
 _HOUSE_NUMBER = re.compile(r"^\s*(\d+)\b")
 _ZIP_PLUS4 = re.compile(r"\b(\d{5})-\d{4}\b")
 _ISO_US_REGION = re.compile(r"\bus-([a-z]{2})\b")

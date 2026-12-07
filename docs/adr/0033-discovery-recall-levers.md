@@ -295,3 +295,8 @@ The probe found 25 menus with prices that today's crawl misses:
     1 in 70 non-chain sites (record §3c).
 - **Q10: fold items 1–3 and Q9 into the D2 and D3 build PRs** (as recommended). The order stays
   ADR-0030 Amendment 3 → D2 (with item 1 and Q9) → D1 → D3 (with items 2–3).
+
+**Note (2026-12-06, P8-50).** ADR-0010 Amendment 5 (a moved website) was built before D3, with
+the owner's leave. It built item 2's matcher to the Q8 rule (`name_on_page` in
+`apps/discovery/menu_url.py`) and Q4's sibling rule (`same_domain`) for its own guard; D3.1 and
+D3.2 reuse both rather than adding another.

@@ -44,6 +44,13 @@ on its host (``website_fallbacks``). ``--venues FILE`` limits a run to the liste
 (only with ``--venues``; ADR-0010 Amendment 7) crawls the listed venues' websites whatever
 the age of their last failure, e.g. once after a rule change; dead domains stay skipped.
 
+A website whose homepage redirects to another host has moved (ADR-0010 Amendment 5): the
+new host is crawled as the website for the attempt, and a page found there is kept only
+when it, or the new homepage, shows the venue's street address or name (or the new host is
+a sibling subdomain, ADR-0033 Q4), then passes ``place-v3``. Each such page is written to
+stderr as one ``moved_page {...}`` JSON line, kept or dropped; the report counts
+``moved_pages_kept_*`` and ``moved_pages_dropped``.
+
 ``--workers N`` (ADR-0034; the Pi uses 4) works N venues at once in threads of this
 process (:mod:`apps.discovery.url_workers`), still at most one request per interval per
 host whichever worker sends it. The run holds the lifecycle-writer lock throughout and
@@ -56,6 +63,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import signal
 import sys
@@ -71,6 +79,7 @@ from sqlalchemy import select
 from apps.discovery.place_check import load_place_area
 from apps.discovery.registry import load_registry
 from apps.discovery.url_pipeline import (
+    MOVED_LOG,
     UrlDiscoveryReport,
     resolve_urls,
     robots_unavailable_hosts,
@@ -311,8 +320,18 @@ def _main_parallel(
         raise SystemExit(128 + received[0])
 
 
+def _log_moved_pages() -> None:
+    """Write each moved website's page line to stderr (ADR-0010 Amendment 5)."""
+    handler = logging.StreamHandler(sys.stderr)
+    handler.setFormatter(logging.Formatter("moved_page %(message)s"))
+    MOVED_LOG.addHandler(handler)
+    MOVED_LOG.setLevel(logging.INFO)
+    MOVED_LOG.propagate = False
+
+
 def main() -> None:
     args = _parse_args()
+    _log_moved_pages()
     registry = load_registry(args.config or _DEFAULT_CONFIG, missing_ok=args.config is None)
     try:
         page_check = load_verifier(model_root=args.model_root)

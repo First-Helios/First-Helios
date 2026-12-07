@@ -1314,3 +1314,115 @@ def test_a_saved_menu_page_that_now_lands_on_the_homepage_fails(tmp_path: Path) 
             "https://k.com/", "https://k.com/menu", not_before=floor_at
         )  # ... but a saved /menu that lands on it does not
     assert not isinstance(recheck, MenuUrlDiscovery) and recheck.reason_code == "no_menu_found"
+
+
+# -- a website that moved to another host (ADR-0010 Amendment 5) ------------------------
+
+_NEW_HOME = '<title>Casa Nueva</title><a href="/our-menu">Menu</a>'
+
+
+def _moved_routes(**extra: Route) -> dict[str, Route]:
+    routes: dict[str, Route] = {
+        "https://old.com/": (301, "https://www.new.com/", _HTML),
+        "https://www.new.com/": (200, _NEW_HOME, _HTML),
+        "https://www.new.com/our-menu": (200, _MENU_PAGE, _HTML),
+    }
+    routes.update(extra)
+    return routes
+
+
+def test_a_moved_website_is_crawled_at_its_new_host(tmp_path: Path) -> None:
+    calls: list[str] = []
+    with _fetcher(tmp_path, _moved_routes(), calls=calls) as fetcher:
+        found = fetcher.discover_menu_attempt("https://old.com/")
+        assert fetcher.fetch("https://old.com/") is None, "the website keeps its same-site verdict"
+    assert isinstance(found, tuple)
+    (page,) = found
+    assert isinstance(page, MenuUrlDiscovery)
+    assert page.menu_url == "https://www.new.com/our-menu"
+    assert page.moved_to == "https://www.new.com/"
+    assert page.site_html == _NEW_HOME, "the new homepage travels with the page for the guard"
+    assert "https://www.new.com/robots.txt" in calls, "the new host's own robots.txt is read"
+
+
+def test_a_moved_website_obeys_the_new_hosts_robots(tmp_path: Path) -> None:
+    calls: list[str] = []
+    robots = (200, "User-agent: *\nDisallow: /our-menu", _TEXT)
+    routes = _moved_routes(**{"https://www.new.com/robots.txt": robots})
+    with _fetcher(tmp_path, routes, calls=calls) as fetcher:
+        found = fetcher.discover_menu_attempt("https://old.com/")
+    assert isinstance(found, CaptureFailure)
+    assert (found.outcome, found.reason_code) == ("skipped", "redirect_refused")
+    assert "https://www.new.com/our-menu" not in calls
+
+
+def test_a_moved_homepage_hop_robots_disallows_is_not_requested(tmp_path: Path) -> None:
+    calls: list[str] = []
+    routes: dict[str, Route] = {
+        "https://old.com/": (301, "https://hop.net/go", _HTML),
+        "https://hop.net/robots.txt": (200, "User-agent: *\nDisallow: /go", _TEXT),
+        "https://hop.net/go": (301, "https://www.new.com/", _HTML),
+        "https://www.new.com/": (200, _NEW_HOME, _HTML),
+    }
+    with _fetcher(tmp_path, routes, calls=calls) as fetcher:
+        found = fetcher.discover_menu_attempt("https://old.com/")
+    assert isinstance(found, CaptureFailure) and found.reason_code == "redirect_refused"
+    assert "https://hop.net/go" not in calls
+    assert not any(call.startswith("https://www.new.com") for call in calls)
+
+
+def test_a_moved_homepage_chain_is_capped_at_five_hops(tmp_path: Path) -> None:
+    calls: list[str] = []
+    routes: dict[str, Route] = {"https://old.com/": (301, "https://h0.net/", _HTML)}
+    routes.update({f"https://h{i}.net/": (301, f"https://h{i + 1}.net/", _HTML) for i in range(9)})
+    routes["https://h9.net/"] = (200, _MENU_PAGE, _HTML)
+    with _fetcher(tmp_path, routes, calls=calls) as fetcher:
+        found = fetcher.discover_menu_attempt("https://old.com/")
+    assert isinstance(found, CaptureFailure) and found.reason_code == "redirect_refused"
+    assert "https://h5.net/" not in calls, "old.com plus five hops, no more"
+
+
+def test_a_moved_homepage_never_reaches_a_private_address(tmp_path: Path) -> None:
+    calls: list[str] = []
+
+    def resolve(host: str) -> Iterable[str]:
+        return ["192.168.1.191"] if host == "www.new.com" else [_PUBLIC_IP]
+
+    with _fetcher(tmp_path, _moved_routes(), calls=calls, resolve=resolve) as fetcher:
+        found = fetcher.discover_menu_attempt("https://old.com/")
+    assert isinstance(found, CaptureFailure) and found.reason_code == "redirect_refused"
+    assert not any("new.com" in call for call in calls)
+
+
+def test_a_moved_website_with_no_menu_keeps_redirect_refused(tmp_path: Path) -> None:
+    routes: dict[str, Route] = {
+        "https://old.com/": (302, "https://parked.example/", _HTML),
+        "https://parked.example/": (200, "<title>This domain is for sale</title>", _HTML),
+    }
+    with _fetcher(tmp_path, routes) as fetcher:
+        found = fetcher.discover_menu_attempt("https://old.com/")
+    assert isinstance(found, CaptureFailure)
+    assert (found.outcome, found.reason_code) == ("skipped", "redirect_refused")
+
+
+def test_a_same_site_redirect_is_not_a_move(tmp_path: Path) -> None:
+    routes: dict[str, Route] = {
+        "http://k.com/": (301, "https://www.k.com/", _HTML),
+        "https://www.k.com/": (200, '<a href="/our-menu">Menu</a>', _HTML),
+        "https://www.k.com/our-menu": (200, _MENU_PAGE, _HTML),
+    }
+    with _fetcher(tmp_path, routes) as fetcher:
+        found = fetcher.discover_menu_attempt("http://k.com/")
+    assert isinstance(found, tuple)
+    (page,) = found
+    assert isinstance(page, MenuUrlDiscovery) and page.moved_to is None
+
+
+def test_a_moved_websites_page_is_rechecked_at_the_new_host(tmp_path: Path) -> None:
+    floor_at = datetime(2020, 1, 1, tzinfo=UTC)
+    with _fetcher(tmp_path, _moved_routes()) as fetcher:
+        result = fetcher.verify_menu_attempt(
+            "https://www.new.com/", "https://www.new.com/our-menu", not_before=floor_at
+        )
+    assert isinstance(result, MenuUrlDiscovery)
+    assert result.site_html == _NEW_HOME

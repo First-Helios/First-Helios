@@ -36,6 +36,41 @@ _UNSPLITTABLE = str.maketrans(
     }
 )
 
+# Words that don't tell one business from another: the rebrand rule (ADR-0012 Amendment 2)
+# and the venue-name guard (ADR-0033 Amendment 1 item 2) drop them from a name.
+GENERIC_NAME_WORDS = frozenset(
+    [
+        "a",
+        "an",
+        "and",
+        "at",
+        "of",
+        "the",
+        "co",
+        "company",
+        "corp",
+        "corporation",
+        "inc",
+        "llc",
+        "lp",
+        "ltd",
+        "austin",
+        "texas",
+        "tx",
+        "bar",
+        "bakery",
+        "bistro",
+        "cafe",
+        "coffee",
+        "food",
+        "foods",
+        "grill",
+        "house",
+        "kitchen",
+        "restaurant",
+        "shop",
+    ]
+)
 # Mean Earth radius (metres), the standard value for haversine distance.
 _EARTH_RADIUS_M = 6_371_008.8
 
