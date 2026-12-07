@@ -2,7 +2,7 @@
 
 **Status:** Proposed by the agent (session P8-51, 2026-12-07). **Q1–Q4 accepted by the owner on
 2026-12-07, by commissioning the Stage 1 build; they may be overturned before merge.** Stage 1 is
-**built behind `--signed-identity`, off by default** (session P8-52, see "Owner decisions and the
+**built behind `--signed-identity`, off by default** (session P8-52, #261; see "Owner decisions and the
 Stage 1 build" below). Nothing is registered at Cloudflare yet, and nothing crawls with the flag
 on until Cloudflare approves the bot (Stage 2, a separate session).
 **Date:** 2026-12-07
@@ -208,7 +208,7 @@ DataDome and Vercel programmes would each need their own ADR.
 - **Q6. Category.** "Data Collection" or "Aggregator", whichever BotBase lists, never an AI
   category.
 
-## Owner decisions and the Stage 1 build (2026-12-07, P8-52)
+## Owner decisions and the Stage 1 build (2026-12-07, P8-52, #261)
 
 Accepted by the owner by commissioning this build; they may be overturned before merge.
 
