@@ -17,7 +17,7 @@ CLIs in `apps/menu_pipeline/`, and the host glue lives here.
 | `replay-sync.sh` | `var/replay/` between the hosts |
 | `mark-master.sh` | Writes `var/pipeline-host/MASTER` |
 | `swap.sh` | The swap into public: `helios_next`, then the rename, the checks, and an automatic rollback |
-| `recover.sh` | A night's backup dumps into a host with no public database (drill B, a lost Pi; ADR-0031 Q8; runbook in [`../backup/`](../backup/README.md)) |
+| `recover.sh` | A night's backup dumps into a host with no public database (drill B, a lost Pi; ADR-0031 Q8; runbook in [`../backup/`](../backup/README.md)). Refuses unless `helios` and `helios_work` are each provably absent or empty; a failed check stops it before any change (ADR-0030 Amendment 4) |
 | `mirror-laptop.sh` | `helios_laptop` restored from the swapped dump |
 | `laptop-llama.sh` | The laptop GPU's `llama-server` (P8-23's image and flags) |
 | `helios-pipeline-loop.service`, `loop.env.example` | The loop under systemd on the Pi (never enabled at boot) |
