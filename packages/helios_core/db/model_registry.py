@@ -23,6 +23,7 @@ from packages.helios_core.gold.models import (
     PriceIndex,
     PriceIndexPlacement,
     VenueCategory,
+    VenueInspection,
 )
 from packages.helios_core.identity.models import (
     Adjudication,
@@ -58,6 +59,7 @@ __all__ = [
     "Capture",
     "CurrentMenu",
     "VenueCategory",
+    "VenueInspection",
     "CurrentResolution",
     "Currency",
     "EvidenceLink",

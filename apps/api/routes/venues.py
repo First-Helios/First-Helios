@@ -5,7 +5,8 @@ operating at one Place. Only current (non-retired) Establishments are served;
 closed/expired venues and venues with non-current parents are hidden (ADR-0012).
 Reads Identity models directly (``apps`` is the composition root, ADR-0004); it
 never mutates them. A venue's menu is read from ``gold.current_menu`` through
-:mod:`packages.helios_core.gold.menu_read` (ADR-0008 §9).
+:mod:`packages.helios_core.gold.menu_read` (ADR-0008 §9), and its inspection
+scores from ``gold.venue_inspection`` (ADR-0036).
 
 The list's filters (ADR-0018 §A) are each one index-backed predicate:
 ``has_menu`` a semi-join on ``ix_gold_current_menu_scope``, ``organization``
@@ -36,16 +37,20 @@ from apps.api.errors import ApiError, NotFoundError
 from apps.api.item_ids import ItemId, encode_item_id
 from apps.api.pagination import BIGINT_MAX, DEFAULT_LIMIT, MAX_LIMIT, decode_cursor, encode_cursor
 from apps.api.schemas import (
+    INSPECTION_SOURCE,
+    INSPECTION_SOURCE_URL,
     AreaKind,
     CategoryFacetResponse,
     CategoryFacetsResponse,
     ErrorResponse,
+    InspectionPointResponse,
     MenuItemResponse,
     MenuOptionResponse,
     MenuPriceResponse,
     MenuResponse,
     MenuSectionResponse,
     VenueCategoryResponse,
+    VenueInspectionResponse,
     VenueList,
     VenueMenuResponse,
     VenueResponse,
@@ -55,6 +60,7 @@ from packages.helios_core.gold.categories import (
     venue_categories,
     venue_category_facets,
 )
+from packages.helios_core.gold.inspections import VenueInspections, venue_inspections
 from packages.helios_core.gold.menu_read import (
     CurrentMenuRow,
     MenuFamily,
@@ -78,7 +84,14 @@ if TYPE_CHECKING:
     from sqlalchemy import ColumnElement, Select
     from sqlalchemy.orm.util import AliasedClass
 
-    from apps.api.schemas import Channel, Course, MenuScope, PriceState, SourceKind
+    from apps.api.schemas import (
+        Channel,
+        Course,
+        InspectionKind,
+        MenuScope,
+        PriceState,
+        SourceKind,
+    )
     from packages.helios_core.gold.price_index import Boundary
 
 router = APIRouter(prefix="/venues", tags=["venues"], route_class=ValidatedRoute)
@@ -117,16 +130,38 @@ def _to_venue(
     )
 
 
+def _inspection(found: VenueInspections) -> VenueInspectionResponse:
+    latest = found.inspections[0]
+    return VenueInspectionResponse(
+        score=latest.score,
+        inspected_on=latest.inspected_on,
+        kind=cast("InspectionKind", latest.kind),
+        history=[
+            InspectionPointResponse(
+                inspected_on=i.inspected_on, score=i.score, kind=cast("InspectionKind", i.kind)
+            )
+            for i in found.inspections
+        ],
+        as_of=found.observed_at,
+        source=INSPECTION_SOURCE,
+        source_url=INSPECTION_SOURCE_URL,
+    )
+
+
 def _venue_responses(
     session: Session, rows: Sequence[tuple[Establishment, Organization, Place]]
 ) -> list[VenueResponse]:
-    labels = venue_categories(session, [row[0].subject_id for row in rows])
+    ids = [row[0].subject_id for row in rows]
+    labels = venue_categories(session, ids)
+    inspections = venue_inspections(session, ids)
     result = []
     for establishment, organization, place in rows:
         venue = _to_venue(establishment, organization, place)
         venue.categories = [
             VenueCategoryResponse(**asdict(label)) for label in labels.get(venue.id, [])
         ]
+        if venue.id in inspections:
+            venue.inspection = _inspection(inspections[venue.id])
         result.append(venue)
     return result
 

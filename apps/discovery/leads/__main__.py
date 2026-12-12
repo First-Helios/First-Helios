@@ -17,8 +17,16 @@ ADR-0032 Amendment 1, catalog venues' secondary websites::
     python -m apps.discovery.leads assign-catalog --staged <dir>/staged --matches matches.csv
 
 ``match-catalog`` only reads the database (current Establishments) and writes the
-CSV. ``assign-catalog`` is the one command that writes to the database: it persists
-and assigns the CSV's ``assign`` rows (see ``apps.discovery.leads.catalog``).
+CSV. ``assign-catalog`` writes to the database: it persists and assigns the CSV's
+``assign`` rows (see ``apps.discovery.leads.catalog``).
+
+ADR-0036, Austin Public Health inspections for catalog venues::
+
+    python -m apps.discovery.leads match-inspections --inspections <csv> --matches m.csv
+    python -m apps.discovery.leads assign-inspections --inspections <csv> --matches m.csv
+
+The same split: ``match-inspections`` reads, ``assign-inspections`` writes. Then run
+``python -m apps.gold.refresh`` to serve the scores.
 """
 
 from __future__ import annotations
@@ -33,7 +41,12 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from apps.discovery.leads.bronze import write_bronze_staging
-from apps.discovery.leads.catalog import assign_catalog, run_match_catalog
+from apps.discovery.leads.catalog import (
+    assign_catalog,
+    assign_inspections,
+    run_match_catalog,
+    run_match_inspections,
+)
 from apps.discovery.leads.review import CohortParams, build_review
 from apps.discovery.leads.stage import (
     MANIFEST,
@@ -60,6 +73,8 @@ def _parse_args() -> argparse.Namespace:
             "fsq-status",
             "match-catalog",
             "assign-catalog",
+            "match-inspections",
+            "assign-inspections",
         ),
     )
     parser.add_argument("--work", type=Path, default=Path("var/discovery-leads/20261202"))
@@ -75,6 +90,12 @@ def _parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--matches", type=Path, default=None, help="catalog match CSV (default: <work>/...)"
+    )
+    parser.add_argument(
+        "--inspections",
+        type=Path,
+        default=None,
+        help="APH inspection CSV export (default: the --data drop's file)",
     )
     return parser.parse_args()
 
@@ -92,6 +113,9 @@ def main() -> None:
     )
     if args.command in {"match-catalog", "assign-catalog"}:
         _catalog(args)
+        return
+    if args.command in {"match-inspections", "assign-inspections"}:
+        _inspections(args, args.inspections or inputs.inspections)
         return
     if args.command == "fsq-status":
         status = fsq_status(inputs.fsq_release, inputs.fsq_expected_place_files)
@@ -138,6 +162,32 @@ def _catalog(args: argparse.Namespace) -> None:
                 rows,
                 staged=staged,
                 manifest=manifest,
+                decided_at=datetime.now(UTC),
+                on_batch=session.commit,
+            )
+            session.commit()
+    finally:
+        engine.dispose()
+    print(json.dumps(counts, indent=2))
+
+
+def _inspections(args: argparse.Namespace, inspections: Path) -> None:
+    matches = args.matches or args.work / "inspection_matches.csv"
+    database_url = args.database_url or database_url_from_env()
+    if database_url is None:
+        raise SystemExit("pass --database-url or set DATABASE_URL")
+    if args.command == "match-inspections":
+        print(json.dumps(run_match_inspections(database_url, inspections, matches), indent=2))
+        return
+    with matches.open(newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    engine = create_engine(database_url)
+    try:
+        with Session(engine) as session:
+            counts = assign_inspections(
+                session,
+                rows,
+                inspections_csv=inspections,
                 decided_at=datetime.now(UTC),
                 on_batch=session.commit,
             )
