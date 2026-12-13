@@ -5,7 +5,9 @@
 [Amendment 2](#amendment-2-2026-11-24-slice-1b-checked-against-the-real-data)
 (decided under the owner's delegation, P8-30) and
 [Amendment 3](#amendment-3-2026-11-24-slice-1s-result-and-the-plan-for-slices-23)
-(slice 1's result; slices 2–3 accepted). The open
+(slice 1's result; slices 2–3 accepted) and
+[Amendment 4](#amendment-4-2026-12-12-the-monthly-loop-labels-sections-before-its-gold-refresh-review-r5)
+(the loop labels before Gold; accepted under the owner's delegation). The open
 questions were answered in session G-2 before the text was written
 ([Owner decisions](#owner-decisions-session-g-2-2026-09-30)).
 **Date:** 2026-09-30
@@ -744,3 +746,29 @@ Each item below names the text it amends.
   labeller, Gold `course`/`course_labeller` columns, the `course` category) are not:
   `CATEGORY_KINDS` is still `("all",)` in `packages/helios_core/gold/models.py` and no
   migration adds them.
+
+## Amendment 4 (2026-12-12): the monthly loop labels sections before its Gold refresh (review R5)
+
+**Status:** Accepted 2026-12-12 **under the owner's delegation (owner may overturn before
+merge)**. Built in the PR that adds this amendment. This is the "ADR-0030 note" Amendment 3
+item 4 asked for when the step is built. It lives here so it doesn't collide with ADR-0030
+amendments still in review.
+
+- **The gap** ([review R5](../reviews/2026-12-12-repository-review.md#p1--candidate-quality-and-operations)):
+  the loop's end steps were rescore → Gold → gate. The labeller is owner-run, so a run's new
+  sections had no row at the pin when Gold was built, and their prices were published with no
+  course. A parser replay that replaces labelled sections does the same.
+- **Decision:** the loop's wrap is now rescore → `label_courses --commit` → `label_courses
+  --check` → Gold → gate.
+  - `--commit` is insert-only at the pinned version. Abstentions are rows with course NULL,
+    so they count as labelled and the run's counts report them separately (`abstained`).
+  - `--check` is a second dry pass that exits 1 if any current section still lacks a row. Gold
+    and the gate are then skipped, and the run ends with `failed_step=courses-check`.
+  - Either step failing leaves the master's Gold unrefreshed, so no swap can follow.
+- *Alternative:* hold the run until the owner runs the labeller. The review's own suggestion
+  was "with approval, insert". Rejected under the owner's standing preference for automation
+  over manual steps: the pinned lexicon is deterministic, insert-only and already reviewed
+  through its pin, so approving each run adds a manual step without adding a check.
+- **Not done here:** the review's second R5 point, that typical sorting
+  (`price_index_read.py`) groups unlabelled prices with food. Changing what an unlabelled
+  price counts as needs a design decision on the index, so it stays an owner question.

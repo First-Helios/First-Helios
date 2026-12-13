@@ -19,6 +19,7 @@ from apps.menu_pipeline.batch_loop import (
     FETCH,
     GATE,
     GOLD,
+    LABEL_COURSES,
     PAUSE_AT,
     REPORT,
     RESCORE,
@@ -37,8 +38,15 @@ from apps.menu_pipeline.batch_loop import (
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-END_MODULES = (RESCORE, GOLD, GATE, SPOT_CHECK, REPORT)
-WRAPPED = [RESCORE, GOLD, GATE, SPOT_CHECK, REPORT]  # a normal end, in order
+END_MODULES = (RESCORE, LABEL_COURSES, GOLD, GATE, SPOT_CHECK, REPORT)
+COURSES_CHECK = f"{LABEL_COURSES} --check"  # the labeller's second pass (review R5)
+# a normal end, in order
+WRAPPED = [RESCORE, LABEL_COURSES, COURSES_CHECK, GOLD, GATE, SPOT_CHECK, REPORT]
+
+
+def _end_module(command: Sequence[str]) -> str | None:
+    module = next((m for m in END_MODULES if m in command), None)
+    return COURSES_CHECK if module == LABEL_COURSES and "--check" in command else module
 
 
 class FakeHost:
@@ -65,13 +73,13 @@ class FakeHost:
         self.sleeps: list[float] = []
 
     def end_modules(self) -> list[str]:
-        return [next(m for m in END_MODULES if m in command) for command in self.ends]
+        return [str(_end_module(command)) for command in self.ends]
 
     def run(
         self, command: Sequence[str], out: Path, err: Path, env: Mapping[str, str] | None
     ) -> int:
         err.write_text("")
-        module = next((m for m in END_MODULES if m in command), None)
+        module = _end_module(command)
         if module is not None:
             self.ends.append(list(command))
             out.write_text("")
@@ -238,8 +246,10 @@ def test_a_normal_end_wraps_gates_and_waits_for_a_reader(tmp_path: Path) -> None
     assert Loop(_config(tmp_path), fake.host()).run() == 0
 
     assert fake.end_modules() == WRAPPED
-    rescore, gold, gate, spot, report = fake.ends
+    rescore, courses, check, gold, gate, spot, report = fake.ends
     assert rescore[-2:] == ["-m", RESCORE] and gold[-2:] == ["-m", GOLD]
+    assert courses[-3:] == ["-m", LABEL_COURSES, "--commit"]
+    assert check[-3:] == ["-m", LABEL_COURSES, "--check"]
     reports = _run_dir(tmp_path) / "reports" / RUN
     assert gate[gate.index(GATE) + 1 :] == [
         *("--public", "helios", "--master", "helios_work"),
@@ -274,10 +284,27 @@ def test_a_failed_wrap_step_skips_the_gate_and_fails_the_run(tmp_path: Path) -> 
     fake = FakeHost([12], end_status={GOLD: 1})
 
     assert Loop(_config(tmp_path), fake.host()).run() == 1
-    assert fake.end_modules() == [RESCORE, GOLD, SPOT_CHECK, REPORT]
+    assert fake.end_modules() == [RESCORE, LABEL_COURSES, COURSES_CHECK, GOLD, SPOT_CHECK, REPORT]
     assert _arg(fake.ends[-1], "--failed-step") == "gold"
     marker = (_run_dir(tmp_path) / AWAITING).read_text()
     assert "gate_exit=None\nfailed_step=gold" in marker
+
+
+@pytest.mark.parametrize(
+    ("failing", "step"), [(LABEL_COURSES, "courses"), (COURSES_CHECK, "courses-check")]
+)
+def test_sections_left_unlabelled_stop_the_run_before_gold(
+    tmp_path: Path, failing: str, step: str
+) -> None:
+    # review R5: Gold must not be built while current sections lack a label at the pin
+    _master(tmp_path)
+    fake = FakeHost([12], end_status={failing: 1})
+
+    assert Loop(_config(tmp_path), fake.host()).run() == 1
+    assert GOLD not in fake.end_modules() and GATE not in fake.end_modules()
+    assert fake.end_modules()[-2:] == [SPOT_CHECK, REPORT]
+    assert _arg(fake.ends[-1], "--failed-step") == step
+    assert f"gate_exit=None\nfailed_step={step}" in (_run_dir(tmp_path) / AWAITING).read_text()
 
 
 def test_a_gate_error_is_a_failed_step(tmp_path: Path) -> None:
@@ -348,7 +375,7 @@ def test_laptop_end_steps_get_only_the_paths_they_take(tmp_path: Path) -> None:
     model_paths = ["--base-dir", str(data), "--model-root", f"{data}/var/models"]
     assert tail(RESCORE) == model_paths
     assert tail(SPOT_CHECK) == ["--base-dir", str(data)]
-    assert tail(GOLD) == tail(GATE) == tail(REPORT) == []
+    assert tail(GOLD) == tail(GATE) == tail(REPORT) == tail(LABEL_COURSES) == []
     assert parse_args(["--host", "laptop", "--public", "helios_laptop"]).public == "helios_laptop"
 
 
