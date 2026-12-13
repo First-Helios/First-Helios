@@ -472,7 +472,7 @@ class Loop:
             "gate",
             GATE,
             ["--public", self.config.public, "--master", self.config.db]
-            + ["--out", str(out_dir / "gate.json")],
+            + ["--out", str(out_dir / "gate.json"), "--run-id", run_id],
         )
         return (None if gate in GATE_VERDICTS else "gate"), gate
 

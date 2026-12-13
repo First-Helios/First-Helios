@@ -244,6 +244,7 @@ def test_a_normal_end_wraps_gates_and_waits_for_a_reader(tmp_path: Path) -> None
     assert gate[gate.index(GATE) + 1 :] == [
         *("--public", "helios", "--master", "helios_work"),
         *("--out", str(reports / "gate.json")),
+        *("--run-id", RUN),  # swap.sh matches it with AWAITING_SWAP's run (R3)
     ]
     assert (_arg(spot, "--run-id"), _arg(spot, "--out-dir")) == (RUN, str(reports / "spot-check"))
     assert _arg(report, "--end-reason") == "done" and "--failed-step" not in report

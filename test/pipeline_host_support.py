@@ -45,6 +45,12 @@ class FakeHost:
             f"revision = '{OLD_REV}'\ndown_revision = None\n", encoding="utf-8"
         )
         (root / "DEPLOYED_COMMIT").write_text(f"{COMMIT}\n", encoding="utf-8")
+        # swap.sh's host-side gate check: the one stdlib module it runs with python3
+        package = root / "apps" / "menu_pipeline"
+        package.mkdir(parents=True)
+        for name in ("apps/__init__.py", "apps/menu_pipeline/__init__.py"):
+            shutil.copy(REPO / name, root / name)
+        shutil.copy(REPO / "apps" / "menu_pipeline" / "gate_artifact.py", package)
         host = cls(root, tmp_path / "state.json", tmp_path / "calls.jsonl", tmp_path / "bin")
         fake.install(host.bin_dir, host.state_path, host.log_path)
         host.write_state({"dbs": dbs, "api": "up", "faults": []})
@@ -88,5 +94,9 @@ class FakeHost:
             text=True,
             check=False,
             timeout=timeout,
-            env={"PATH": f"{self.bin_dir}:/usr/bin:/bin", "HOME": str(self.root.parent)},
+            env={
+                "PATH": f"{self.bin_dir}:/usr/bin:/bin",
+                "HOME": str(self.root.parent),
+                "PYTHONDONTWRITEBYTECODE": "1",
+            },
         )
