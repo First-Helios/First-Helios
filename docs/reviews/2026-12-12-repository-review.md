@@ -1,5 +1,8 @@
 # First Helios repository review · 12 December 2026
 
+[Read the proposal and follow-up PRs](../rfc/0002-reliable-menu-releases.md) ·
+[See the combined release check](2026-12-12-review-evidence.md#follow-up-integration-check)
+
 **Protect the last good database first.** Two recovery scripts can request a database drop
 after a precondition fails. The release path can also accept a gate report for the wrong
 candidate. Resolve those risks before expanding the monthly run. The most useful product
@@ -17,6 +20,9 @@ inputs on a second, disposable copy. The separate frontend, current Pi and publi
 outside the test environment. The [scope and test matrix](2026-12-12-review-evidence.md#scope-and-reproducibility)
 separates direct observations, simulated failures and proposals. This review adds documentation
 and two diagnostics only. Release decisions and live jobs remain with the owner.
+The seven local edits, including the proposed robots policy discussed in R10, are outside
+this review branch. Findings below describe the audited checkout. The proposal records
+the status of separate follow-up work.
 
 ## Where the product stands
 
@@ -31,10 +37,10 @@ and two diagnostics only. Release decisions and live jobs remain with the owner.
 
 **A passing release check hid a real regression in the replay.** After reinterpreting 2,863
 saved pages, the candidate gained 85 price rows and kept all 693 indexed venues and the $10.95
-median. It lost **all 649 course-specific index rows**. The gate passed. The
-[controlled comparison](2026-12-12-review-evidence.md#full-replay-and-release-gate)
-shows why the monthly loop should check for missing section labels before rebuilding Gold
-and compare both the general and course-specific results before publication.
+median. It lost **all 649 course-specific index rows**. Running the pinned labeller and
+rebuilding Gold restored all 649 and changed the sorting group for 12,776 listings. The
+[release gate passed both candidates](2026-12-12-review-evidence.md#what-the-release-gate-accepted).
+Check for missing section labels before building Gold and reconcile the results afterward.
 
 The [roadmap](../../ROADMAP.md#2-scope--v1-of-v2) sets floors of 300 priced venues and 80%
 recently observed venues. This copy exceeded both under the project's venue metric (98.46%
@@ -96,6 +102,7 @@ successful content check and rollback drill. A reason string cannot establish da
 | R10 | [An older robots cache entry](../../apps/discovery/web_client.py#L490) lost the challenge signal the working-tree policy requires. A mocked 404 produced different decisions with a fresh cache and an old one. | Version or invalidate incompatible robots entries as the edited policy rolls out. Run the same fixtures through HTTP and browser paths. Retain pacing, refusal and opt-out rules. |
 | R11 | [Flattened PDF prices, non-price codes and irrelevant products](2026-12-12-review-evidence.md#other-price-and-scope-errors) passed validation. The replay retained the taco, a $473 wine-bin number and a $294.99 commercial blender. | Keep PDF coordinates, reject explicit inventory codes in the price reader, and screen equipment catalogs in discovery. Test each separately against real bottle prices, legitimate large orders and multi-size menus. |
 | R12 | [Full evidence arrays](../../packages/helios_core/gold/price_index.py#L358) can differ for the same printed amount. Counting just the price span once per venue and source changed 35 venue medians by up to $4. | Show [both weighting results](2026-12-12-review-evidence.md#how-many-times-does-a-printed-price-count) in the review packet. Review translated names and choices, agree on the weighting unit and keep all browsable variants. |
+| R13 | [Duplicate detection across menu pages](2026-12-12-review-evidence.md#when-both-copies-of-a-dish-disappear) let an unusable earlier price hide a valid later one. The trial added 36 priced entries and removed one duplicate. Five venues gained a browsable menu, all for the same shared dish. Indexed venue count held at 693. | Suppress only prices already represented by an eligible earlier page. Recheck unsectioned items, expired offers, JSON-LD precedence, alternate sizes, different lunch and dinner prices, mixed venue and organization pages and platform exclusions. |
 
 See the [pipeline reproductions](2026-12-12-review-evidence.md#pipeline-failure-cases),
 [identity drill](2026-12-12-review-evidence.md#identity-corrections-and-the-visibility-gap),
@@ -215,7 +222,9 @@ repository's runtime code.
   reading candidate coordinates once. Computing just the requested category reduced the
   wide-area aggregate from 607 to 436 ms. Keep precise boundary tests, all-filter counts and
   stable pagination. Check p95 and memory on the Pi at expected concurrency.
-- **Reduce rebuild time.** On 2,288 targets, reusing stream and page inputs reduced price
+- **Reduce rebuild time.** One [full rebuild](2026-12-12-review-evidence.md#where-the-rebuild-spends-time)
+  took almost 19 minutes and 1.31 million SQL calls, mostly in menu selection and writing.
+  On 2,288 targets, reusing stream and page inputs reduced price
   selection and projection from 23.35 to 6.66 seconds. The trial matched 33 checked fields
   for all 99,635 replay rows. Limit reuse to one consistent read view and test ambiguous
   paths, alternate contexts, history and a complete rebuild.
@@ -224,7 +233,7 @@ repository's runtime code.
 
 1. **Before the next replacement**, address R1–R3 and R9 in separate reviewed changes. Require
    a restore, promotion and interrupted-rollback drill on copies before changing the live host.
-2. **Before the next full run**, address R4–R7 and R10. Run R8 and R11–R12 fixtures
+2. **Before the next full run**, address R4–R7 and R10. Run R8 and R11–R13 fixtures
    through the old and candidate versions. Review all changed records, especially any that
    move a venue median, then resolve release blockers. Preserve the owner review point.
 3. **Then expand discovery** using the accepted monthly plan, with the first run targeted

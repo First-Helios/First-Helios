@@ -7,7 +7,7 @@
 [Weighting](#how-many-times-does-a-printed-price-count) · [Pipeline faults](#pipeline-failure-cases) ·
 [Discovery](#discovery-and-category-checks) · [Identity](#identity-corrections-and-the-visibility-gap) ·
 [Search and history](#search-and-history-experiments) · [HTTP and performance](#http-checks-and-performance) ·
-[Full replay](#full-replay-and-release-gate)
+[Full replay](#full-replay-and-release-gate) · [Follow-up integration](#follow-up-integration-check)
 
 ## Scope and reproducibility
 
@@ -43,6 +43,8 @@ live service.
   PostgreSQL 16.4, PostGIS 3.4. 2,422 passed in 719 seconds, 88.94% statement coverage against
   the 88% CI floor. The one warning was Starlette's TestClient deprecation for httpx.
   `uv run alembic upgrade head` and `uv run alembic check` passed. No model drift detected.
+  I repeated strict CI with the new Python diagnostic included. All 2,422 tests passed in
+  747 seconds with the same coverage and warning. The migration check passed again.
 - Coverage by counted statements was 98.0% API, 97.4% core, 96.6% parsing, 84.7% discovery
   and 79.1% menu pipeline. The fetch CLI and coverage replay entry point were at 0%, extract CLI
   at 33% and leads CLI at 0%. Library tests do cover underlying behavior. The coverage report
@@ -351,6 +353,46 @@ of current price-bearing LLM pages shared method, text hash and exact file, cove
 IDs. None had different price counts or amount multisets within a group. The scripted mismatch
 warrants a regression test. Its historical frequency is unknown.
 
+### When both copies of a dish disappear
+
+[ADR-0022](../adr/0022-several-menu-pages-per-venue.md#L151) permits skipping a later dish
+at the same prices when an earlier page has already supplied it. The
+[earlier price set](../../packages/helios_core/domains/menu/enumeration.py#L152) includes
+observations that lack a stable target path. The [later page](../../packages/helios_core/domains/menu/enumeration.py#L284)
+can then skip a price even though the first page could never supply it.
+
+1. With [the catalog fixture](../../test/test_gold_catalog.py#L1021), I saved an $11 burger on
+   a primary page with `native=False` and the same burger plus a $6 soup on `|/lunch`.
+   The first page supplied nothing and lunch supplied only soup. A third copy of the burger
+   on a platform page was retained, as intended.
+2. In the reference, record `21437` (page `34268`) has Double Smash Burger for $15 and
+   Fries for $3.50 under Unsectioned. Both lack stable keys. Record `27825` (page `34269`)
+   has both prices with keys under Burgers and Sides at venue 3138. Neither copy of either
+   item reached Gold. The unkeyed $12 spinach on `21182` illustrates the opposite effect.
+   It makes an earlier $13 lunch price set look different from a later $13 set on `27561`.
+3. In a separate process I required a canonical path when assembling each family's duplicate
+   comparison set. I checked the 1,592 own-site records in 685 groups with multiple keys.
+   The unmodified enumerator exactly matched all 45,358 stored requests in scope in each
+   database. On **both** databases the trial added 36 priced targets from 17 records in 16
+   groups and removed the repeated $13 spinach. I selected each changed target separately.
+   Some additions were extras such as bacon. A group gaining its first own-site price can
+   already have a platform menu.
+
+I tested the effect in a rolled-back transaction on the labelled replay. I reselected all
+1,397 requests for the 17 affected subjects, including unaffected families, with the
+[bounded rebuild](../../packages/helios_core/gold/refresh.py#L178), then rebuilt the entire
+price index. The burger and fries appeared under the proper sections. Current menu rows
+rose from 99,635 to 99,670. The API's menu predicate went from 1,233 venues to 1,238,
+with no lost venue. All five gains were the same $13.95 Iron Omelet on shared organization
+menus. Shared-URL exclusions rose from 801 to 806 as intended. Placed prices rose from
+58,476 to 58,501. The indexed venue set stayed at 693 and no stored city or grid median
+changed. The rollback restored the original counts, venue sets and aggregate values.
+
+The trial tests one necessary condition. For a permanent fix, build the duplicate set
+from eligible results, accounting for the effective time and structured-data precedence.
+Keep the shared-location rule and review the recovered entries before treating them as
+independent coverage gains.
+
 ## Discovery and category checks
 
 The [Dec 6 investigation](2026-12-06-p8-49-december-discovery-finish.md#L255) left open
@@ -373,9 +415,24 @@ trucks, southern American restaurants and ramen are already in the current mappi
 resolved Overture IDs to this file. Of 673 venues with a hit, 671 had exactly one hit.
 Applying the current exact mapping to these records yielded 969 category assignments versus
 1,596 stored with mapping v1. 428 venues lost at least one filter in this calculation, 87
-lost all filters and 31 gained at least one. These sets can overlap. This comparison mixes an
-upstream release change and a mapping change. It omits lifecycle and dedupe decisions. Use it
-to prioritize a release comparison report. Actual live counts may differ.
+lost all filters and 31 gained at least one. These sets can overlap.
+
+To separate a mapping change from a source change I held each input fixed in turn.
+
+| Inputs for the same 671 venues | Assignments | Lost any filter vs stored | Lost all filters vs stored |
+| --- | ---: | ---: | ---: |
+| Original data with stored v1 mapping | 1,596 | 0 | 0 |
+| Local November slice with v1 mapping | 942 | 435 | 109 |
+| Same November slice with v2 mapping | 969 | 428 | 87 |
+
+On the November slice, v2 restored some coverage at 22 previously unmapped venues in
+the matched group. It added 17 food-truck tags and five each for Southern and restaurant.
+Across all 12,295 source IDs, the three new aliases gave 518 previously unmapped records
+a filter and removed none. I loaded v1 from the parent of `65e55fe`. On the original data
+the full v2 rebuild still had the identical set of 21,467 venue, group and key assignments
+across 9,723 venues. The main loss in the scenario came from the source input. This exercise
+omits release-specific lifecycle and deduplication decisions. Run the same comparison before
+and after a candidate source import, holding the set of eligible venues fixed as a control.
 
 The [moved-site review](2026-12-07-p8-50-moved-websites.md#L14) on the later Pi master
 reported 18 wrong records among 146, plus seven pointing to stores that now led to 404s.
@@ -624,3 +681,107 @@ of distinct price evidence IDs in each record rose by 25 and 6 respectively. The
 fries entries on record `20939` cited price evidence `529263` for $5.99 with different
 name evidence. Review alternate display names and variants before equating more rows with
 more coverage.
+
+### What the release gate accepted
+
+I ran the [gate CLI](../../apps/menu_pipeline/swap_gate.py#L1) against each completed build.
+These were controlled runs of the component commands. The [monthly wrapper](../../apps/menu_pipeline/batch_loop.py#L465)
+would go from rescore straight to the Gold rebuild. I exercised its orchestration separately
+with stand-ins. The course step remains an owner decision.
+
+| Measurement | Dec 2 reference | Replay without labels | Replay after labelling and rebuilding |
+| --- | ---: | ---: | ---: |
+| Current menu price rows | 99,550 | 99,635 | 99,635 |
+| Rows with a pinned label decision | 99,550 | 0 | 99,635 |
+| Rows with a specific course | 67,819 | 0 | 67,866 |
+| Rows with a recorded abstention | 31,731 | 0 | 31,769 |
+| Menu venues / indexed venues | 1,233 / 693 | 1,233 / 693 | 1,233 / 693 |
+| Placed prices | 58,391 | 58,476 | 58,476 |
+| City median | $10.95 | $10.95 | $10.95 |
+| General index rows | 421 | 421 | 421 |
+| Course index rows | 649 | **0** | 649 |
+| Gate versus reference | Baseline | Pass | Pass |
+
+**Checking for pending work alone is insufficient.** Of all 27,784 new section decisions,
+15,402 named sections backed displayed prices. Between recording the decisions and finishing
+the rebuild, the SQL found zero missing decisions and **99,635** prices whose projection did
+not match the stored decision. After the rebuild those mismatches fell to zero. Compare
+`missing_pin`, `prices_missing_pin` and `projection_errors` in the [SQL](sql/2026-12-12-price-audit.sql)
+at the [applicable pin](../../config/course_pin.json). The query embeds the pin from this
+checkout. Compare the count of eligible sections, abstentions, index groups and placed venues
+with the previous release too. A completely empty slice can have zero mismatches.
+
+**Order changed even with identical prices.** Sorted row digests matched across the two
+candidates for the general index and the current menu, excluding generated IDs and refresh
+timestamps and, for the menu, the two course fields. Using the [typical order](../../packages/helios_core/gold/price_index_read.py#L452)
+over the wide rectangle and the same 1,095-cent pivot, both lists had the same 58,476 unique
+amount and item keys. Without labels all rows fell into the first group. With labels 45,700
+remained there, 4,591 were in drink, 3,512 in alcohol and 4,673 in extras. Drinks at
+drink-led venues can stay in the first group. **12,776 changed group**. The first difference
+was at position 19. The first 20 had 19 keys in common and the first 200 had 189. The public
+course filter is still deferred, so this test matters even before that filter ships.
+
+**Repeat check.** On the rebuilt copy, the archive checker verified 4,418 files, 7,831 capture
+hashes and 193,479 spans. It found the same two image, one bin and twelve PDF review candidates.
+Of 99,635 prices, 98,914 had a recent successful read with the same segmented text. Rerunning
+`extract --no-model` and `rescore` found zero due and 2,863 up to date. Counts remained 37,883
+menu pages, 83,546 section decisions, 1,414,490 price observations and 605,566 Bronze evidence
+records. No withdrawal was requested by either pass.
+
+### Where the rebuild spends time
+
+One instrumented run of the second build took **1,131.61 seconds** on the local worker and
+executed 1,306,327 SQL statements as counted by SQLAlchemy. No production performance estimate
+is implied. Other work ran on the same machine. The stage times below exclude setup and commit.
+
+| Stage | Seconds | SQL calls |
+| --- | ---: | ---: |
+| Enumerate eligible requests | 173.88 | 257,111 |
+| Select, label and write current menu | 952.93 | 1,045,192 |
+| Price index including placement | 2.87 | 4,018 |
+| Venue categories | 1.65 | 5 |
+
+The largest repeated reads included 239,138 version lookups, 223,733 node-path queries and
+223,733 applicability reads. Each price can also require its ancestor names. The
+[read-only prototype](#measured-implementation-options) gives a starting point for reducing
+this work. Retain the existing deterministic order and failure atomicity. Benchmark whole
+builds and compare complete output on the target hardware before estimating a new schedule.
+
+## Follow-up integration check
+
+This is a separate check of two draft changes to the [release process](../rfc/0002-reliable-menu-releases.md).
+The historical measurements above use the original checkout. The review branch excludes
+the seven local edits, so its test count differs from the 2,422 in the original scan.
+
+I previewed [#269 at `9a89fc79`](https://github.com/First-Helios/First-Helios/pull/269)
+with [#272 at `69e017b8`](https://github.com/First-Helios/First-Helios/pull/272)
+using `git merge-tree`. The only content conflict was in `test/test_batch_loop.py`.
+Both sides added a parameterized test at the same position. In a temporary copy I kept
+both functions, each with its own `@pytest.mark.parametrize` decorator. That preserves
+the checks for invalid gate reports and for failed course steps. I ran the following
+suites with strict database tests on an isolated PostGIS test database.
+
+```sh
+python -m pytest -q -ra test/test_batch_loop.py test/test_gate_artifact.py \
+  test/test_menu_section_course.py test/test_run_report.py test/test_swap_gate.py
+```
+
+All **91 tests passed** with one existing deprecation warning. No fix branch was changed.
+
+I also called `swap_gate.verdict` with the [replay totals](#what-the-release-gate-accepted)
+and synthetic, identical sets of 1,233 menu venues. I held the general index at 421 rows,
+the indexed venue count at 693, the median at 1,095 cents and the candidate at 58,476
+placed prices. The reference had 1,070 index rows. Only the last case below simulates
+a new loss. These are verdict function tests, separate from the actual two database builds.
+
+| Candidate | City / fine / wider course rows | Total index rows | Original gate | Proposed gate |
+| --- | ---: | ---: | --- | --- |
+| Labelled replay | 3 / 468 / 178 | 1,070 | Pass | Pass |
+| Replay without labels | 0 / 0 / 0 | 421 | Pass | Stop |
+| Breakfast missing, drink and alcohol retained | 2 / 350 / 129 | 902 | Pass | Pass |
+
+At this revision #269 groups rows by `area_kind` and `category_kind`. All three
+`course` groups still have rows without breakfast. The lost breakfast rows are one
+city row, 118 fine cells and 49 wider cells. Add a fixture covering the loss of one
+`category_key` while its siblings remain populated. Compare the keys within currency
+and area type and handle an intentional pin change explicitly.
