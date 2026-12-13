@@ -48,6 +48,11 @@ position counter a glass/bottle pair: a "k/n" block is a counter when its page p
 "2/n" and "3/n" as blocks of their own (a carousel's "3/7", every k at most n;
 :func:`position_counters`), while a pair repeated as "9/36" or "12/48" still reads.
 
+(v16, ``validator-v16``, review R11) Nor right after a wine list's bin label: "BIN 473",
+"Bin #27" and "Penfolds Bin 389" print an inventory code or a wine's name, which read as $473.
+Such a number doesn't vote in ``bare_page`` either; a marked bottle price ("BIN 473 ... $65")
+reads as before.
+
 (v13, ``validator-v13``, ADR-0029 D5) Nor from a numeric table's row
 printed as one block: a block of at least :data:`TABLE_COLUMNS` number-only tokens that are at
 least two thirds of its tokens ("670 380 42 3.5 0 300 1600 48 2 3 24" and "240 230 26 4.5 0 15
@@ -97,6 +102,8 @@ _DIGIT = re.compile(r"\d")
 _CALORIE_BEFORE = re.compile(
     r"(?<![^\W\d_])(?i:k?cals?|calories|calorie)\.?\s*:?\s*(?:\d{1,4}\s*[-–/]\s*)?$"
 )
+# (v16) a wine list's bin label right before a number: "BIN 473", "Bin #27", "bin no. 12"
+_BIN_BEFORE = re.compile(r"(?<![^\W\d_])(?i:bin)\s*(?:#|no\.?|number)?\s*:?\s*$")
 # (v12) a block that prints one "k/n": a position counter candidate ("3/7")
 _COUNTER = re.compile(r"\s*(\d{1,3})\s*/\s*(\d{1,3})\s*")
 TABLE_COLUMNS = 6  # (v11) cells in a numeric table's row, at least
@@ -186,8 +193,10 @@ def _last_bare(text: str, forms: tuple[re.Pattern[str], ...]) -> re.Match[str] |
 
 
 def _calorie(text: str, match: re.Match[str]) -> bool:
-    """(v12) A calorie marker comes right before this number in its block ("cal 320")."""
-    return bool(_CALORIE_BEFORE.search(text[: match.start()]))
+    """(v12) A calorie marker comes right before this number in its block ("cal 320");
+    (v16) or a wine list's bin label ("BIN 473", "Penfolds Bin 389"): a code, not a price."""
+    before = text[: match.start()]
+    return bool(_CALORIE_BEFORE.search(before) or _BIN_BEFORE.search(before))
 
 
 def bare_page(blocks: list[Block], cells: frozenset[int] | None = None) -> bool:
