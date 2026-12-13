@@ -6,16 +6,19 @@
 # ~/.config/helios-ops/. Never `set -x` here: the environment holds secrets. In order:
 #   1. takes var/pipeline-host/db.lock (lib.sh db_lock), so no swap or recover renames a
 #      database mid-dump (a running pipeline loop is fine: pg_dump reads one snapshot);
-#   2. writes the night's manifest: the commit, and apps.menu_pipeline.backup_manifest's facts
-#      for helios and helios_work. The drills compare a restore with it;
-#   3. streams `pg_dump -Fc -Z0` of helios and helios_work into restic. Uncompressed, so restic
-#      deduplicates unchanged tables from night to night; restic compresses. Through
-#      --stdin-from-command: a pg_dump that fails fails its snapshot;
+#   2-3. for helios, then helios_work: opens a session that exports its snapshot (lib.sh
+#      snapshot_open), reads apps.menu_pipeline.backup_manifest's facts in that snapshot, and
+#      streams `pg_dump -Fc -Z0 --snapshot` of the same snapshot into restic. So the manifest
+#      describes exactly what each dump holds, even while a loop writes the master (review R9).
+#      Uncompressed, so restic deduplicates unchanged tables from night to night; restic
+#      compresses. Through --stdin-from-command: a pg_dump that fails fails its snapshot. The
+#      manifest (the commit and both databases' facts) is written once both dumps are in;
 #   4. backs up var/replay/, var/pipeline-host/ and DEPLOYED_COMMIT;
 #   5. backs up the manifest, last, as /manifest.json: a night with a manifest is complete;
 #   6. forgets by whole night: the 7 daily / 5 weekly / 12 monthly policy picks among the complete
 #      nights (those with a manifest), every snapshot of any other night is forgotten, and it
-#      prunes on Sundays (UTC).
+#      prunes on Sundays (UTC). Nothing is forgotten if a night it would keep lacks a member
+#      (both dumps, the files, the manifest): apps.menu_pipeline.backup_retention --snapshots.
 # Every snapshot of one night has host helios-pi and the tag night-<stamp>, so a drill takes the
 # dumps and the manifest of the same night (fetch-night.sh). With HC_BACKUP_URL (hc.env, D5) it
 # pings /start, then /<exit status> with the log's tail (healthchecks.io: nonzero = failure).
@@ -59,19 +62,26 @@ db_lock 7200
 log "backup $TAG (commit $COMMIT) to $RHOST"
 restic unlock # removes stale locks only (a run killed mid-way)
 
-# 2. The manifest. stdout is the JSON; the compose noise goes to stderr.
-FACTS=$("${DC[@]}" run --rm --no-deps -T api \
-  python -m apps.menu_pipeline.backup_manifest "${DATABASES[@]/#/--db=}")
-printf '{"taken_at": "%s", "commit": "%s", "tag": "%s", "databases": %s}\n' \
-  "$STAMP" "$COMMIT" "$TAG" "$FACTS" >"$STATE/manifest.json"
-log "manifest: $(tr -d '\n ' <"$STATE/manifest.json")"
-
-# 3. The databases, one snapshot each.
+# 2-3. Each database: its facts and its dump from one exported snapshot. stdout of the manifest
+#      CLI is the JSON; the compose noise goes to stderr.
+FACTS=()
 for db in "${DATABASES[@]}"; do
-  log "dump $db"
+  snapshot_open "$db"
+  log "dump $db in snapshot $SNAP_ID"
+  FACTS+=("$("${DC[@]}" run --rm --no-deps -T api \
+    python -m apps.menu_pipeline.backup_manifest --db="$db" --snapshot="$SNAP_ID")")
   step restic backup --host "$RHOST" --tag "$TAG" --stdin-filename "$db.dump" \
-    --stdin-from-command -- "${DC[@]}" exec -T postgres pg_dump -U helios -d "$db" -Fc -Z0
+    --stdin-from-command -- "${DC[@]}" exec -T postgres pg_dump -U helios -d "$db" -Fc -Z0 \
+    --snapshot="$SNAP_ID"
+  snapshot_close
 done
+python3 -c 'import json, sys
+facts = {}
+for text in sys.argv[4:]:
+    facts.update(json.loads(text))
+print(json.dumps({"taken_at": sys.argv[1], "commit": sys.argv[2], "tag": sys.argv[3], "databases": facts}))' \
+  "$STAMP" "$COMMIT" "$TAG" "${FACTS[@]}" >"$STATE/manifest.json"
+log "manifest: $(tr -d '\n ' <"$STATE/manifest.json")"
 
 # 4. The files.
 log "files"
@@ -87,9 +97,10 @@ step restic backup --host "$RHOST" --tag "$TAG" --stdin-filename manifest.json \
 #    the manifests alone (a dry run), apps.menu_pipeline.backup_retention reads off the nights it
 #    keeps, and every snapshot of those nights is kept; the rest, incomplete nights too, goes.
 log "forget"
+restic snapshots --host "$RHOST" --json >"$STATE/snapshots.json"
 KEPT=$(restic forget --host "$RHOST" --path /manifest.json \
   --keep-daily 7 --keep-weekly 5 --keep-monthly 12 --dry-run --json |
-  "${DC[@]}" run --rm --no-deps -T api python -m apps.menu_pipeline.backup_retention)
+  python3 -m apps.menu_pipeline.backup_retention --snapshots "$STATE/snapshots.json")
 mapfile -t KEEP <<<"$KEPT"
 [ "${#KEEP[@]}" -gt 0 ] && [ -n "${KEEP[0]}" ] || die "retention: no complete night to keep"
 printf '%s\n' "${KEEP[@]}" | grep -qxF "$TAG" || die "retention: tonight's $TAG is not kept"

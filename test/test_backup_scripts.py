@@ -84,19 +84,31 @@ def test_the_backup_locks_dumps_safely_and_writes_the_manifest_last() -> None:
     assert files < text.index("--stdin-filename manifest.json"), "a night with a manifest is whole"
 
 
-def test_retention_keeps_or_forgets_whole_nights() -> None:
+@pytest.mark.parametrize("script", ["backup.sh", "laptop-copy.sh"])
+def test_retention_keeps_or_forgets_whole_nights(script: str) -> None:
     # restic's default grouping (host, paths) would apply the policy to each kind of snapshot
     # apart and can keep a night's manifest without its dumps. The policy runs over the
-    # manifests alone, and the forget keeps every snapshot of the nights it picked.
-    text = (BACKUP_DIR / "backup.sh").read_text(encoding="utf-8")
+    # manifests alone, the forget keeps every snapshot of the nights it picked, and nothing is
+    # forgotten while a kept night lacks a member. The laptop's copy too (review R9).
+    text = (BACKUP_DIR / script).read_text(encoding="utf-8")
     dry_run = text.index("--path /manifest.json")
     assert "--dry-run --json" in text[dry_run : dry_run + 200]
-    assert "python -m apps.menu_pipeline.backup_retention" in text
+    assert "python3 -m apps.menu_pipeline.backup_retention --snapshots" in text
     forget = '--group-by host "${KEEP[@]/#/--keep-tag=}"'
     assert forget in text
     assert dry_run < text.index(forget)
-    assert 'grep -qxF "$TAG"' in text, "tonight's night must be among the kept"
     assert text.count("restic forget") == 2, "no forget by host and paths remains"
+    if script == "backup.sh":
+        assert 'grep -qxF "$TAG"' in text, "tonight's night must be among the kept"
+
+
+def test_the_manifest_and_each_dump_read_one_snapshot() -> None:
+    """The manifest's facts describe exactly what the dump holds (review R9)."""
+    text = (BACKUP_DIR / "backup.sh").read_text(encoding="utf-8")
+    loop = text[text.index('snapshot_open "$db"') : text.index("snapshot_close")]
+    assert '--db="$db" --snapshot="$SNAP_ID"' in loop
+    assert '-Fc -Z0 \\\n    --snapshot="$SNAP_ID"' in loop
+    assert text.index("snapshot_close") < text.index('>"$STATE/manifest.json"')
 
 
 def test_the_example_env_holds_no_values() -> None:

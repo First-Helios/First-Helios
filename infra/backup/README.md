@@ -12,7 +12,7 @@ once the Pi is lost.
 | `helios-backup.service`, `.timer` | Runs it daily at 09:00 UTC, as `orangepi`, secrets via `EnvironmentFile=` |
 | `restic.sh` | restic with the secrets loaded (the Pi's shell is fish, which can't source `r2.env`) |
 | `fetch-night.sh` | One night's `helios.dump`, `helios_work.dump` and `manifest.json` out of the repository |
-| `laptop-copy.sh` | The laptop's monthly `restic copy` into its own repository (Q5b) |
+| `laptop-copy.sh` | The laptop's monthly `restic copy` into its own repository (Q5b), kept by whole night like the Pi's; forgets nothing while a kept night lacks a member |
 | `install-restic.sh` | restic 0.19.1, pinned by version and sha256 (arm64 and amd64) |
 | `bootstrap.sh` | A freshly flashed Orange Pi OS to a host that can restore and serve (drill B) |
 | `r2.env.example` | The names in `r2.env`, no values |
@@ -31,7 +31,14 @@ such night). `restic.sh snapshots --host helios-pi` lists them. Retention keeps 
 nights: the 7 daily / 5 weekly / 12 monthly policy runs over the manifests alone, every snapshot of
 the nights it picks is kept, and every other snapshot goes, a night that failed before its manifest
 included (`apps.menu_pipeline.backup_retention`). restic's default grouping by paths could keep a
-night's manifest while forgetting that night's dumps.
+night's manifest while forgetting that night's dumps. Both copies, R2 (`backup.sh`) and the laptop
+(`laptop-copy.sh`), retain this way, and neither forgets anything while a night it would keep lacks
+one of its four members (review R9).
+
+**The manifest describes the dumps.** For each database, `backup.sh` opens a session that exports
+its snapshot (`pg_export_snapshot()`) and holds it open. `backup_manifest --snapshot` reads the
+facts in that snapshot and `pg_dump --snapshot` dumps it, so a loop writing the master during the
+backup can't make a restore of that night's dump disagree with its manifest.
 
 ## One-time setup (after the 2026-12-10 run's swap, with the owner's go-ahead)
 
@@ -138,6 +145,7 @@ time.
 | 1 | Network: Wi-Fi (`sudo nmcli dev wifi connect <SSID> password <…>`) or a cable. Any address works; the tunnel is outbound | 1 min |
 | 2 | Bootstrap the host (below), then log out and back in for the Docker group | 8 min |
 | 3 | Secrets: `~/.config/helios-ops/r2.env` and `restic-password`, mode 0600, from the password manager (as in setup) | 1 min |
+| 3a | The crawler key (below): the API and worker don't start without `~/First-Helios/web-bot-auth.pem`, and backups never hold it (ADR-0035 Q3) | 1 min |
 | 4 | Images and data, in two terminals (below) | 7–8 min |
 | 5 | Frontend and selected origin (below) | 1 min |
 | 6 | Tunnel: `sudo cloudflared service install <token>` | 2 min |
@@ -152,6 +160,22 @@ PORT=<dashboard-origin-port>     # 8080 or 8081; keep for steps 4–7 after logg
 curl -fsSLo bootstrap.sh "https://raw.githubusercontent.com/First-Helios/First-Helios/$RUNBOOK/infra/backup/bootstrap.sh" &&
   sudo bash bootstrap.sh "$COMMIT" "$PORT"
 ```
+
+Step 3a, the crawler key (review R9). The old key is not restored: ADR-0035 Q3 keeps it off
+every backup. Make a new Ed25519 key where Compose expects it, readable only by uid 999 (the
+image's `helios` user):
+
+```bash
+cd ~/First-Helios
+(umask 077 && openssl genpkey -algorithm ed25519 -out web-bot-auth.pem)
+sudo chown 999:999 web-bot-auth.pem && sudo chmod 0600 web-bot-auth.pem
+sudo -u '#999' test -r web-bot-auth.pem && echo "key readable by the containers"
+```
+
+On a drill host, throw the key away with the host. After a real loss the key directory serves
+the new key: until the owner has re-registered it with Cloudflare (BotBase), leave
+`--signed-identity` out of `loop.env` and of any discovery run. A signature with an unregistered
+key is an unverified bot, so it gains nothing.
 
 Step 4, from `~/First-Helios`:
 
