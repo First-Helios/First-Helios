@@ -1,10 +1,19 @@
 """CLI: the swap gate (ADR-0030 D3): the master's Gold against public, and a verdict::
 
     python -m apps.menu_pipeline.swap_gate [--public helios] [--master helios_work] [--out FILE]
+        [--run-id RUN] [--reviewed FILE|-]
 
 Run it after the master's sweeps, rescore and Gold refresh. Both databases are on the
 ``DATABASE_URL`` server and are only read. Prints one JSON document (and writes it to
 ``--out``); exits 0 when the gate passes and 1 when it stops (stop and ask the owner).
+
+The document (schema :data:`~apps.menu_pipeline.gate_artifact.SCHEMA`) carries the loop's
+``--run-id`` and, for each side, its alembic revision and content digests of
+``gold.current_menu``, ``gold.price_index`` and the venues with a menu (ADR-0030 Amendment 4).
+``swap.sh`` reruns the gate on the restored candidate with ``--reviewed`` (the report the owner
+read, ``-`` for stdin): exit 0 or 1 as above only when the fresh report repeats the reviewed one
+(same baseline, same candidate, same verdict); exit 3 when the reviewed report is invalid or
+differs, which no owner reason overrides.
 
 The gate passes when all three hold:
 
@@ -34,7 +43,9 @@ until a page check explains it. The citywide median shift is reported without a 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -44,6 +55,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from apps.api.routes.venues import _has_menu
+from apps.menu_pipeline.gate_artifact import INVALID, SCHEMA, differences, load, problems
 from packages.helios_core.config import get_database_url
 from packages.helios_core.identity.models import Establishment
 
@@ -221,13 +233,30 @@ def lost_records(public: Session, master: Session, subject: int) -> list[RecordF
     return records
 
 
-def _summary(facts: GoldFacts) -> dict[str, Any]:
+# A table's content digest: sha256 over its rows' md5s in sorted order, so neither physical row
+# order nor a restore changes it. Row text is rendered in UTC (timestamptz follows the session).
+_DIGEST = "select encode(sha256(convert_to(coalesce(string_agg(h, '' order by h), ''), 'UTF8')), 'hex') from (select md5(t::text) as h from {table} t) s"  # noqa: E501 - one SQL line
+
+
+def attestation(session: Session, facts: GoldFacts) -> dict[str, Any]:
+    """What binds a report to one database's contents: revision and digests (R3)."""
+    session.execute(text("SET LOCAL TIME ZONE 'UTC'"))
+    venues = ",".join(str(subject) for subject in sorted(facts.venues))
+    return {
+        "alembic_version": session.scalar(text("select version_num from alembic_version")),
+        "current_menu_digest": session.scalar(text(_DIGEST.format(table="gold.current_menu"))),
+        "price_index_digest": session.scalar(text(_DIGEST.format(table="gold.price_index"))),
+        "venues_digest": hashlib.sha256(venues.encode()).hexdigest(),
+    }
+
+
+def _summary(facts: GoldFacts, attested: dict[str, Any]) -> dict[str, Any]:
     out = asdict(facts)
     out["venues_with_menu"] = len(out.pop("venues"))
-    return out
+    return out | attested
 
 
-def gate_report(public: Session, master: Session) -> dict[str, Any]:
+def gate_report(public: Session, master: Session, run_id: str | None = None) -> dict[str, Any]:
     """The gate's JSON document (module docstring)."""
     pub, mst = gold_facts(public), gold_facts(master)
     lost = []
@@ -253,10 +282,12 @@ def gate_report(public: Session, master: Session) -> dict[str, Any]:
         else None
     )
     return {
+        "schema": SCHEMA,
+        "run_id": run_id,
         "passed": passed,
         "stop_reasons": reasons,
-        "public": _summary(pub),
-        "master": _summary(mst),
+        "public": _summary(pub, attestation(public, pub)),
+        "master": _summary(mst, attestation(master, mst)),
         "rows_change": round(change(pub.current_menu_rows, mst.current_menu_rows), 4),
         "venues_change": round(change(len(pub.venues), len(mst.venues)), 4),
         "median_shift": None if median_shift is None else round(median_shift, 4),
@@ -273,7 +304,7 @@ def _read_only(dbname: str) -> Session:
     return session
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="python -m apps.menu_pipeline.swap_gate",
         description=__doc__,
@@ -282,13 +313,31 @@ def main() -> None:
     parser.add_argument("--public", default="helios", help="the database the API serves")
     parser.add_argument("--master", default="helios_work", help="the pipeline's master")
     parser.add_argument("--out", type=Path, help="also write the report here")
-    args = parser.parse_args()
+    parser.add_argument("--run-id", help="the batch loop's run, recorded in the report")
+    parser.add_argument(
+        "--reviewed", help="a reviewed report this run must repeat (swap.sh; '-': stdin)"
+    )
+    args = parser.parse_args(argv)
+    reviewed: object = None
+    if args.reviewed is not None:
+        try:
+            reviewed = load(args.reviewed)
+        except (OSError, ValueError) as error:
+            sys.stderr.write(f"swap_gate: the reviewed report: {error}\n")
+            raise SystemExit(INVALID) from error
     with _read_only(args.public) as public, _read_only(args.master) as master:
-        report = gate_report(public, master)
+        report = gate_report(public, master, args.run_id)
     document = json.dumps(report, indent=1, default=str)
     if args.out is not None:
         args.out.write_text(document + "\n", encoding="utf-8")
     print(document)  # noqa: T201 - CLI output
+    if args.reviewed is not None:
+        refused = problems(reviewed)
+        if not refused and isinstance(reviewed, dict):
+            refused = differences(reviewed, json.loads(document))
+        if refused:
+            sys.stderr.write("".join(f"swap_gate: refused: {line}\n" for line in refused))
+            raise SystemExit(INVALID)
     if not report["passed"]:
         raise SystemExit(1)
 

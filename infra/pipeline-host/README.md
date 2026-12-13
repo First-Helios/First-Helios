@@ -16,7 +16,7 @@ CLIs in `apps/menu_pipeline/`, and the host glue lives here.
 | `move-master.sh` | A master move between the Pi and the laptop (run on the laptop) |
 | `replay-sync.sh` | `var/replay/` between the hosts |
 | `mark-master.sh` | Writes `var/pipeline-host/MASTER` |
-| `swap.sh` | The swap into public: `helios_next`, then the rename, the checks, and an automatic rollback |
+| `swap.sh` | The swap into public: the reviewed gate validated, `helios_next` restored and re-gated against that report, then one rename transaction, the checks, and an automatic rollback (ADR-0030 Amendment 4) |
 | `recover.sh` | A night's backup dumps into a host with no public database (drill B, a lost Pi; ADR-0031 Q8; runbook in [`../backup/`](../backup/README.md)). Refuses unless `helios` and `helios_work` are each provably absent or empty; a failed check stops it before any change (ADR-0030 Amendment 4) |
 | `mirror-laptop.sh` | `helios_laptop` restored from the swapped dump |
 | `laptop-llama.sh` | The laptop GPU's `llama-server` (P8-23's image and flags) |
@@ -132,9 +132,18 @@ bash infra/pipeline-host/swap.sh var/pipeline-host/gate.json $B/helios_work-swap
 - **A stopped gate** (exit 1) is a stop-and-ask. Read `gate.json`: `stop_reasons`,
   `lost_by_kind` and each lost venue's records. An `unclassified` venue needs a page check.
   If the owner says go, pass their reason as `swap.sh`'s 4th argument.
-- **`swap.sh`** refuses a dump whose `alembic_version` differs from public's (deploy first). A
-  failed check renames back on its own. `swap.sh --rollback` restores the previous public
-  database (`helios_prev`, kept until the next swap) by hand.
+- **`swap.sh`** refuses a gate report that isn't valid (`"passed"` must be `true` or `false`,
+  agreeing with `stop_reasons`) or, while `AWAITING_SWAP` exists, isn't that run's: pass
+  `--run-id <run>` to a gate you rerun by hand. After restoring the dump into `helios_next` it
+  reruns the gate on it (`--reviewed`): if public or the candidate differ from the reviewed
+  report in any count or digest, there is no swap and no reason overrides it. Gate the master
+  again and read the new report. It also refuses a dump whose `alembic_version` differs from
+  public's (deploy first).
+- A failure after the API stops (a check, the API's start, a signal) renames back on its own.
+  After a hard kill, `var/pipeline-host/SWAP_STATE` remains and the next swap refuses:
+  run `swap.sh --rollback`, which reads the databases to see whether the rename happened.
+  `swap.sh --rollback` also restores the previous public database (`helios_prev`, kept until
+  the next swap) by hand.
 - **Afterwards, on the laptop:** `DATA=… BACKUPS=… bash infra/pipeline-host/mirror-laptop.sh
   helios-backups/<run>/helios_work-swapN.dump`.
 - **Retention (Q7):** after the run record merges, keep 3 dumps per run: the pre-run public
