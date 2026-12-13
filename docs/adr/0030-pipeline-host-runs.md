@@ -13,6 +13,9 @@ owner's direction (session P8-39); its mechanism awaits the owner's answers.
 (recovery and publication fail closed: staged restores, tri-state database checks, a gate bound
 to the swapped candidate) accepted 2026-12-12 under the owner's delegation (owner may overturn
 before merge).
+[Amendment 5](#amendment-5-2026-12-12-the-gate-reads-the-index-gross-losses-and-visibility-review-r4)
+(the gate stops on an emptied index or index group, gross losses and retired venues; the loop
+needs a valid report) accepted 2026-12-12 under the owner's delegation.
 **Date:** 2026-11-22
 
 ## Context
@@ -965,3 +968,33 @@ replacement, rehearse on copies (review "Suggested implementation order" 1): a r
 master dump into a scratch name, a `recover.sh` drill on a disposable host, and a swap plus
 `--rollback` against a copy of public. Check that the Pi's volume has room for two masters
 (D4.1).
+
+## Amendment 5 (2026-12-12): the gate reads the index, gross losses and visibility (review R4)
+
+**Status:** Accepted 2026-12-12 **under the owner's delegation (owner may overturn before
+merge)**. Source: [review R4](../reviews/2026-12-12-repository-review.md#p1--candidate-quality-and-operations).
+
+**The problem.** The gate (D3) compared menu rows and venues with a menu only. In the review's
+drill, a candidate whose citywide index row was emptied passed, and so did a replay that lost all
+649 course-specific index rows. A loss offset by gains elsewhere passed the net 5 % bar. Venues
+were counted with `_has_menu` alone, so three retired IDs still counted as visible. The loop
+also took a gate exit 1 with no report as a policy stop.
+
+**Decisions.**
+
+- **D5.1** Venues are counted as the API lists them: `_current_venue_select` (current, open,
+  valid) with `_has_menu`. `backup_manifest` shares the count, so a manifest from before this
+  change can differ by retired venues; compare such a manifest with a restore made by the same
+  code.
+- **D5.2** A gross bar: the venues that lose their menu must be fewer than 5 % of public's, gains
+  elsewhere notwithstanding. It is reported only when the net venue bar has not already stopped
+  the gate. The 5 % bars and the unclassified-loss stop are unchanged.
+- **D5.3** When public has an index (`gold.price_index` rows; an empty first build skips this),
+  the master needs a citywide row with a median, a priced count and a venue count. Its indexed
+  venues must fall less than 5 %, and every (area kind, category kind) group with rows in public
+  (both grids, the course groups) must have rows in the master. A group can still shrink within
+  the other bars. *Alternative:* a per-group 5 % bar (rejected for now: thin course groups move
+  a lot between honest runs; an emptied group is the failure seen).
+- **D5.4** The loop accepts a gate exit 0 or 1 as a verdict only with a valid `gate.json` for
+  its run (`gate_artifact`) whose `passed` matches the exit. Otherwise the gate is a failed step
+  (`failed_step=gate`, loop exit 1), and `AWAITING_SWAP` still waits for a reader.

@@ -15,11 +15,19 @@ read, ``-`` for stdin): exit 0 or 1 as above only when the fresh report repeats 
 (same baseline, same candidate, same verdict); exit 3 when the reviewed report is invalid or
 differs, which no owner reason overrides.
 
-The gate passes when all three hold:
+The gate passes when all of these hold:
 
 - ``gold.current_menu`` rows fall less than :data:`ROW_DROP_MAX` against public;
-- venues with a menu (the API's own ``_has_menu``) fall less than :data:`VENUE_DROP_MAX`;
-- every venue that loses its menu is classified (:func:`classify`).
+- venues with a menu fall less than :data:`VENUE_DROP_MAX`, counted as the API lists them
+  (a current, open, valid venue, ``_current_venue_select``, with ``_has_menu``);
+- the venues that lose their menu are fewer than :data:`VENUE_DROP_MAX` of public's, however
+  many others gain one (gross losses, review R4);
+- every venue that loses its menu is classified (:func:`classify`);
+- when public has a price index (an established one; an empty first build skips these): the
+  master's citywide row exists with a median, a priced count and a venue count; its indexed
+  venues fall less than :data:`VENUE_DROP_MAX`; and no (area kind, category kind) group that
+  has rows in public, such as the course groups or either grid, is empty in the master
+  (review R4: a replay that lost all 649 course rows passed).
 
 A lost venue is classified through the menu-page records behind its public Gold rows,
 read in the master. Each record gets the first kind that fits, in this order:
@@ -46,15 +54,15 @@ import argparse
 import hashlib
 import json
 import sys
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import create_engine, select, text
+from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
-from apps.api.routes.venues import _has_menu
+from apps.api.routes.venues import _current_venue_select, _has_menu
 from apps.menu_pipeline.gate_artifact import INVALID, SCHEMA, differences, load, problems
 from packages.helios_core.config import get_database_url
 from packages.helios_core.identity.models import Establishment
@@ -80,7 +88,8 @@ class GoldFacts:
     median_minor: int | None
     priced_count: int | None
     index_venue_count: int | None
-    venues: frozenset[int]  # establishments with a menu
+    venues: frozenset[int]  # venues with a menu, as the API lists them
+    index_groups: dict[str, int] = field(default_factory=dict)  # "area/category" -> rows
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,10 +147,42 @@ def verdict(
     venues = change(len(public.venues), len(master.venues))
     if venues <= -VENUE_DROP_MAX:
         reasons.append(f"venues with a menu fall {-venues:.2%} (bar: under {VENUE_DROP_MAX:.0%})")
+    gross = len(public.venues - master.venues)
+    if venues > -VENUE_DROP_MAX and public.venues and gross / len(public.venues) >= VENUE_DROP_MAX:
+        reasons.append(
+            f"{gross} venues lose their menu, {gross / len(public.venues):.2%} of public's "
+            f"(bar: under {VENUE_DROP_MAX:.0%}, gains elsewhere don't offset it)"
+        )
     unclassified = sorted(subject for subject, kinds in lost.items() if UNCLASSIFIED in kinds)
     if unclassified:
         reasons.append(f"{len(unclassified)} lost venues unclassified: {unclassified}")
+    reasons.extend(index_reasons(public, master))
     return not reasons, reasons
+
+
+def index_reasons(public: GoldFacts, master: GoldFacts) -> list[str]:
+    """Why the master's price index can't replace an established public one (review R4)."""
+    if public.price_index_rows == 0:
+        return []  # no established index: an empty first build is judged by the other bars
+    city = (master.median_minor, master.priced_count, master.index_venue_count)
+    if None in city or not master.priced_count or not master.index_venue_count:
+        return [f"the citywide index row is missing or empty (median, priced, venues: {city})"]
+    reasons = []
+    if public.index_venue_count:
+        venues = change(public.index_venue_count, master.index_venue_count)
+        if venues <= -VENUE_DROP_MAX:
+            reasons.append(f"indexed venues fall {-venues:.2%} (bar: under {VENUE_DROP_MAX:.0%})")
+    emptied = sorted(
+        group
+        for group, rows in public.index_groups.items()
+        if rows and not master.index_groups.get(group)
+    )
+    if emptied:
+        reasons.append(
+            "index groups with rows in public are empty: "
+            + ", ".join(f"{g} ({public.index_groups[g]} rows)" for g in emptied)
+        )
+    return reasons
 
 
 def gold_facts(session: Session) -> GoldFacts:
@@ -157,7 +198,22 @@ def gold_facts(session: Session) -> GoldFacts:
         median_minor=index.median_minor if index else None,
         priced_count=index.priced_count if index else None,
         index_venue_count=index.venue_count if index else None,
-        venues=frozenset(session.scalars(select(Establishment.subject_id).where(_has_menu()))),
+        venues=frozenset(
+            session.scalars(
+                _current_venue_select()
+                .with_only_columns(Establishment.subject_id)
+                .where(_has_menu())
+            )
+        ),
+        index_groups={
+            f"{area}/{category}": rows
+            for area, category, rows in session.execute(
+                text(
+                    "select area_kind, category_kind, count(*) from gold.price_index "
+                    "group by area_kind, category_kind"
+                )
+            )
+        },
     )
 
 

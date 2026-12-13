@@ -9,11 +9,12 @@ from __future__ import annotations
 import json
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 
-from apps.menu_pipeline.batch_loop import FETCH, REPORT, Config, Host, Loop
+from apps.menu_pipeline.batch_loop import FETCH, GATE, REPORT, Config, Host, Loop
 from apps.menu_pipeline.evaluate import blocks_of
 from apps.menu_pipeline.run_report import (
     TARGET_SHARE,
@@ -27,10 +28,10 @@ from apps.menu_pipeline.run_report import (
 )
 from apps.menu_pipeline.spot_check import Candidate, default_seed, draw
 from packages.helios_parsing.segment import segment
+from test.test_pipeline_host_swap import gate
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
-    from pathlib import Path
 
 _START = datetime(2026, 12, 10, 18, 0, 2, tzinfo=UTC)
 RUN = "20261210T180002Z"
@@ -54,6 +55,10 @@ class _Pipeline:
             and FETCH not in command
         ):
             out.write_text("")  # end-of-run steps: tested in test_batch_loop
+            if GATE in command:  # a passing gate's report, which the loop checks (R4)
+                cmd = list(command)
+                report = gate(run_id=cmd[cmd.index("--run-id") + 1])
+                Path(cmd[cmd.index("--out") + 1]).write_text(json.dumps(report))
             return 0
         if FETCH in command:
             self.batch += 1
