@@ -268,6 +268,47 @@ Cloudflare approves.
   unknown verified bot ID for keyid": the format was read and only the key is unknown. An
   unsigned GET answered `400`.
 
+## Amendment 1 (2026-12-16): the bot page moves to firsthelios.com
+
+**Why.** Cloudflare rejected the BotBase filing. The documentation URL was a GitHub page, nothing
+on firsthelios.com documented the bot, and the filing named no operator, legal entity or contact.
+The rejection asks for: (1) the documentation on the operator's own domain, for example
+`https://firsthelios.com/docs/bot`; (2) the filing's operator set to the legal entity, with its
+registration country, and an about or legal page on firsthelios.com naming it; (3) a contact for
+site owners on that page. Cloudflare's published Web Bot Auth and verified-bot pages (read
+2026-12-16) list none of these, so the rejection text is the requirement.
+
+**Owner decisions (2026-12-16):**
+
+- **Operator:** Abdullah Hijazi, an individual (sole proprietor), registered in Texas, United
+  States. There is no company.
+- **Q5, contact:** `crawler@firsthelios.com` for site owners, and `hijazi@firsthelios.com` for
+  the operator. Cloudflare Email Routing forwards both to the owner. The owner sets up the
+  forwarding in the dashboard. The owner's personal address is not published. GitHub issues stay
+  as a second channel.
+- **Documentation URL:** <https://firsthelios.com/docs/bot>. This replaces Q1's GitHub URL.
+  `docs/bot.md` stays in the repo as a copy that says where the published page is.
+
+**What changes:**
+
+- **Frontend:** two static HTML pages with no JavaScript:
+  - `pages/bot.html` at `/docs/bot`: the bot page plus a "Who runs it" section.
+  - `pages/legal.html` at `/legal`: operator, country, both contact addresses, and a link to the
+    bot page.
+  - `dev_server.py`, which serves the public site until the D4 cutover, maps the two paths to the
+    files. `index.html` links both from a footer.
+- **Backend:** `infra/nginx/firsthelios.conf` gets the same two exact locations (no-cache), so the
+  pages stay up after the ADR-0031 D4 cutover. `docs/bot.md` names the operator and contact.
+- **Unchanged:** the User-Agent's `+URL` stays the GitHub one. Pointing it at
+  `https://firsthelios.com/docs/bot` changes `apps/discovery/web_client.py` and the crawler's
+  identity, so it is a separate change. The rejection does not ask for it, and Cloudflare's pages
+  don't require it.
+
+**Resubmission (owner):** deploy the frontend, then check that both URLs answer publicly and that
+mail to `crawler@firsthelios.com` and `hijazi@firsthelios.com` arrives. Then refile in BotBase
+with documentation URL `https://firsthelios.com/docs/bot`, operator "Abdullah Hijazi",
+registration country United States, and `crawler@firsthelios.com` as the contact.
+
 ## References
 
 - Record: [P8-51](../reviews/2026-12-07-p8-51-blocked-websites.md);
