@@ -5,6 +5,14 @@ that publishes current restaurant menu prices for the Austin, Texas metro at
 [firsthelios.com](https://firsthelios.com). The source code is
 [github.com/First-Helios/First-Helios](https://github.com/First-Helios/First-Helios).
 
+The published copy of this page is <https://firsthelios.com/docs/bot> (the frontend repo's
+`pages/bot.html`). Keep the two in step.
+
+## Who runs it
+
+Helios and its crawler are operated by **Abdullah Hijazi**, an individual in Texas, United States
+(<https://firsthelios.com/legal>). Contact: [crawler@firsthelios.com](mailto:crawler@firsthelios.com).
+
 ## User-Agents
 
 | User-Agent | What it does |
@@ -79,6 +87,7 @@ personal data, reviews or images.
   `helios` matches both User-Agents above (case-insensitive). To block only one, use
   `helios-v2-discovery` or `helios-v2-menu-pipeline`.
 - **Slow us down:** add `Crawl-delay: 10` (seconds) to that group.
-- **Anything else** (a correction, a removal, a problem with our traffic): open an issue at
+- **Anything else** (a correction, a removal, a problem with our traffic): email
+  [crawler@firsthelios.com](mailto:crawler@firsthelios.com), or open an issue at
   [github.com/First-Helios/First-Helios/issues](https://github.com/First-Helios/First-Helios/issues).
-  We read them.
+  We read both.
