@@ -11,18 +11,20 @@ authoritative table references Gold, and Gold is never a write target for them.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKeyConstraint,
     Index,
     Integer,
     Numeric,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -418,5 +420,56 @@ class VenueCategory(Base):
     source_record_version_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     source_categories: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False)
     mapping_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    refreshed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+INSPECTION_KINDS = ("routine", "follow_up", "other")
+
+
+class VenueInspection(Base):
+    """Rebuildable Austin Public Health inspection scores of a venue (ADR-0036).
+
+    One row per scored inspection of the APH facility the venue links to, from the
+    latest ``aph-food-inspection`` version of that record.
+    """
+
+    __tablename__ = "venue_inspection"
+    __table_args__: Any = (
+        ForeignKeyConstraint(
+            ["venue_id"],
+            ["identity.establishment.subject_id"],
+            name="fk_gold_venue_inspection_venue",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["source_record_version_id"],
+            ["bronze.source_record_version.id"],
+            name="fk_gold_venue_inspection_version",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint("score BETWEEN 0 AND 100", name="ck_gold_venue_inspection_score"),
+        CheckConstraint(
+            "inspection_kind IN ('routine', 'follow_up', 'other')",
+            name="ck_gold_venue_inspection_kind",
+        ),
+        CheckConstraint("length(btrim(facility_id)) > 0", name="ck_gold_venue_inspection_facility"),
+        CheckConstraint(
+            "isfinite(inspected_on) AND isfinite(observed_at) AND isfinite(refreshed_at)",
+            name="ck_gold_venue_inspection_times",
+        ),
+        Index("ix_gold_venue_inspection_version", "source_record_version_id"),
+        {"schema": SCHEMA_GOLD},
+    )
+
+    venue_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    # APH's InspectionID, unique across the dataset.
+    inspection_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    facility_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    inspected_on: Mapped[date] = mapped_column(Date, nullable=False)
+    score: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    inspection_kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    source_record_version_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # The export date of the inspection file (the version's observed_at).
     observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     refreshed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
