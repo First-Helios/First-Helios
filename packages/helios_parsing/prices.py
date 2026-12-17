@@ -14,7 +14,9 @@ Printed forms, all layout-generic:
   "7.5 Dollars"; a word glued to it stays outside the span ("From4.5 USD");
 - (v5) cents: "50¢", ".65¢" (= 0.50, 0.65);
 - (v5) an amount glued to a word by an underscore ("Patacones_12",
-  "Shrimp_6.50": image alt text), the underscore outside the span;
+  "Shrimp_6.50": image alt text), the underscore outside the span; (v15,
+  ``validator-v15``, review R8) not when an image file's extension follows the number
+  ("IMG_0471.JPG.jpg" is a photo's name, which read as $471);
 - bare integers, as v4: a "11 / 44" block is a glass/bottle pair, and otherwise
   a bare integer counts only as a block's last token; (v6) on a page that prints
   its prices bare (``bare_page``), that last integer may also follow a spaced dash
@@ -45,6 +47,11 @@ either. Marked money is read as before ("Calories 320 $12.50" still reads $12.50
 position counter a glass/bottle pair: a "k/n" block is a counter when its page prints "1/n",
 "2/n" and "3/n" as blocks of their own (a carousel's "3/7", every k at most n;
 :func:`position_counters`), while a pair repeated as "9/36" or "12/48" still reads.
+
+(v16, ``validator-v16``, review R11) Nor right after a wine list's bin label: "BIN 473",
+"Bin #27" and "Penfolds Bin 389" print an inventory code or a wine's name, which read as $473.
+Such a number doesn't vote in ``bare_page`` either; a marked bottle price ("BIN 473 ... $65")
+reads as before.
 
 (v13, ``validator-v13``, ADR-0029 D5) Nor from a numeric table's row
 printed as one block: a block of at least :data:`TABLE_COLUMNS` number-only tokens that are at
@@ -95,10 +102,15 @@ _DIGIT = re.compile(r"\d")
 _CALORIE_BEFORE = re.compile(
     r"(?<![^\W\d_])(?i:k?cals?|calories|calorie)\.?\s*:?\s*(?:\d{1,4}\s*[-–/]\s*)?$"
 )
+# (v16) a wine list's bin label right before a number: "BIN 473", "Bin #27", "bin no. 12"
+_BIN_BEFORE = re.compile(r"(?<![^\W\d_])(?i:bin)\s*(?:#|no\.?|number)?\s*:?\s*$")
 # (v12) a block that prints one "k/n": a position counter candidate ("3/7")
 _COUNTER = re.compile(r"\s*(\d{1,3})\s*/\s*(\d{1,3})\s*")
 TABLE_COLUMNS = 6  # (v11) cells in a numeric table's row, at least
 TABLE_ROWS = 3  # (v11) consecutive rows that make a numeric table, at least
+
+# (v15) an image file's extension right after a number: "IMG_0471.JPG.jpg" names a photo
+_NOT_IMAGE_EXTENSION = r"(?!\.(?i:jpe?g|png|gif|webp|avif|heic|heif|bmp|tiff?|svg)\b)"
 
 # --- v5 additions: each pattern's groups are the whole part "w" and cents "c" ---
 _AMOUNT = r"(?P<w>\d{1,3}(?:,\d{3})+|\d+)(?:[.,](?P<c>\d{2})|\.(?P<c1>\d))?"
@@ -109,7 +121,8 @@ _V5_FORMS = (
     re.compile(r"\$\s?\.(?P<c>\d{2})(?!\d)"),  # "$.40"
     re.compile(r"(?<![\d.,])(?P<cents>\d{1,2})\s?¢"),  # "50¢"
     re.compile(r"(?<![\d.,])\.(?P<cents>\d{2})\s?¢"),  # ".65¢"
-    re.compile(rf"(?<=[^\W\d_]_){_AMOUNT}(?![\d%]|[.,]\d)"),  # "Patacones_12"
+    # "Patacones_12", but (v15) not a camera file name's number: "IMG_0471.JPG.jpg"
+    re.compile(rf"(?<=[^\W\d_]_){_AMOUNT}(?![\d%]|[.,]\d){_NOT_IMAGE_EXTENSION}"),
 )
 
 
@@ -180,8 +193,10 @@ def _last_bare(text: str, forms: tuple[re.Pattern[str], ...]) -> re.Match[str] |
 
 
 def _calorie(text: str, match: re.Match[str]) -> bool:
-    """(v12) A calorie marker comes right before this number in its block ("cal 320")."""
-    return bool(_CALORIE_BEFORE.search(text[: match.start()]))
+    """(v12) A calorie marker comes right before this number in its block ("cal 320");
+    (v16) or a wine list's bin label ("BIN 473", "Penfolds Bin 389"): a code, not a price."""
+    before = text[: match.start()]
+    return bool(_CALORIE_BEFORE.search(before) or _BIN_BEFORE.search(before))
 
 
 def bare_page(blocks: list[Block], cells: frozenset[int] | None = None) -> bool:

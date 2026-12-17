@@ -181,6 +181,42 @@ def test_capture_locator_hash_matches_the_validator() -> None:
         capture_excerpt_hash("abc", "blocks:segment-v2:b0001[0:9]")
 
 
+@pytest.mark.parametrize(
+    ("damage", "match"),
+    [
+        (lambda raw, data: raw[:-8], "damaged bundle"),  # truncated: EOFError before R7
+        (lambda raw, data: raw[:20] + b"x" * 20 + raw[40:], "damaged bundle"),
+        (lambda raw, data: b"not gzip", "damaged bundle"),
+        (lambda raw, data: gzip.compress(data.replace(b"Queso", b"Quesa")), "match its name"),
+        (
+            lambda raw, data: gzip.compress(b'{"format": "menu-page-bundle-v1"}'),
+            "match its name",
+        ),
+    ],
+)
+def test_a_damaged_bundle_reads_as_a_value_error(
+    tmp_path: Path, damage: Callable[[bytes, bytes], bytes], match: str
+) -> None:
+    store = BundleStore(tmp_path)
+    blocks = tuple(segment(_MENU))
+    bundle = Bundle(
+        "https://k.com/menu", "text/html", _MENU.encode(), None, SEGMENTER_VERSION, blocks
+    )
+    path = store.write(bundle, fetched_at=datetime(2026, 9, 29, tzinfo=UTC))
+    raw = (tmp_path / path).read_bytes()
+    (tmp_path / path).write_bytes(damage(raw, gzip.decompress(raw)))
+    with pytest.raises(ValueError, match=match):
+        store.read(path)
+
+
+def test_a_bundle_missing_fields_reads_as_a_value_error(tmp_path: Path) -> None:
+    folder = tmp_path / "fixture"
+    folder.mkdir()
+    (folder / "b.json.gz").write_bytes(gzip.compress(b'{"format": "menu-page-bundle-v1"}'))
+    with pytest.raises(ValueError, match="damaged bundle"):
+        BundleStore(tmp_path).read("fixture/b.json.gz")
+
+
 def test_bundle_is_content_addressed_and_checkable(tmp_path: Path) -> None:
     store = BundleStore(tmp_path)
     blocks = tuple(segment(_MENU))

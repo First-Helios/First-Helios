@@ -83,3 +83,21 @@ pi_script() {
   shift
   ssh "${SSH_OPTS[@]}" "$PI" bash "$PI_DIR/infra/pipeline-host/$script" "$@"
 }
+
+# snapshot_open <db>: open a session on <db> that exports its snapshot and stays open (the
+# coprocess SNAPSHOT) until snapshot_close; sets SNAP_ID. `pg_dump --snapshot=$SNAP_ID` and
+# `backup_manifest --snapshot $SNAP_ID` then read exactly the data that session sees, however
+# much a running loop writes meanwhile (review R9). One at a time.
+snapshot_open() {
+  coproc SNAPSHOT { pg "$1" psql -X -A -t -q -v ON_ERROR_STOP=1; }
+  SNAP_PID=$SNAPSHOT_PID
+  SNAP_IN=${SNAPSHOT[1]}
+  printf '%s\n' "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;" "SELECT pg_export_snapshot();" >&"$SNAP_IN"
+  SNAP_ID=
+  read -r -t 120 SNAP_ID <&"${SNAPSHOT[0]}" || true
+  [[ "$SNAP_ID" =~ ^[0-9A-F]+-[0-9A-F]+-[0-9]+$ ]] || die "no exported snapshot for $1: '$SNAP_ID'"
+}
+snapshot_close() {
+  printf '%s\n' "COMMIT;" '\q' >&"$SNAP_IN" || true
+  wait "$SNAP_PID" || true
+}

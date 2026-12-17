@@ -1,4 +1,4 @@
-"""Rebuild Gold: the whole ``current_menu`` catalog, then the price index and venue categories, in one transaction.
+"""Rebuild Gold: the whole ``current_menu`` catalog, then the price index, venue categories and inspections, in one transaction.
 
 ``python -m apps.gold.refresh [--as-of ISO-8601]``. All projections are full
 deterministic rebuilds at the same instant (default: now), so the index's
@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 from packages.helios_core.db.session import get_sessionmaker
 from packages.helios_core.gold.catalog import refresh_full_catalog
 from packages.helios_core.gold.categories import refresh_venue_categories
+from packages.helios_core.gold.inspections import refresh_venue_inspections
 from packages.helios_core.gold.price_index import refresh_price_index
 
 if TYPE_CHECKING:
@@ -40,8 +41,10 @@ def refresh_gold(session: Session, *, effective_instant: datetime) -> dict[str, 
     )
     index = refresh_price_index(session, effective_instant=effective_instant, refreshed_at=stamp)
     category_rows = refresh_venue_categories(session, at=effective_instant, refreshed_at=stamp)
+    inspection_rows = refresh_venue_inspections(session, at=effective_instant, refreshed_at=stamp)
     return {
         "venue_category_rows": category_rows,
+        "venue_inspection_rows": inspection_rows,
         "effective_instant": effective_instant.isoformat(),
         "current_menu_rows": menu_rows,
         "price_index": index.summary(),

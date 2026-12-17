@@ -11,8 +11,8 @@ delegation (session P8-29).
 owner's direction (session P8-39); its mechanism awaits the owner's answers.
 [Amendment 4](#amendment-4-2026-12-12-recovery-and-publication-fail-closed-review-r1r3)
 (recovery and publication fail closed: staged restores, tri-state database checks, a gate bound
-to the swapped candidate) accepted 2026-12-12 under the owner's delegation (owner may overturn
-before merge).
+to the swapped candidate) accepted 2026-12-12 under the owner's delegation; the owner confirmed
+it as written on 2026-12-17.
 **Date:** 2026-11-22
 
 ## Context
@@ -883,8 +883,9 @@ of 2026-10-28. On the Pi master (read-only, 2026-12-03):
 
 ## Amendment 4 (2026-12-12): recovery and publication fail closed (review R1–R3)
 
-**Status:** Accepted 2026-12-12 **under the owner's delegation (owner may overturn before
-merge)**: the owner told the review-follow-up session to "act as me and answer its questions".
+**Status:** Accepted 2026-12-12 under the owner's delegation (the owner told the review-follow-up
+session to "act as me and answer its questions"); **confirmed by the owner as written on
+2026-12-17**.
 Built in three stacked PRs, one per finding. Source: the
 [2026-12-12 repository review](../reviews/2026-12-12-repository-review.md#p0--recovery-and-publication)
 (P0 findings R1–R3, reproduced again by the tests named below before each fix).
