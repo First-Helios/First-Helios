@@ -567,6 +567,31 @@ def _rows(session: Session, page_id: int) -> list[tuple[str, str | None, int, De
     return sorted(out)
 
 
+def test_a_truncated_bundle_fails_its_page_and_the_run_goes_on(venues: _Venues) -> None:
+    # review R7: removing eight bytes from one gzip file let EOFError escape and stop the run
+    damaged, sound = venues.add("Damaged"), venues.add("Sound")
+    venues.resolve()
+    venues.fetch({damaged: _MENU, sound: _MENU.replace("Queso", "Guacamole")}, at=_T1)
+    files = sorted(venues.tmp_path.glob("var/replay/menu-page/*/*/*.json.gz"))
+    assert len(files) == 2  # noqa: PLR2004
+    by_url = {gzip.decompress(f.read_bytes()).count(damaged.encode()) > 0: f for f in files}
+    victim = by_url[True]
+    original = victim.read_bytes()
+    victim.write_bytes(original[:-8])
+
+    report = venues.extract(_Server())
+
+    assert (report.due, report.extracted, report.aborted) == (2, 1, False)
+    assert report.failed == {"bundle_unreadable": 1}
+    assert venues.pages(damaged) == [] and len(venues.pages(sound)) == 1
+    assert victim.read_bytes() == original[:-8], "the damaged file stays for restoration"
+
+    victim.write_bytes(original)  # restored from a backup: the page is still due
+    again = venues.extract(_Server())
+    assert (again.due, again.extracted, again.failed) == (1, 1, {})
+    assert len(venues.pages(damaged)) == 1
+
+
 def test_extraction_writes_an_llm_page_with_checkable_evidence_and_reruns_idempotently(
     venues: _Venues,
 ) -> None:
