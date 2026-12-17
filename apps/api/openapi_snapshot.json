@@ -296,6 +296,38 @@
         "title": "ErrorResponse",
         "type": "object"
       },
+      "InspectionPointResponse": {
+        "description": "One scored Austin Public Health inspection.",
+        "properties": {
+          "inspected_on": {
+            "format": "date",
+            "title": "Inspected On",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "routine",
+              "follow_up",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "score": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "inspected_on",
+          "score",
+          "kind"
+        ],
+        "title": "InspectionPointResponse",
+        "type": "object"
+      },
       "MenuItemResponse": {
         "description": "A dish. ``name`` is null when the source names no item. ``id`` is the\nnode's ``item_id`` for ``GET /v1/items/{item_id}/price-history``; null when\nthe item has no prices of its own (only its variants or modifiers are).",
         "properties": {
@@ -1375,6 +1407,62 @@
         "title": "VenueCategoryResponse",
         "type": "object"
       },
+      "VenueInspectionResponse": {
+        "description": "The latest Austin Public Health inspection of the venue's facility (ADR-0036).\n\n``score`` is 0-100: points are deducted from 100 for the violations found on\nthat day. ``history`` holds every scored inspection in the City's file (its\nlast three years), newest first, the latest included. ``as_of`` is the file's\nexport date. The facility is matched to the venue by name and address; a\nvenue with no match has ``inspection: null``, which means no data, not a bad\nscore.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/InspectionPointResponse"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "inspected_on": {
+            "format": "date",
+            "title": "Inspected On",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "routine",
+              "follow_up",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "score": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "score",
+          "inspected_on",
+          "kind",
+          "history",
+          "as_of",
+          "source",
+          "source_url"
+        ],
+        "title": "VenueInspectionResponse",
+        "type": "object"
+      },
       "VenueList": {
         "description": "A cursor-paginated page of venues; ``next_cursor`` is null on the last.",
         "properties": {
@@ -1440,7 +1528,7 @@
         "type": "object"
       },
       "VenueResponse": {
-        "description": "A venue: one Organization operating at one Place (an Establishment).\n\n``organization_id`` is the operating Organization's id, the value the\nlist's ``organization`` filter takes.",
+        "description": "A venue: one Organization operating at one Place (an Establishment).\n\n``organization_id`` is the operating Organization's id, the value the\nlist's ``organization`` filter takes. ``inspection`` is the venue's latest\nAustin Public Health inspection, null when no facility is matched.",
         "properties": {
           "address": {
             "anyOf": [
@@ -1463,6 +1551,16 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "inspection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VenueInspectionResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "latitude": {
             "anyOf": [
