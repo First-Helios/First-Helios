@@ -19,7 +19,13 @@ Decisions in the CSV:
 * ``ambiguous_record``: the record is strong for two or more venues; a record can
   resolve to one Subject only, so none gets it.
 * ``closed_record``: the record is marked closed (Foursquare ``date_closed`` or a
-  closed/doesn't-exist flag, OSM ``disused:``/``was:``), so its website is not a seed.
+  closed/doesn't-exist flag, OSM ``disused:``/``was:``, APH ``OOB -``), so its website
+  is not a seed and its inspections are not shown.
+
+``match-inspections`` and ``assign-inspections`` (ADR-0036) do the same for Austin
+Public Health facilities, read straight from the inspection CSV: every inspection of
+an ``assign`` row's facility goes into ``aph-food-inspection``, and Gold serves the
+venue's scores (``packages.helios_core.gold.inspections``).
 """
 
 from __future__ import annotations
@@ -36,9 +42,12 @@ import duckdb
 from sqlalchemy import create_engine, select, text
 
 from apps.discovery.leads.bronze import (
+    APH_LOCATOR,
     FSQ_LOCATOR,
     NAMESPACES,
     OSM_LOCATOR,
+    _rows,
+    aph_payloads,
     bronze_observation,
     fsq_payloads,
     osm_payloads,
@@ -59,7 +68,7 @@ from apps.discovery.leads.review import (
     with_chain_flags,
 )
 from apps.discovery.leads.stage import _CATALOG_SQL, sql_str
-from apps.discovery.leads.text import parse_address
+from apps.discovery.leads.text import OUT_OF_BUSINESS, parse_address, split_prefixes
 from packages.helios_core.identity.models import SubjectCurrentness
 from packages.helios_core.identity.normalize import haversine_m
 
@@ -67,6 +76,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
     from sqlalchemy.orm import Session
+
+    from packages.helios_core.provenance.contracts import BronzeObservation
 
 SOURCES = ("fsq", "osm")
 MATCH_METHOD = "leads-catalog-strong-match"
@@ -199,13 +210,15 @@ def _could_be_strong(lead: Lead, cand: Candidate) -> bool:
 
 
 def match_catalog(
-    venues: Iterable[CatalogVenue], candidates: Iterable[Candidate]
+    venues: Iterable[CatalogVenue],
+    candidates: Iterable[Candidate],
+    sources: tuple[str, ...] = SOURCES,
 ) -> list[dict[str, str]]:
-    """Every strong (venue, Foursquare/OSM record) pair with its decision (module docstring).
+    """Every strong (venue, ``sources`` record) pair with its decision (module docstring).
 
     ``candidates`` carry their chain flags (:func:`with_chain_flags`).
     """
-    index = CandidateIndex(c for c in candidates if c.source in SOURCES)
+    index = CandidateIndex(c for c in candidates if c.source in sources)
     pending: list[tuple[CatalogVenue, PairScore, str]] = []
     for venue in venues:
         lead = _lead(venue)
@@ -217,7 +230,7 @@ def match_catalog(
             ),
             key=lambda p: (p.candidate.source, -p.name_sim, p.candidate.source_id),
         )
-        for source in SOURCES:
+        for source in sources:
             mine = [p for p in strong if p.candidate.source == source]
             open_count = sum(not p.candidate.closed for p in mine)
             for pair in mine:
@@ -277,13 +290,28 @@ def run_match_catalog(
     external = [fsq_candidate(r) for r in _staged_rows(con, staged, "fsq")] + [
         osm_candidate(r) for r in _staged_rows(con, staged, "osm")
     ]
-    # Chain counts take the current catalog venues as the leads review does.
+    rows = match_catalog(venues, _with_catalog_chains(venues, external, SOURCES))
+    _write_matches(out, rows)
+    assigned = [r for r in rows if r["decision"] == "assign"]
+    return {
+        **_match_summary(venues, rows, out),
+        "assign_with_website": sum(bool(r["website"]) for r in assigned),
+    }
+
+
+def _with_catalog_chains(
+    venues: list[CatalogVenue], external: list[Candidate], sources: tuple[str, ...]
+) -> list[Candidate]:
+    """``external`` with chain flags; the counts take the current catalog venues as the
+    leads review does."""
     catalog = [
         Candidate("helios", str(v.venue_id), v.name, v.address, _lead(v).address, None, None)
         for v in venues
     ]
-    candidates = [c for c in with_chain_flags(catalog + external) if c.source in SOURCES]
-    rows = match_catalog(venues, candidates)
+    return [c for c in with_chain_flags(catalog + external) if c.source in sources]
+
+
+def _write_matches(out: Path, rows: list[dict[str, str]]) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".csv.tmp")
     with tmp.open("w", newline="", encoding="utf-8") as fh:
@@ -291,13 +319,16 @@ def run_match_catalog(
         writer.writeheader()
         writer.writerows(rows)
     tmp.replace(out)
+
+
+def _match_summary(
+    venues: list[CatalogVenue], rows: list[dict[str, str]], out: Path
+) -> dict[str, Any]:
     decisions = Counter(f"{r['source']}:{r['decision']}" for r in rows)
-    assigned = [r for r in rows if r["decision"] == "assign"]
     return {
         "venues": len(venues),
         "pairs": dict(sorted(decisions.items())),
-        "venues_with_assign": len({r["venue_id"] for r in assigned}),
-        "assign_with_website": sum(bool(r["website"]) for r in assigned),
+        "venues_with_assign": len({r["venue_id"] for r in rows if r["decision"] == "assign"}),
         "out": str(out),
     }
 
@@ -332,7 +363,7 @@ def assign_catalog(
     on_batch: Callable[[], None] | None = None,
 ) -> dict[str, int]:
     """Persist and assign every ``assign`` row's record; returns outcome counts. Flushes."""
-    wanted = [r for r in rows if r["decision"] == "assign"]
+    wanted = [r for r in rows if r["decision"] == "assign" and r["source"] in SOURCES]
     con = duckdb.connect()
     payloads = {
         "fsq": fsq_payloads(
@@ -344,11 +375,40 @@ def assign_catalog(
     }
     snapshots = {source: snapshot(manifest, source) for source in SOURCES}
     locators = {"fsq": FSQ_LOCATOR, "osm": OSM_LOCATOR}
-    counts: Counter[str] = Counter()
-    for n, row in enumerate(wanted, 1):
-        source, key, venue_id = row["source"], row["external_key"], int(row["venue_id"])
+
+    def observation(row: dict[str, str]) -> BronzeObservation | None:
+        source, key = row["source"], row["external_key"]
         payload = payloads[source].get(key)
         if payload is None:
+            return None
+        observed_at, source_url = snapshots[source]
+        return bronze_observation(source, key, payload, observed_at, locators[source], source_url)
+
+    return _assign_rows(
+        session,
+        wanted,
+        observation,
+        decided_at=decided_at,
+        batch_size=batch_size,
+        on_batch=on_batch,
+    )
+
+
+def _assign_rows(
+    session: Session,
+    wanted: list[dict[str, str]],
+    observation: Callable[[dict[str, str]], BronzeObservation | None],
+    *,
+    decided_at: datetime,
+    batch_size: int,
+    on_batch: Callable[[], None] | None,
+) -> dict[str, int]:
+    """Persist and assign each row's observation to its current venue; outcome counts."""
+    counts: Counter[str] = Counter()
+    for n, row in enumerate(wanted, 1):
+        venue_id = int(row["venue_id"])
+        obs = observation(row)
+        if obs is None:
             counts["record_not_staged"] += 1
             continue
         current = session.scalar(
@@ -357,19 +417,154 @@ def assign_catalog(
         if current is not True:
             counts["venue_not_current"] += 1
             continue
-        observed_at, source_url = snapshots[source]
-        observation = bronze_observation(
-            source, key, payload, observed_at, locators[source], source_url
-        )
         counts[
             persist_and_assign(
-                session,
-                observation,
-                subject_id=venue_id,
-                method=MATCH_METHOD,
-                decided_at=decided_at,
+                session, obs, subject_id=venue_id, method=MATCH_METHOD, decided_at=decided_at
             )
         ] += 1
         if on_batch is not None and n % batch_size == 0:
             on_batch()
     return dict(sorted(counts.items()))
+
+
+# --- APH inspections for catalog venues (ADR-0036) ------------------------------
+
+APH_SOURCES = ("aph",)
+APH_DATASET_URL = NAMESPACES["aph"][2]
+APH_CLOSED_REASON = "aph_out_of_business"
+
+
+def aph_snapshot(inspections_csv: Path) -> datetime:
+    """The export date in ``Food_Establishment_Inspection_Scores_YYYYMMDD.csv`` (``observed_at``)."""
+    found = re.search(r"_(\d{4})(\d{2})(\d{2})\.csv$", inspections_csv.name)
+    if found is None:
+        raise SystemExit(f"{inspections_csv.name}: no _YYYYMMDD export date in the file name")
+    return datetime(int(found.group(1)), int(found.group(2)), int(found.group(3)), tzinfo=UTC)
+
+
+def catalog_towns(venues: Iterable[CatalogVenue]) -> frozenset[str]:
+    """The town field of catalog addresses ("..., Sunset Valley, US-TX, 78745"), lowercased."""
+    return frozenset(
+        m.group(1).strip().lower()
+        for v in venues
+        if (m := re.search(r",\s*([A-Za-z][A-Za-z .'-]*),\s*(?:US-)?TX\b", v.address))
+    )
+
+
+def aph_street(address: str, towns: frozenset[str]) -> str:
+    """The street line of an APH address ("5207 Brodie Ln Ste 300 Sunset Valley, TX 78745").
+
+    APH writes the town after the street with no comma. The record is the candidate
+    side of :func:`score_pair`, whose street score counts the candidate's tokens found
+    in the venue's street line, so a town left in would count against the match. The
+    longest catalog town that ends the line is removed; an unknown town stays.
+    """
+    line = re.split(r",\s*TX\b", address, maxsplit=1)[0].strip()
+    lowered = line.lower()
+    for town in sorted(towns, key=len, reverse=True):
+        if lowered.endswith(" " + town):
+            return line[: -len(town)].strip()
+    return line
+
+
+_OOB_ANYWHERE = re.compile(r"^\s*OOB\b|\bOOB\s*$", re.IGNORECASE)
+
+
+def aph_out_of_business(name: str) -> bool:
+    """APH's out-of-business mark: the ``OOB -`` prefix, or ``OOB`` written without the
+    spaced hyphen ("OOB Jason's Deli", "OOB-Deep Purpl") or at the end ("... - OOB")."""
+    return OUT_OF_BUSINESS in split_prefixes(name)[0] or bool(_OOB_ANYWHERE.search(name))
+
+
+def aph_candidates(
+    con: duckdb.DuckDBPyConnection, inspections_csv: Path, towns: frozenset[str]
+) -> list[Candidate]:
+    """Every APH facility as a Candidate, from its latest row (date, then InspectionID).
+
+    A facility marked out of business (:func:`aph_out_of_business`) is closed. ``towns`` (:func:`catalog_towns`) are cut from the
+    end of the street line (:func:`aph_street`).
+    """
+    rows = _rows(
+        con,
+        f"""
+        SELECT * FROM (
+            SELECT "Facility ID" AS facility_id, "Restaurant Name" AS name,
+                   "Address" AS address, "Zip Code" AS zip,
+                   try_cast(lat AS DOUBLE) AS lat, try_cast(lng AS DOUBLE) AS lon,
+                   try_strptime("Inspection Date", '%m/%d/%Y') AS inspected,
+                   try_cast(replace("InspectionID", ',', '') AS BIGINT) AS inspection_id
+            FROM read_csv({sql_str(inspections_csv)}, all_varchar = true)
+            WHERE coalesce("Facility ID", '') <> ''
+        )
+        QUALIFY row_number() OVER (
+            PARTITION BY facility_id ORDER BY inspected DESC NULLS LAST,
+            inspection_id DESC NULLS LAST) = 1
+        ORDER BY facility_id
+    """,
+    )
+    out = []
+    for r in rows:
+        closed = aph_out_of_business(r["name"] or "")
+        out.append(
+            Candidate(
+                "aph",
+                r["facility_id"],
+                r["name"] or "",
+                r["address"] or "",
+                parse_address(aph_street(r["address"] or "", towns), r["zip"] or ""),
+                r["lat"],
+                r["lon"],
+                closed=closed,
+                closed_reason=APH_CLOSED_REASON if closed else "",
+            )
+        )
+    return out
+
+
+def run_match_inspections(database_url: str, inspections_csv: Path, out: Path) -> dict[str, Any]:
+    """Write ``out`` (APH facility x catalog venue strong pairs) and its counts; no writes."""
+    aph_snapshot(inspections_csv)  # fail before reading anything when the name has no date
+    venues = read_catalog(database_url)
+    con = duckdb.connect()
+    con.execute("SET enable_progress_bar = false")
+    external = aph_candidates(con, inspections_csv, catalog_towns(venues))
+    rows = match_catalog(venues, _with_catalog_chains(venues, external, APH_SOURCES), APH_SOURCES)
+    _write_matches(out, rows)
+    return {**_match_summary(venues, rows, out), "facilities": len(external)}
+
+
+def assign_inspections(
+    session: Session,
+    rows: Iterable[dict[str, str]],
+    *,
+    inspections_csv: Path,
+    decided_at: datetime,
+    batch_size: int = 200,
+    on_batch: Callable[[], None] | None = None,
+) -> dict[str, int]:
+    """Persist each ``assign`` row's APH facility (every inspection in the file) in
+    ``aph-food-inspection`` and assign it to the venue. Flushes."""
+    wanted = [r for r in rows if r["decision"] == "assign" and r["source"] == "aph"]
+    observed_at = aph_snapshot(inspections_csv)
+    payloads = aph_payloads(
+        duckdb.connect(),
+        inspections_csv=inspections_csv,
+        keys={r["external_key"] for r in wanted},
+    )
+
+    def observation(row: dict[str, str]) -> BronzeObservation | None:
+        payload = payloads.get(row["external_key"])
+        if payload is None:
+            return None
+        return bronze_observation(
+            "aph", row["external_key"], payload, observed_at, APH_LOCATOR, APH_DATASET_URL
+        )
+
+    return _assign_rows(
+        session,
+        wanted,
+        observation,
+        decided_at=decided_at,
+        batch_size=batch_size,
+        on_batch=on_batch,
+    )

@@ -118,6 +118,32 @@ def _rows(
 
 OSM_LOCATOR = "$['tags']['name']"
 FSQ_LOCATOR = "$['name','address']"
+APH_LOCATOR = "$['latest']['Restaurant Name','Address','lat','lng']"
+
+
+def aph_payloads(
+    con: duckdb.DuckDBPyConnection, *, inspections_csv: Path, keys: Iterable[str]
+) -> dict[str, dict[str, Any]]:
+    """The APH facilities' observation payloads, by Facility ID (ADR-0032 §1).
+
+    Each holds every CSV row of the facility, oldest first (date, then InspectionID),
+    as the source wrote it, and the last of them as ``latest``.
+    """
+    history: dict[str, list[dict[str, Any]]] = {}
+    for r in _rows(
+        con,
+        f"""
+        SELECT * FROM read_csv({sql_str(inspections_csv)}, all_varchar = true)
+        WHERE "Facility ID" IN (SELECT unnest(?::VARCHAR[]))
+        ORDER BY "Facility ID", strptime("Inspection Date", '%m/%d/%Y'), replace("InspectionID", ',', '')::BIGINT
+    """,
+        [sorted(keys)],
+    ):
+        history.setdefault(r["Facility ID"], []).append(r)
+    return {
+        fid: {"facility_id": fid, "latest": rows[-1], "inspections": rows}
+        for fid, rows in sorted(history.items())
+    }
 
 
 def osm_payloads(
@@ -220,29 +246,11 @@ def write_bronze_staging(work: Path, inputs: Inputs, reference: date) -> dict[st
                 wanted[source].add(key)
 
     lines: dict[str, list[dict[str, Any]]] = {k: [] for k in wanted}
-    aph_rows = _rows(
-        con,
-        f"""
-        SELECT * FROM read_csv({sql_str(inputs.inspections)}, all_varchar = true)
-        WHERE "Facility ID" IN (SELECT unnest(?::VARCHAR[]))
-        ORDER BY "Facility ID", strptime("Inspection Date", '%m/%d/%Y'), replace("InspectionID", ',', '')::BIGINT
-    """,
-        [sorted(wanted["aph"])],
-    )
-    history: dict[str, list[dict[str, Any]]] = {}
-    for r in aph_rows:
-        history.setdefault(r["Facility ID"], []).append(r)
-    for fid, inspections in sorted(history.items()):
-        payload = {"facility_id": fid, "latest": inspections[-1], "inspections": inspections}
+    for fid, payload in aph_payloads(
+        con, inspections_csv=inputs.inspections, keys=wanted["aph"]
+    ).items():
         lines["aph"].append(
-            _observation(
-                "aph",
-                fid,
-                payload,
-                observed,
-                "$['latest']['Restaurant Name','Address','lat','lng']",
-                inputs.inspections.name,
-            )
+            _observation("aph", fid, payload, observed, APH_LOCATOR, inputs.inspections.name)
         )
     if wanted["tabc"]:
         for r in _rows(
