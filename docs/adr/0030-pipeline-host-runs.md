@@ -971,8 +971,8 @@ master dump into a scratch name, a `recover.sh` drill on a disposable host, and 
 
 ## Amendment 5 (2026-12-12): the gate reads the index, gross losses and visibility (review R4)
 
-**Status:** Accepted 2026-12-12 **under the owner's delegation (owner may overturn before
-merge)**. Source: [review R4](../reviews/2026-12-12-repository-review.md#p1--candidate-quality-and-operations).
+**Status:** Accepted 2026-12-12 under the owner's delegation; **confirmed by the owner as written
+on 2026-12-17**, with the per-course bar (D5.3). Source: [review R4](../reviews/2026-12-12-repository-review.md#p1--candidate-quality-and-operations).
 
 **The problem.** The gate (D3) compared menu rows and venues with a menu only. In the review's
 drill, a candidate whose citywide index row was emptied passed, and so did a replay that lost all
