@@ -317,3 +317,13 @@ def test_nginx_proxies_the_key_directory_to_the_api() -> None:
     block = re.search(rf"location = {re.escape(DIRECTORY_PATH)} \{{(.*?)\n    \}}", conf, re.DOTALL)
     assert block is not None
     assert "proxy_pass $api;" in block[1]
+
+
+def test_nginx_serves_the_crawler_and_operator_pages() -> None:
+    conf = (
+        Path(__file__).resolve().parents[1] / "infra" / "nginx" / "firsthelios.conf"
+    ).read_text()
+    for path, page in (("/docs/bot", "/pages/bot.html"), ("/legal", "/pages/legal.html")):
+        block = re.search(rf"location = {re.escape(path)} \{{(.*?)\n    \}}", conf, re.DOTALL)
+        assert block is not None, path
+        assert f"try_files {page} =404;" in block[1]

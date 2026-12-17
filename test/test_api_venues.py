@@ -139,7 +139,9 @@ def test_list_returns_seeded_venues(client: TestClient, session: Session) -> Non
         "operating_status",
         "valid_from",
         "valid_to",
+        "inspection",
     }
+    assert first["inspection"] is None  # no APH facility matched (ADR-0036): no data
 
 
 def test_cursor_pagination_walks_all_pages_without_overlap(
