@@ -124,11 +124,15 @@ def _indexed(**changes: object) -> GoldFacts:
         priced_count=58_391,
         index_venue_count=693,
         index_groups={
-            "all/all": 1,
-            "all/course": 12,
-            "latlon_grid_0p01/all": 332,
-            "latlon_grid_0p05/all": 88,
-            "latlon_grid_0p01/course": 649,
+            "all/all/all/USD": 1,
+            "all/course/breakfast/USD": 1,
+            "all/course/drink/USD": 1,
+            "all/course/main/USD": 1,
+            "latlon_grid_0p01/all/all/USD": 332,
+            "latlon_grid_0p05/all/all/USD": 88,
+            "latlon_grid_0p01/course/breakfast/USD": 118,
+            "latlon_grid_0p01/course/drink/USD": 200,
+            "latlon_grid_0p01/course/main/USD": 331,
         },
     )
     return replace(facts, **changes)  # type: ignore[arg-type]
@@ -145,13 +149,54 @@ def test_an_established_index_must_keep_its_city_row() -> None:
 
 def test_a_lost_index_group_stops_the_gate() -> None:
     # the review's replay: every course-specific row gone, the city median unchanged
-    groups = {g: n for g, n in _indexed().index_groups.items() if not g.endswith("/course")}
+    groups = {g: n for g, n in _indexed().index_groups.items() if "/course/" not in g}
     passed, reasons = verdict(_indexed(), _indexed(index_groups=groups), {})
     assert not passed
     assert reasons == [
-        "index groups with rows in public are empty: all/course (12 rows), "
-        "latlon_grid_0p01/course (649 rows)"
+        "index groups with rows in public are empty: all/course/breakfast/USD (1 rows), "
+        "all/course/drink/USD (1 rows), all/course/main/USD (1 rows), "
+        "latlon_grid_0p01/course/breakfast/USD (118 rows), "
+        "latlon_grid_0p01/course/drink/USD (200 rows), "
+        "latlon_grid_0p01/course/main/USD (331 rows)"
     ]
+
+
+def test_one_lost_category_stops_the_gate_while_its_siblings_remain() -> None:
+    # the review's follow-up check: all breakfast rows gone, drink and main kept, so every
+    # (area kind, category kind) group still had rows and a per-kind check passed
+    groups = {g: n for g, n in _indexed().index_groups.items() if "/breakfast/" not in g}
+    passed, reasons = verdict(_indexed(), _indexed(index_groups=groups), {})
+    assert not passed
+    assert reasons == [
+        "index groups with rows in public are empty: all/course/breakfast/USD (1 rows), "
+        "latlon_grid_0p01/course/breakfast/USD (118 rows)"
+    ]
+
+
+def test_a_shrunken_or_new_category_passes_the_index_bars() -> None:
+    # only an emptied category stops the gate: thin course groups move between honest runs
+    public = _indexed()
+    master = _indexed(
+        index_groups=public.index_groups
+        | {"latlon_grid_0p01/course/breakfast/USD": 1, "all/course/dessert/USD": 1}
+    )
+    assert verdict(public, master, {}) == (True, [])
+
+
+def test_the_gate_reads_index_groups_by_category_key(session: Session) -> None:
+    from test.test_api_price_index_cells import _only, _row  # noqa: PLC0415
+
+    _only(
+        session,
+        _row("all", None),
+        _row("all", None, category_kind="course", category_key="breakfast"),
+        _row("all", None, category_kind="course", category_key="drink"),
+    )
+    assert gold_facts(session).index_groups == {
+        "all/all/all/USD": 1,
+        "all/course/breakfast/USD": 1,
+        "all/course/drink/USD": 1,
+    }
 
 
 def test_indexed_venues_must_fall_less_than_5_percent() -> None:

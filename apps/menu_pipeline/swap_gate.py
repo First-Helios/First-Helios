@@ -25,9 +25,11 @@ The gate passes when all of these hold:
 - every venue that loses its menu is classified (:func:`classify`);
 - when public has a price index (an established one; an empty first build skips these): the
   master's citywide row exists with a median, a priced count and a venue count; its indexed
-  venues fall less than :data:`VENUE_DROP_MAX`; and no (area kind, category kind) group that
-  has rows in public, such as the course groups or either grid, is empty in the master
-  (review R4: a replay that lost all 649 course rows passed).
+  venues fall less than :data:`VENUE_DROP_MAX`; and no (area kind, category kind, category key,
+  currency) group that has rows in public, such as one course or either grid, is empty in the
+  master (review R4: a replay that lost all 649 course rows passed, and one that lost only the
+  168 breakfast rows passed a per-kind check). A course a new lexicon pin retires on purpose
+  stops the gate too: that is a policy stop, which swaps only with the owner's reason.
 
 A lost venue is classified through the menu-page records behind its public Gold rows,
 read in the master. Each record gets the first kind that fits, in this order:
@@ -89,7 +91,8 @@ class GoldFacts:
     priced_count: int | None
     index_venue_count: int | None
     venues: frozenset[int]  # venues with a menu, as the API lists them
-    index_groups: dict[str, int] = field(default_factory=dict)  # "area/category" -> rows
+    # "area kind/category kind/category key/currency" -> rows, e.g. "all/course/breakfast/USD"
+    index_groups: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -206,11 +209,12 @@ def gold_facts(session: Session) -> GoldFacts:
             )
         ),
         index_groups={
-            f"{area}/{category}": rows
-            for area, category, rows in session.execute(
+            f"{area}/{kind}/{key}/{currency}": rows
+            for area, kind, key, currency, rows in session.execute(
                 text(
-                    "select area_kind, category_kind, count(*) from gold.price_index "
-                    "group by area_kind, category_kind"
+                    "select area_kind, category_kind, category_key, currency_code, count(*) "
+                    "from gold.price_index "
+                    "group by area_kind, category_kind, category_key, currency_code"
                 )
             )
         },

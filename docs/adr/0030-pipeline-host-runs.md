@@ -991,10 +991,14 @@ also took a gate exit 1 with no report as a policy stop.
   the gate. The 5 % bars and the unclassified-loss stop are unchanged.
 - **D5.3** When public has an index (`gold.price_index` rows; an empty first build skips this),
   the master needs a citywide row with a median, a priced count and a venue count. Its indexed
-  venues must fall less than 5 %, and every (area kind, category kind) group with rows in public
-  (both grids, the course groups) must have rows in the master. A group can still shrink within
-  the other bars. *Alternative:* a per-group 5 % bar (rejected for now: thin course groups move
-  a lot between honest runs; an emptied group is the failure seen).
+  venues must fall less than 5 %, and every (area kind, category kind, category key, currency)
+  group with rows in public (both grids, each course) must have rows in the master. Keying by
+  category kind alone missed one course: the review's follow-up check removed all 168 breakfast
+  rows while drink and the other courses kept theirs, and that candidate passed. A group can
+  still shrink within the other bars, and a new one is fine. A course that a new lexicon pin
+  retires on purpose also stops the gate: that is a policy stop, which swaps only with the
+  owner's reason (R3). *Alternative:* a per-group 5 % bar (rejected for now: thin course groups
+  move a lot between honest runs; an emptied group is the failure seen).
 - **D5.4** The loop accepts a gate exit 0 or 1 as a verdict only with a valid `gate.json` for
   its run (`gate_artifact`) whose `passed` matches the exit. Otherwise the gate is a failed step
   (`failed_step=gate`, loop exit 1), and `AWAITING_SWAP` still waits for a reader.
