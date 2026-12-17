@@ -7,7 +7,7 @@ are ``snake_case``; timestamps serialize as ISO-8601 UTC.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, WithJsonSchema, field_serializer
@@ -67,11 +67,50 @@ class CategoryFacetsResponse(BaseModel):
         return _utc_iso(value) if value is not None else None
 
 
+InspectionKind = Literal["routine", "follow_up", "other"]
+#: Attribution of every inspection score (ADR-0036): a public-domain City of Austin dataset.
+INSPECTION_SOURCE = "Austin Public Health (City of Austin, Texas - data.austintexas.gov)"
+INSPECTION_SOURCE_URL = "https://data.austintexas.gov/d/ecmv-9xxi"
+
+
+class InspectionPointResponse(BaseModel):
+    """One scored Austin Public Health inspection."""
+
+    inspected_on: date
+    score: int = Field(ge=0, le=100)
+    kind: InspectionKind
+
+
+class VenueInspectionResponse(BaseModel):
+    """The latest Austin Public Health inspection of the venue's facility (ADR-0036).
+
+    ``score`` is 0-100: points are deducted from 100 for the violations found on
+    that day. ``history`` holds every scored inspection in the City's file (its
+    last three years), newest first, the latest included. ``as_of`` is the file's
+    export date. The facility is matched to the venue by name and address; a
+    venue with no match has ``inspection: null``, which means no data, not a bad
+    score.
+    """
+
+    score: int = Field(ge=0, le=100)
+    inspected_on: date
+    kind: InspectionKind
+    history: list[InspectionPointResponse]
+    as_of: datetime
+    source: str
+    source_url: str
+
+    @field_serializer("as_of")
+    def _serialize_as_of(self, value: datetime) -> _DateTimeStr:
+        return _utc_iso(value)
+
+
 class VenueResponse(BaseModel):
     """A venue: one Organization operating at one Place (an Establishment).
 
     ``organization_id`` is the operating Organization's id, the value the
-    list's ``organization`` filter takes.
+    list's ``organization`` filter takes. ``inspection`` is the venue's latest
+    Austin Public Health inspection, null when no facility is matched.
     """
 
     id: int
@@ -85,6 +124,7 @@ class VenueResponse(BaseModel):
     operating_status: str
     valid_from: datetime
     valid_to: datetime | None
+    inspection: VenueInspectionResponse | None = None
 
     @field_serializer("valid_from")
     def _serialize_valid_from(self, value: datetime) -> _DateTimeStr:

@@ -740,3 +740,43 @@ def latest_record_categories(
         )
         result[record] = RecordCategories(record, version, observed, tuple(sorted(set(tags))))
     return result
+
+
+@dataclass(frozen=True, slots=True)
+class RecordPayload:
+    """A record's latest source payload in one namespace (read-only; never mutate it)."""
+
+    source_record_id: int
+    source_record_version_id: int
+    observed_at: datetime
+    payload: Mapping[str, Any]
+
+
+def latest_record_payloads(
+    session: Session, record_ids: Collection[int], *, namespace: str, at: datetime
+) -> dict[int, RecordPayload]:
+    """Latest version at ``at`` per record of ``namespace``, with its payload.
+
+    For a Gold projection that interprets one source's payload itself (ADR-0036's
+    inspections); records of other namespaces are left out. Namespace and keys are
+    bound values.
+    """
+    if not record_ids:
+        return {}
+    rows = session.execute(
+        text("""
+        SELECT DISTINCT ON (v.source_record_id)
+               v.source_record_id, v.id, v.observed_at, v.source_payload
+        FROM bronze.source_record_version v
+        JOIN bronze.source_record r ON r.id = v.source_record_id
+        JOIN bronze.source s ON s.id = r.source_id
+        WHERE v.source_record_id = ANY(CAST(:records AS bigint[]))
+          AND s.namespace = :namespace AND v.observed_at <= :at
+        ORDER BY v.source_record_id, v.observed_at DESC, v.id DESC
+    """),
+        {"records": sorted(set(record_ids)), "namespace": namespace, "at": at},
+    )
+    return {
+        record: RecordPayload(record, version, observed, payload)
+        for record, version, observed, payload in rows
+    }

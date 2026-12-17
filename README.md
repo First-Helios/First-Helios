@@ -106,6 +106,10 @@ This section is the single current-status page. Other docs link here.
 - **Venue categories** (ADR-0028): `gold.venue_category`, rebuilt by the Gold refresh from
   the latest resolved Overture assertions. A reviewed mapping separates cuisine,
   specialty places, and place type; labels retain their source version and observation time.
+- **Venue inspections** (ADR-0036): `gold.venue_inspection`, rebuilt by the Gold refresh from
+  the Austin Public Health record (`aph-food-inspection`) assigned to each current venue: one
+  row per scored inspection, served as the venue's `inspection` (latest score, history, export
+  date, source). A venue without a matched facility has `inspection: null` (no data).
 - **Read API**: `apps/api/`. FastAPI, conventions per ADR-0008:
   - `GET /healthz`: liveness, no database.
   - `GET /readyz`: readiness, checks the database.
@@ -651,6 +655,11 @@ uv run --extra menu python -m apps.discovery.resolve_urls --config config/source
 uv run python -m apps.discovery.leads match-catalog --staged <work>/staged --matches <csv>
 uv run python -m apps.discovery.leads assign-catalog --staged <work>/staged --matches <csv>
 
+# ADR-0036: the same for Austin Public Health facilities, from the inspection CSV export
+# (Food_Establishment_Inspection_Scores_YYYYMMDD.csv); then `python -m apps.gold.refresh`
+uv run python -m apps.discovery.leads match-inspections --inspections <csv> --matches <out.csv>
+uv run python -m apps.discovery.leads assign-inspections --inspections <csv> --matches <out.csv>
+
 # Fetch saved menu URLs into menu-page Bronze (--render off on the Pi)
 uv run --extra menu python -m apps.menu_pipeline.run [--limit N] [--render]
 
@@ -842,6 +851,7 @@ The ADR index. Status is the short form of each ADR's Status line.
 | [0033](./docs/adr/0033-discovery-recall-levers.md) | Discovery recall levers: bot-blocked sites, off-site menu links, rendering on the Pi | Accepted 2026-12-03 with changes to D1, D2, D3.1; Amendment 1 accepted 2026-12-04; not built |
 | [0034](./docs/adr/0034-host-parallel-discovery.md) | Host-parallel discovery: several sites at once, one request per second per host | Accepted |
 | [0035](./docs/adr/0035-declared-crawler-identity.md) | Declared crawler identity for Cloudflare-refused websites (experimental, off by default) | Proposed |
+| [0036](./docs/adr/0036-health-inspection-scores-on-venues.md) | Health inspection scores on venues (Austin Public Health) | Accepted under the owner's delegation (draft PR) |
 
 Also: [RFC-0001](./docs/rfc/0001-menu-pricing-first.md) (menu-and-pricing-first
 scope) and the
@@ -859,6 +869,9 @@ scope) and the
 - [docs/HISTORY.md](./docs/HISTORY.md): index of removed historical docs.
 - [docs/spikes/menu-model/README.md](./docs/spikes/menu-model/README.md): the
   menu-model spike (ADR-0013 evidence).
+- [December 2026 review proposal](./docs/rfc/0002-reliable-menu-releases.md) and
+  [full findings](./docs/reviews/2026-12-12-repository-review.md) cover recovery,
+  menu quality, release checks and the product roadmap.
 - [Full codebase review](./docs/reviews/2026-09-22-full-codebase-review.md):
   the 2026-09-22 findings R01–R117 (remediation complete).
 
