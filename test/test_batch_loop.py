@@ -35,7 +35,7 @@ from apps.menu_pipeline.batch_loop import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
 END_MODULES = (RESCORE, GOLD, GATE, SPOT_CHECK, REPORT)
 WRAPPED = [RESCORE, GOLD, GATE, SPOT_CHECK, REPORT]  # a normal end, in order
@@ -52,12 +52,15 @@ class FakeHost:
         gpu: list[int] | None = None,
         on_sleep: Path | None = None,
         end_status: Mapping[str, int] | None = None,
+        gate_report: Callable[[int, str], object] | None = None,
     ) -> None:
         self.fetched = list(fetched or [])
         self.fail = fail  # "fetch" or "extract": that CLI exits 1
         self.gpu_readings = list(gpu or [])
         self.on_sleep = on_sleep  # a STOP file the first sleep creates
         self.end_status = dict(end_status or {})  # end-of-run module -> exit status
+        # what the gate writes to --out, from its exit status and --run-id (None: nothing)
+        self.gate_report = gate_report if gate_report is not None else _gate_report
         self.commands: list[list[str]] = []  # the pipeline CLIs (fetch, extract)
         self.ends: list[list[str]] = []  # the end-of-run steps, in order
         self.envs: list[Mapping[str, str] | None] = []
@@ -75,7 +78,13 @@ class FakeHost:
         if module is not None:
             self.ends.append(list(command))
             out.write_text("")
-            return self.end_status.get(module, 0)
+            status = self.end_status.get(module, 0)
+            if module == GATE:
+                report = self.gate_report(status, _arg(command, "--run-id"))
+                if report is not None:
+                    path = Path(_arg(command, "--out"))
+                    path.write_text(report if isinstance(report, str) else json.dumps(report))
+            return status
         self.commands.append(list(command))
         self.envs.append(env)
         if FETCH in command:
@@ -108,6 +117,16 @@ class FakeHost:
             sleep=self.sleep,
             now=lambda: datetime(2026, 11, 24, tzinfo=UTC),
         )
+
+
+def _gate_report(status: int, run_id: str) -> object:
+    """What swap_gate writes for a verdict (exit 0 or 1); nothing for an error."""
+    if status not in {0, 1}:
+        return None
+    from test.test_pipeline_host_swap import gate  # noqa: PLC0415 - one valid report
+
+    reasons = [] if status == 0 else ["1 lost venues unclassified: [7]"]
+    return gate(run_id=run_id, passed=status == 0, stop_reasons=reasons)
 
 
 def _config(tmp_path: Path, **overrides: object) -> Config:
@@ -279,6 +298,30 @@ def test_a_failed_wrap_step_skips_the_gate_and_fails_the_run(tmp_path: Path) -> 
     assert _arg(fake.ends[-1], "--failed-step") == "gold"
     marker = (_run_dir(tmp_path) / AWAITING).read_text()
     assert "gate_exit=None\nfailed_step=gold" in marker
+
+
+@pytest.mark.parametrize(
+    ("status", "report", "problem"),
+    [
+        (1, None, "no readable report"),  # the review's case: an exception exits 1 too
+        (1, "{", "no readable report"),
+        (0, lambda run: _gate_report(1, run), "the report says passed=False"),
+        (1, lambda run: _gate_report(1, "20261110T000000Z"), "AWAITING_SWAP waits for run"),
+        (0, lambda run: {"passed": "true"}, "an invalid report"),
+    ],
+    ids=["exit-1-no-report", "exit-1-unreadable", "exit-0-says-stopped", "other-run", "invalid"],
+)
+def test_a_verdict_needs_a_matching_valid_report(
+    tmp_path: Path, status: int, report: object, problem: str
+) -> None:
+    _master(tmp_path)
+    writer = (lambda _s, run: report(run)) if callable(report) else (lambda _s, _r: report)
+    fake = FakeHost([12], end_status={GATE: status}, gate_report=writer)
+
+    assert Loop(_config(tmp_path), fake.host()).run() == 1, "a failed step, not a verdict"
+    assert _arg(fake.ends[-1], "--failed-step") == "gate"
+    assert "failed_step=gate" in (_run_dir(tmp_path) / AWAITING).read_text()
+    assert problem in _progress(tmp_path)
 
 
 def test_a_gate_error_is_a_failed_step(tmp_path: Path) -> None:

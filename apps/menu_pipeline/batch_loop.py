@@ -59,6 +59,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from apps.menu_pipeline.gate_artifact import problems
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
@@ -272,6 +274,24 @@ def progress(fetch: Mapping[str, object], extract: Mapping[str, object]) -> str:
     return " | ".join(parts)
 
 
+def gate_report_problem(path: Path, run_id: str, status: int) -> str | None:
+    """Why the gate's exit ``status`` isn't backed by a valid report for ``run_id`` (R4).
+
+    A policy stop is exit 1 with a report saying so; an exception can also exit 1, with no
+    report. Only the first is a verdict a reader reviews.
+    """
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return f"no readable report ({error.__class__.__name__})"
+    found = problems(document, run_id)
+    if found:
+        return "an invalid report: " + "; ".join(found)
+    if document["passed"] != (status == 0):
+        return f"the report says passed={document['passed']}"
+    return None
+
+
 def read_marker(path: Path) -> dict[str, str] | None:
     """``key=value`` lines of the ``MASTER`` marker; ``None`` when it is missing."""
     try:
@@ -467,14 +487,21 @@ class Loop:
         for step, module in (("rescore", RESCORE), ("gold", GOLD)):
             if self.end_step(run_id, step, module, []) != 0:
                 return step, None
+        report = out_dir / "gate.json"
         gate = self.end_step(
             run_id,
             "gate",
             GATE,
             ["--public", self.config.public, "--master", self.config.db]
-            + ["--out", str(out_dir / "gate.json"), "--run-id", run_id],
+            + ["--out", str(report), "--run-id", run_id],
         )
-        return (None if gate in GATE_VERDICTS else "gate"), gate
+        if gate not in GATE_VERDICTS:
+            return "gate", gate
+        problem = gate_report_problem(report, run_id, gate)
+        if problem is not None:
+            self.log(f"end gate: exit {gate} but {problem}: a failed step, not a verdict")
+            return "gate", gate
+        return None, gate
 
     def finish(self, run_id: str, reason: str) -> str | None:
         """The end steps for ``reason``; the first that failed, or ``None``."""
