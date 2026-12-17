@@ -60,7 +60,8 @@ On the Pi (read 2026-12-03): stage 1 and Amendment 1 are deployed (`DEPLOYED_COM
    Watch with `journalctl -u helios-pipeline-loop -f` or `tail
    var/pipeline-host/logs/progress.log`. From the laptop, use short polls only: `timeout 60
    ssh -o ConnectTimeout=10 -o ServerAliveInterval=15 …`.
-   - At "done" or "swap due" the loop wraps the master itself (rescore, Gold refresh, the
+   - At "done" or "swap due" the loop wraps the master itself (rescore, course labels
+     with a second-pass check (ADR-0016 Amendment 4), Gold refresh, the
      gate), writes the spot-check packet and the run report under
      `var/pipeline-host/reports/<run>/`, and leaves `var/pipeline-host/AWAITING_SWAP`. It never
      swaps. Until the marker is gone the loop refuses to start (see "Phase 6 monthly runs").

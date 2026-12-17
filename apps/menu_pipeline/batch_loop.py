@@ -72,6 +72,7 @@ COOL_EVERY_S = 30
 FETCH = "apps.menu_pipeline.run"
 EXTRACT = "apps.menu_pipeline.extract"
 RESCORE = "apps.menu_pipeline.rescore"
+LABEL_COURSES = "apps.menu_pipeline.label_courses"
 GOLD = "apps.gold.refresh"
 GATE = "apps.menu_pipeline.swap_gate"
 SPOT_CHECK = "apps.menu_pipeline.spot_check"
@@ -463,9 +464,20 @@ class Loop:
         return status
 
     def wrap(self, run_id: str, out_dir: Path) -> tuple[str | None, int | None]:
-        """Rescore, Gold refresh and the gate on the master: ``(failed step, gate exit)``."""
-        for step, module in (("rescore", RESCORE), ("gold", GOLD)):
-            if self.end_step(run_id, step, module, []) != 0:
+        """Rescore, course labels, Gold refresh and the gate on the master:
+        ``(failed step, gate exit)``.
+
+        (Review R5) The pinned course labeller labels the run's new sections (insert-only, at
+        the pin), and a second pass must find none left, before Gold is built from them.
+        """
+        steps: tuple[tuple[str, str, list[str]], ...] = (
+            ("rescore", RESCORE, []),
+            ("courses", LABEL_COURSES, ["--commit"]),
+            ("courses-check", LABEL_COURSES, ["--check"]),
+            ("gold", GOLD, []),
+        )
+        for step, module, args in steps:
+            if self.end_step(run_id, step, module, args) != 0:
                 return step, None
         gate = self.end_step(
             run_id,
