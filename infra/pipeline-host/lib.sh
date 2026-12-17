@@ -32,6 +32,38 @@ pg() {
 
 sql() { pg "$1" psql -X -v ON_ERROR_STOP=1 -Atc "$2"; }
 
+# Relations a database holds outside the system schemas and outside extensions. initdb's empty
+# `helios` (the PostGIS image creates postgis, topology and tiger there) has none.
+USER_RELATIONS="select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where c.relkind in ('r', 'p', 'v', 'm', 'S', 'f') and n.nspname <> 'information_schema'
+    and n.nspname !~ '^pg_' and not exists (select 1 from pg_depend d
+      where d.classid = 'pg_class'::regclass and d.objid = c.oid and d.deptype = 'e')"
+
+# db_state <db>: prints absent, empty or data. Fails (non-zero, message on stderr) when either
+# query fails or answers anything else: an unknown state is never read as "absent" (review R2).
+# Call it as `state=$(db_state <db>) || die ...`, never inside a condition.
+db_state() {
+  local n
+  n=$(sql postgres "select count(*) from pg_database where datname = '$1'") ||
+    die "could not check whether database $1 exists"
+  case "$n" in
+    0)
+      echo absent
+      return 0
+      ;;
+    1) ;;
+    *) die "database $1: unexpected answer to the existence check: '$n'" ;;
+  esac
+  n=$(sql "$1" "$USER_RELATIONS") || die "could not count the relations in database $1"
+  if [ "$n" = 0 ]; then
+    echo empty
+  elif [[ "$n" =~ ^[1-9][0-9]*$ ]]; then
+    echo data
+  else
+    die "database $1: unexpected answer to the relation count: '$n'"
+  fi
+}
+
 # db_lock [seconds]: hold var/pipeline-host/db.lock until this script exits (fd 9). swap.sh,
 # recover.sh and the nightly backup take it, so a backup's pg_dump never meets a swap's database
 # renames (ADR-0031 D1, Q3). Waits up to [seconds] (default 1 h) for whoever holds it.

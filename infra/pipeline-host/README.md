@@ -12,7 +12,7 @@ CLIs in `apps/menu_pipeline/`, and the host glue lives here.
 | `python -m apps.menu_pipeline.with_db` | Points a CLI (`-m`) or a PostgreSQL tool (`--pg`) at another database of the same server |
 | `python -m apps.menu_pipeline.run_report` | The run report: pages, outcomes by reason code, model pages/h, SoC and throttling, 45-day venue freshness, the gate (worker image; the loop runs it at every run end) |
 | `python -m apps.menu_pipeline.spot_check` | The monthly spot check's labelling packet: 10 newly extracted pages, seeded (worker image; the loop runs it at a normal run end) |
-| `dump.sh`, `restore.sh` | One database to a dump (sha256), or a dump into one non-public database, **always** followed by the admission-fence reset |
+| `dump.sh`, `restore.sh` | One database to a dump (sha256), or a dump into one non-public database: restored into `<db>_restore`, fence reset and verified there (revision, Gold, a Menu admission), then promoted in one rename; a bad dump leaves `<db>` as it was (ADR-0030 Amendment 4) |
 | `move-master.sh` | A master move between the Pi and the laptop (run on the laptop) |
 | `replay-sync.sh` | `var/replay/` between the hosts |
 | `mark-master.sh` | Writes `var/pipeline-host/MASTER` |
