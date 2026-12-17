@@ -9,6 +9,10 @@ delegation (session P8-29).
 [Amendment 2](#amendment-2-2026-12-03-proposed-the-laptop-and-the-pi-share-one-runs-model-work)
 (the laptop and the Pi share one run's model work, 2/3 and 1/3) was proposed 2026-12-03 on the
 owner's direction (session P8-39); its mechanism awaits the owner's answers.
+[Amendment 4](#amendment-4-2026-12-12-recovery-and-publication-fail-closed-review-r1r3)
+(recovery and publication fail closed: staged restores, tri-state database checks, a gate bound
+to the swapped candidate) accepted 2026-12-12 under the owner's delegation; the owner confirmed
+it as written on 2026-12-17.
 **Date:** 2026-11-22
 
 ## Context
@@ -876,3 +880,89 @@ of 2026-10-28. On the Pi master (read-only, 2026-12-03):
   D2 (rendering in discovery, **no render budget**). The discovery step runs with `--render`
   under `xvfb-run`, like the fetch, once D2 is built. Until then it runs static. The first run's
   estimate grows from ~22 h by about 8–16 h of renders.
+
+## Amendment 4 (2026-12-12): recovery and publication fail closed (review R1–R3)
+
+**Status:** Accepted 2026-12-12 under the owner's delegation (the owner told the review-follow-up
+session to "act as me and answer its questions"); **confirmed by the owner as written on
+2026-12-17**.
+Built in three stacked PRs, one per finding. Source: the
+[2026-12-12 repository review](../reviews/2026-12-12-repository-review.md#p0--recovery-and-publication)
+(P0 findings R1–R3, reproduced again by the tests named below before each fix).
+
+**The problem.** Each script could take a destructive step on an unproven precondition:
+
+- **R1, `restore.sh`.** The dump's checksum ran inside a log line, so a missing dump still
+  reached `DROP DATABASE <db>` and `CREATE DATABASE` before the input redirection failed. A
+  truncated or wrong-revision dump got further. The master can hold a month of unpublished work.
+- **R2, `recover.sh`.** `exists()` compared a command substitution with `1`. A failed query gave
+  an empty string, which read as "absent", so both safety checks passed and the public `DROP` and
+  rename ran. A present master (`helios_work`) was replaced without a check.
+- **R3, `swap.sh`.** The gate check accepted the string `"false"` (a non-empty value is truthy),
+  and an override reason let invalid JSON through. Nothing tied the gate report to the dump being
+  swapped. The two renames were separate statements, and a failure starting the API after them
+  exited under `set -e` before the rollback ran.
+
+### Decisions
+
+- **D4.1 (R1) Stage, verify, then promote.** `restore.sh` restores into `<db>_restore`,
+  resets the admission fence there, and verifies it before `<db>` is touched: an alembic revision
+  the deployed checkout's `alembic/versions` knows, a readable `gold.current_menu`, and a Menu
+  admission (`menu.lock_admission()`, rolled back). Only then does one transaction rename
+  `<db>` → `<db>_replaced` and `<db>_restore` → `<db>`, after which `<db>_replaced` is dropped.
+  A preflight comes first: a readable, non-empty file, an optional trusted sha256 (4th argument;
+  `move-master.sh` and `mirror-laptop.sh` pass the digest they already compare), and
+  `pg_restore --list`. On the Pi, the database volume must have 3 × the dump + 1 GiB free,
+  because the old copy now stays until the new one is verified. *Alternatives:* restoring in
+  place after a fuller preflight (rejected: a dump can pass every preflight and still fail
+  mid-restore); keeping `<db>_replaced` until the next restore (rejected: it doubles disk use on
+  the Pi for every master move, and the verified copy is already in place). The 3× ratio is a
+  conservative guess (custom-format dumps compress about 3–5×). The owner can lower it if the
+  Pi's volume can't meet it.
+- **D4.2 (R2) Unknown is a stop.** A shared `db_state` reads `absent`, `empty` (no relation
+  outside system schemas and extensions, which is what initdb's PostGIS `helios` holds) or
+  `data`. Any failed query or unexpected answer exits non-zero. `recover.sh` proceeds only when
+  both `helios` and `helios_work` are `absent` or `empty`, checked before the restores and again
+  before the promotion. If the master holds data, the script prints what it holds and stops: a
+  night's backup must not overwrite a month of unpublished work. The owner dumps and moves it
+  aside by hand. Both dumps are restored and verified (D4.1) before `helios` changes. The public
+  promotion is one transaction that renames the empty `helios` aside, so a failure leaves the
+  host as it was. *Alternative:* an `--replace-master` flag (rejected: a rare, deliberate
+  replacement is safer as an explicit manual step than as a flag on a recovery script).
+- **D4.3 (R3) The gate is bound to the candidate that is swapped.**
+  - The gate report gets a schema (`helios.swap-gate/2`), the loop's `run_id`, and, for public
+    and the master, the alembic revision and three content digests (`gold.current_menu`,
+    `gold.price_index`, and the set of venues with a menu). `passed` must be a JSON boolean and
+    agree with `stop_reasons`.
+  - `swap.sh` validates the reviewed `gate.json` on the host before anything else (stdlib
+    `apps.menu_pipeline.gate_artifact`). When `AWAITING_SWAP` exists, its run must be the
+    report's run.
+  - After the dump is restored into `helios_next`, `swap.sh` reruns the gate in the worker
+    against the restored candidate itself (`swap_gate --master helios_next --reviewed -`). The
+    fresh public and candidate facts must equal the reviewed ones. Then a matching pass (exit
+    0) proceeds, and a matching policy stop (exit 1) proceeds only with the owner's reason.
+    Anything else (exit 3: invalid, or a different candidate or baseline) cannot be
+    overridden.
+  - The two renames run in one transaction. `var/pipeline-host/SWAP_STATE` records the phase
+    durably. An `EXIT` trap (and `INT`/`TERM`/`HUP`) rolls back any failure after the rename
+    starts. After a `SIGKILL`, the next `swap.sh` refuses until `swap.sh --rollback`, which reads
+    the databases to see whether the rename happened.
+
+  *Alternatives:* attesting the dump's sha256 in the report (rejected: the gate runs before
+  the dump exists, and a digest of the file doesn't show that the file holds what was gated);
+  only checking the gate on the candidate without comparing it with the reviewed report
+  (rejected: the owner reviews one report, and a different candidate must not ride on that
+  review).
+
+### What stays
+
+The 5 % bars and the lost-venue classification (R4 changes those, separately). The swap's
+downtime window, the checks and `helios_prev` for `--rollback`. One master. No unit changes.
+
+### Owner steps (not done by the agent)
+
+Deploy as usual, then rebuild the worker image, because `swap_gate` changes. Before the next
+replacement, rehearse on copies (review "Suggested implementation order" 1): a restore of a
+master dump into a scratch name, a `recover.sh` drill on a disposable host, and a swap plus
+`--rollback` against a copy of public. Check that the Pi's volume has room for two masters
+(D4.1).

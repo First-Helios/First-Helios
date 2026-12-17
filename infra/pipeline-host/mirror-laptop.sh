@@ -21,6 +21,6 @@ scp "${SSH_OPTS[@]}" "$PI:$REMOTE" "$BACKUPS/"
 LOCAL="$BACKUPS/$(basename "$REMOTE")"
 want=$(ssh "${SSH_OPTS[@]}" "$PI" sha256sum "$REMOTE" | cut -d' ' -f1)
 [ "$(sha256sum "$LOCAL" | cut -d' ' -f1)" = "$want" ] || die "the copied dump's sha256 differs"
-bash infra/pipeline-host/restore.sh laptop helios_laptop "$LOCAL"
+bash infra/pipeline-host/restore.sh laptop helios_laptop "$LOCAL" "$want"
 bash infra/pipeline-host/replay-sync.sh pi-to-laptop
 log "helios_laptop mirrors the swapped dump ($want)"

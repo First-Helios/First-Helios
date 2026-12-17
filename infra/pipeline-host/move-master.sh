@@ -39,7 +39,7 @@ if [ "$DIRECTION" = pi-to-laptop ]; then
   [ "$(sha256sum "$LOCAL" | sha_of)" = "$SHA" ] || die "the copied dump's sha256 differs"
   bash infra/pipeline-host/dump.sh laptop helios_laptop \
     "$BACKUPS/helios_laptop-pre-handover-$STAMP.dump"
-  bash infra/pipeline-host/restore.sh laptop helios_laptop "$LOCAL"
+  bash infra/pipeline-host/restore.sh laptop helios_laptop "$LOCAL" "$SHA"
   bash infra/pipeline-host/replay-sync.sh pi-to-laptop
   TARGET=laptop
 else
@@ -51,7 +51,7 @@ else
   [ "$(ssh "${SSH_OPTS[@]}" "$PI" sha256sum "$REMOTE" | sha_of)" = "$SHA" ] ||
     die "the copied dump's sha256 differs"
   pi_script dump.sh pi helios_work "$PI_BACKUPS/helios_work-pre-handover-$STAMP.dump"
-  pi_script restore.sh pi helios_work "$REMOTE"
+  pi_script restore.sh pi helios_work "$REMOTE" "$SHA"
   bash infra/pipeline-host/replay-sync.sh laptop-to-pi
   TARGET=pi
 fi
