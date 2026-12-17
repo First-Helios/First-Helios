@@ -101,6 +101,36 @@ def test_v15_underscore_prices_and_marked_large_prices_still_read() -> None:
     assert _read("Tacos_12.jpgx") == [("12", Decimal("12.00"))], "no extension boundary"
 
 
+@pytest.mark.parametrize(
+    ("text", "amounts"),
+    [
+        ("BIN 473", []),  # the review's case (R11): read as $473
+        ("2015 | BIN 114", []),
+        ("Fonseca Porto Bin 27", []),
+        ("Penfolds Bin #389", []),
+        ("bin no. 12", []),
+        ("BIN 473 Cabernet Sauvignon $65", [Decimal(65)]),  # a marked bottle price still reads
+        ("Cabernet Sauvignon 65", [Decimal(65)]),  # a bare price still reads
+        ("Robin 12", [Decimal(12)]),  # "bin" inside a word is no label
+    ],
+)
+def test_v16_a_bin_label_makes_no_bare_price(text: str, amounts: list[Decimal]) -> None:
+    blocks = segment(f"<html><body><p>Wines</p><p>{text}</p></body></html>")
+    (tokens,) = [ts for b, ts in zip(blocks, price_tokens(blocks), strict=True) if b.text == text]
+    assert [t.amount for t in tokens] == amounts
+
+
+def test_v16_bin_labels_do_not_make_a_bare_page() -> None:
+    from packages.helios_parsing.prices import bare_page  # noqa: PLC0415
+
+    blocks = segment(
+        "<html><body>"
+        + "".join(f"<p>Red BIN {n}</p>" for n in range(101, 110))
+        + "<p>House red $9</p><p>House white $9</p></body></html>"
+    )
+    assert not bare_page(blocks)
+
+
 def test_v5_reader_leaves_unmarked_one_decimal_numbers() -> None:
     for text in ("6.2", "7.5 % ABV", "Serving Size: 0.5 pounds", "WCAG 2.1", "Fat: 2.5g"):
         assert read_money(text) == [], text
