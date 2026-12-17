@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 from decimal import Decimal
 
+import pytest
+
 from packages.helios_parsing.page_features import (
     FEATURE_NAMES,
     PAGE_SIGNAL_NAMES,
@@ -70,6 +72,33 @@ def test_v5_reader_reads_currency_words_cents_and_glued_prices() -> None:
     ], "the underscore is outside the span"
     assert _read("$12 USD") == [("$12", Decimal("12.00"))], "one price, not two"
     assert _read("$ 5.99 | 12,50") == [("$ 5.99", Decimal("5.99")), ("12,50", Decimal("12.50"))]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "IMG_0471.JPG.jpg",  # the review's case (R8): read as $471 and $468
+        "IMG_0468.JPG.jpg",
+        "DSC_1234.jpeg",
+        "photo_12.PNG",
+        "Menu_2024.webp",
+        "dish_7.50.jpg",
+        "Screenshot_20.heic",
+    ],
+)
+def test_v15_an_image_file_name_is_no_price(text: str) -> None:
+    assert read_money(text) == [], text
+    blocks = segment(f"<html><body><p>Tacos</p><img alt='{text}'><p>Open daily</p></body></html>")
+    assert all(t.amount < 100 for ts in price_tokens(blocks) for t in ts), text  # noqa: PLR2004
+
+
+def test_v15_underscore_prices_and_marked_large_prices_still_read() -> None:
+    # positive controls from the review's offline trial
+    assert _read("Patacones_12") == [("12", Decimal("12.00"))]
+    assert _read("Shrimp_6.50") == [("6.50", Decimal("6.50"))]
+    assert _read("Catering tray $500") == [("$500", Decimal("500.00"))]
+    assert _read("Shrimp_6.50 jpg") == [("6.50", Decimal("6.50"))], "a word, not an extension"
+    assert _read("Tacos_12.jpgx") == [("12", Decimal("12.00"))], "no extension boundary"
 
 
 def test_v5_reader_leaves_unmarked_one_decimal_numbers() -> None:

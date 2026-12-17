@@ -14,7 +14,9 @@ Printed forms, all layout-generic:
   "7.5 Dollars"; a word glued to it stays outside the span ("From4.5 USD");
 - (v5) cents: "50¢", ".65¢" (= 0.50, 0.65);
 - (v5) an amount glued to a word by an underscore ("Patacones_12",
-  "Shrimp_6.50": image alt text), the underscore outside the span;
+  "Shrimp_6.50": image alt text), the underscore outside the span; (v15,
+  ``validator-v15``, review R8) not when an image file's extension follows the number
+  ("IMG_0471.JPG.jpg" is a photo's name, which read as $471);
 - bare integers, as v4: a "11 / 44" block is a glass/bottle pair, and otherwise
   a bare integer counts only as a block's last token; (v6) on a page that prints
   its prices bare (``bare_page``), that last integer may also follow a spaced dash
@@ -100,6 +102,9 @@ _COUNTER = re.compile(r"\s*(\d{1,3})\s*/\s*(\d{1,3})\s*")
 TABLE_COLUMNS = 6  # (v11) cells in a numeric table's row, at least
 TABLE_ROWS = 3  # (v11) consecutive rows that make a numeric table, at least
 
+# (v15) an image file's extension right after a number: "IMG_0471.JPG.jpg" names a photo
+_NOT_IMAGE_EXTENSION = r"(?!\.(?i:jpe?g|png|gif|webp|avif|heic|heif|bmp|tiff?|svg)\b)"
+
 # --- v5 additions: each pattern's groups are the whole part "w" and cents "c" ---
 _AMOUNT = r"(?P<w>\d{1,3}(?:,\d{3})+|\d+)(?:[.,](?P<c>\d{2})|\.(?P<c1>\d))?"
 _CURRENCY_WORD = r"(?:USD|[Dd]ollars?|DOLLARS?)"
@@ -109,7 +114,8 @@ _V5_FORMS = (
     re.compile(r"\$\s?\.(?P<c>\d{2})(?!\d)"),  # "$.40"
     re.compile(r"(?<![\d.,])(?P<cents>\d{1,2})\s?¢"),  # "50¢"
     re.compile(r"(?<![\d.,])\.(?P<cents>\d{2})\s?¢"),  # ".65¢"
-    re.compile(rf"(?<=[^\W\d_]_){_AMOUNT}(?![\d%]|[.,]\d)"),  # "Patacones_12"
+    # "Patacones_12", but (v15) not a camera file name's number: "IMG_0471.JPG.jpg"
+    re.compile(rf"(?<=[^\W\d_]_){_AMOUNT}(?![\d%]|[.,]\d){_NOT_IMAGE_EXTENSION}"),
 )
 
 
