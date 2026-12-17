@@ -22,7 +22,9 @@ import gzip
 import hashlib
 import json
 import os
+import re
 import tempfile
+import zlib
 from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
@@ -35,6 +37,8 @@ if TYPE_CHECKING:
 
 BUNDLE_FORMAT = "menu-page-bundle-v1"
 BUNDLE_PREFIX = PurePosixPath("var/replay/menu-page")
+# a stored bundle is named by the sha256 of its uncompressed document (BundleStore.write)
+_DIGEST_NAME = re.compile(r"([0-9a-f]{64})\.json\.gz")
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,10 +108,29 @@ class BundleStore:
         return str(relative)
 
     def read(self, bundle_path: str) -> Bundle:
+        """The bundle at ``bundle_path``; ``ValueError`` when the file is damaged.
+
+        A damaged file (truncated or corrupt gzip, bytes whose sha256 isn't the digest its
+        name carries, a malformed document) raises ``ValueError``, so a caller's
+        ``except (OSError, ValueError)`` skips that one page: review R7 found a truncated
+        bundle's ``EOFError`` escaping and stopping extraction. The file is left in place for
+        restoration from a backup.
+        """
         relative = PurePosixPath(bundle_path)
         if relative.is_absolute() or ".." in relative.parts:
             raise ValueError("bundle path must be relative to the deploy directory")
-        return Bundle.from_json(gzip.decompress((self._base_dir / relative).read_bytes()))
+        raw = (self._base_dir / relative).read_bytes()
+        try:
+            data = gzip.decompress(raw)
+        except (EOFError, zlib.error, gzip.BadGzipFile) as error:
+            raise ValueError(f"damaged bundle {bundle_path}: {error}") from error
+        digest = _DIGEST_NAME.fullmatch(relative.name)
+        if digest and hashlib.sha256(data).hexdigest() != digest.group(1):
+            raise ValueError(f"damaged bundle {bundle_path}: content doesn't match its name")
+        try:
+            return Bundle.from_json(data)
+        except (KeyError, TypeError) as error:  # ValueError (bad JSON, base64) passes as is
+            raise ValueError(f"damaged bundle {bundle_path}: {error!r}") from error
 
 
 def excerpt(bundle: Bundle, locator: str) -> str:

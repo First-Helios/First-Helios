@@ -1,8 +1,8 @@
 # ADR-0013: Phase 5 menu pipeline — page classifier, on-device LLM extraction, validator
 
-**Status:** Accepted 2026-09-29 (owner, session P5-0), as amended by Amendments 1–39, each with
+**Status:** Accepted 2026-09-29 (owner, session P5-0), as amended by Amendments 1–41, each with
 its own status below (30 accepted in part; 32 not adopted; 38 accepted 2026-12-03, not yet built;
-39 proposed 2026-12-06).
+39 proposed 2026-12-06; 40 and 41 accepted 2026-12-12 under the owner's delegation, built, not applied).
 The page classifier parts were accepted earlier the same day (session S6d;
 [Amendment 1](#amendment-1-2026-09-29-page-classifier-accepted-early-rendering-decision)).
 Rendering for discovery was built in session S6f and open question 3 decided
@@ -3877,3 +3877,54 @@ renders is not measured. That is why the build adds it (item 4).
 - **Q3, a wall-clock limit per pass.**
   - **Recommended: not now.** If `render_crashed` keeps appearing with no `render_runaway`
     before it, that is the signal to propose one.
+
+## Amendment 40 (2026-12-12): `validator-v15`, an image file's name is no price (review R8)
+
+**Status:** Accepted 2026-12-12 **under the owner's delegation (owner may overturn before
+merge)**. Built, not applied: no database has been re-interpreted. Source:
+[review R8](../reviews/2026-12-12-repository-review.md#p1--candidate-quality-and-operations).
+
+- **The problem.** The v5 underscore rule ("Patacones_12", image alt text) also read a camera
+  file name: `IMG_0471.JPG.jpg` and `IMG_0468.JPG.jpg` became $471 and $468 at confidence 0.98
+  (venue 21105). That venue had the city's highest venue median.
+- **Rule:** the underscore rule does not read a number that an image file's extension follows
+  right away (`.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`, `.avif`, `.heic`, `.heif`, `.bmp`,
+  `.tif(f)`, `.svg`; any case). Other readings are unchanged: a marked "$500" catering price and
+  "Shrimp_6.50" still read. *Alternative:* a high-price cut (rejected: real $500 bulk listings
+  exist, venue 4806).
+- `validator-v14` → `validator-v15`. The frozen v4 reader (classifier-v2, chunk-v2.3) is
+  unchanged.
+- **Measured offline** on the laptop's 4,418 saved menu-page bundles (old and new reader on the
+  same blocks): 44 tokens in 26 files change, all lost and none gained. Every one is an image
+  file name (36 `IMG_*.jpg`, 3 `.jpeg`, 3 `.png`, 1 `.heic`, 1 `watermarked_*.jpg`). The review's
+  trial found 43 in 25 files with a narrower extension list.
+- **Applying it** re-interprets every page from saved answers (the version is part of the
+  interpretation key). As with v12–v14, the owner runs `extract --no-model` on the master, then
+  the run's difference report, and reviews additions and losses by venue before a swap.
+
+## Amendment 41 (2026-12-12): `validator-v16`, a wine list's bin label is no price (review R11, part)
+
+**Status:** Accepted 2026-12-12 **under the owner's delegation (owner may overturn before
+merge)**. Built, not applied. Source:
+[review R11](../reviews/2026-12-12-repository-review.md#p1--candidate-quality-and-operations),
+evidence row 8109 / 31470.
+
+- **The problem.** On a wine list, `BIN 473` (an inventory code) gave a bare reading, so Gold
+  returned **$473**. Neighbouring bottles follow the same convention.
+- **Rule:** a bare reading is not taken right after a bin label in its block (`BIN 473`,
+  `Bin #27`, `bin no. 12`, `Fonseca Bin 27`; the word stands alone, so "Robin 12" still reads).
+  Such a number doesn't vote in `bare_page`. This is the v12 calorie-marker rule extended to one
+  more label. Marked money is unchanged: `BIN 473 … $65` reads $65.
+- `validator-v15` → `validator-v16`. The frozen v4 reader is unchanged. A separate version from
+  Amendment 40 means either one can be applied alone. If both merge before an apply, one
+  re-interpretation at v16 covers both.
+- **Measured offline** on the laptop's 4,418 saved bundles (the v15 and v16 readers on the same
+  blocks): 442 bare tokens in 6 files are lost and none gained. Every one follows a bin label,
+  most on a single wine list (`2015 | BIN 114`, `BIN 103`, …) plus `Fonseca Bin 27` (a port's
+  name).
+- **Not in this amendment** (the rest of R11, left to the owner):
+  - PDF geometry for raised cents (the $4.50 taco read as $450 needs coordinates kept in
+    `pdf.py`, a PDF reader version bump and re-reading the original bytes);
+  - screening equipment catalogs in discovery (the $294.99 blender).
+
+  Both are larger designs and need their own proposals.
