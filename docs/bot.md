@@ -12,7 +12,7 @@ The published copy of this page is <https://firsthelios.com/docs/bot> (the front
 
 Helios and its crawler are operated by **Abdullah Hijazi**, an individual in Texas, United States
 (<https://firsthelios.com/legal>). Contact: [crawler@firsthelios.com](mailto:crawler@firsthelios.com),
-or the operator at [hijazi@firsthelios.com](mailto:hijazi@firsthelios.com).
+or the owner at [hijazi@firsthelios.com](mailto:hijazi@firsthelios.com).
 
 ## User-Agents
 
