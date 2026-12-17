@@ -869,6 +869,9 @@ scope) and the
 - [docs/HISTORY.md](./docs/HISTORY.md): index of removed historical docs.
 - [docs/spikes/menu-model/README.md](./docs/spikes/menu-model/README.md): the
   menu-model spike (ADR-0013 evidence).
+- [December 2026 review proposal](./docs/rfc/0002-reliable-menu-releases.md) and
+  [full findings](./docs/reviews/2026-12-12-repository-review.md) cover recovery,
+  menu quality, release checks and the product roadmap.
 - [Full codebase review](./docs/reviews/2026-09-22-full-codebase-review.md):
   the 2026-09-22 findings R01–R117 (remediation complete).
 
