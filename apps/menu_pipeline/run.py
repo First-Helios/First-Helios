@@ -33,7 +33,7 @@ from pathlib import Path
 
 from apps.discovery.resolve_urls import add_signed_identity_flag, signed_identity_signer
 from apps.discovery.url_pipeline import robots_unavailable_hosts
-from apps.discovery.web_client import SiteFetcher
+from apps.discovery.web_client import HostState, SiteFetcher, retry_after_dir
 from apps.menu_pipeline.bundle import BundleStore
 from apps.menu_pipeline.classifier import load_verifier
 from apps.menu_pipeline.models import DEFAULT_ROOT
@@ -78,7 +78,11 @@ def main() -> None:
             f"the page classifier needs the `menu` extra (worker image): {error}"
         ) from error
     signer = signed_identity_signer(args.signed_identity)
-    renderer = BrowserRenderer(user_agent=_USER_AGENT) if args.render else None
+    # One host state for the fetcher and the renderer: pacing, robots.txt and refusals.
+    hosts = HostState(
+        min_interval_s=args.min_interval, retry_after_dir=retry_after_dir(args.cache_dir)
+    )
+    renderer = BrowserRenderer(user_agent=_USER_AGENT, hosts=hosts) if args.render else None
     unavailable: dict[str, datetime] = {}  # (ADR-0010 Amendment 4) filled from Bronze below
 
     with (
@@ -86,8 +90,8 @@ def main() -> None:
         SiteFetcher(
             cache_dir=args.cache_dir,
             user_agent=_USER_AGENT,
-            min_interval_s=args.min_interval,
             robots_unavailable_since=unavailable.get,
+            hosts=hosts,
             signer=signer,
         ) as fetcher,
         get_sessionmaker()() as session,
