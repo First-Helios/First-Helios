@@ -311,6 +311,20 @@ mail to `crawler@firsthelios.com` and `hijazi@firsthelios.com` arrives. Then ref
 with documentation URL `https://firsthelios.com/docs/bot`, operator "Abdullah Hijazi",
 registration country United States, and `hijazi@firsthelios.com` as the owner's contact.
 
+## Amendment 2 (2026-12-17): what the bot page says about verified status
+
+**Owner statement (2026-12-17):** only requests that pass Web Bot Auth verification receive
+verified status. The bot page (`docs/bot.md`, frontend `pages/bot.html`) now says so. A request
+without a valid signature is unverified even though it carries the Helios token. That includes
+every request when `--signed-identity` is off, and every Chromium render, since renders stay
+unsigned (Stage 1). A site may treat those like any other unverified client. Nothing in the code
+changes.
+
+In the same change, the page describes ADR-0010 Amendment 8: a robots.txt that can't be read
+defers the site, a `403`, `429` or challenge stops the host for the run with no browser retry,
+and `Retry-After` is honoured. It also describes both ways discovery reaches an ordering-platform
+page: listed as the venue's website, or linked from the venue's own site.
+
 ## References
 
 - Record: [P8-51](../reviews/2026-12-07-p8-51-blocked-websites.md);

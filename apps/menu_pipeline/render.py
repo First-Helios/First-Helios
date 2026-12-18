@@ -1,24 +1,24 @@
 """Headed Chromium rendering for pages that need JavaScript (ADR-0013 §4, Amendments 1–2).
 
 Discovery's :class:`~apps.discovery.web_client.SiteFetcher` hands a page here
-when the static fetch can't verify it (a platform page answering ``403`` or
-failing the page check; an own-site page that looks JavaScript-only). One
+when the static fetch read it but can't verify it (a platform page failing the
+page check; an own-site page that looks JavaScript-only). A page the static
+fetch was refused (``403``, ``429``) is never rendered (ADR-0010 Amendment 8). One
 Chromium, one page at a time, **headed** under a virtual display (Xvfb): Toast
 refuses headless Chromium but loads for a headed one (S6d render probe).
 
 Etiquette, as for the static fetcher, plus the owner's S6f decisions:
 
 - **User-Agent:** the browser's own, with the Helios token appended. No stealth
-  plugins, no spoofing, no challenge or CAPTCHA solving: a page that still
-  answers ``403``/``429`` or a bot challenge is a skipped Capture
-  (``bot_challenge``).
+  plugins, no spoofing, no challenge or CAPTCHA solving: a page that answers
+  ``403``/``429`` or a bot challenge is a skipped Capture (``bot_challenge``),
+  and its host is sent nothing more this run, by the browser or the static
+  fetcher (the shared :class:`~apps.discovery.web_client.HostState`; a
+  ``Retry-After`` holds it until then, ADR-0010 Amendment 8).
 - **robots.txt is read through the browser** (S6f decision 2), because a
-  static fetch can get a challenge page where a browser gets the real file.
-  Redirects are followed (RFC 9309 §2.3.1.2 allows five, across hosts). A
-  readable 2xx → its rules; anything else (4xx, 5xx, unreachable, more than five
-  redirects, an odd status) → allow all (ADR-0010 Amendment 7). A robots.txt
-  still behind a bot challenge → the host is skipped (``robots_unavailable``):
-  a challenge is a refusal, never solved.
+  navigation and subrequests need rules for the browser's User-Agent.
+  A readable 2xx applies its rules, 404 or 410 allows access, and an
+  unusable or refused read defers the host (ADR-0010 Amendment 8).
 - **Every request is checked** (S6f decision 1, ADR-0013 open question 3): the
   navigation, each redirect hop and every sub-request the page's own scripts
   make are checked against their own host's robots.txt for the Helios token,
@@ -59,14 +59,18 @@ from apps.discovery.menu_url import ordering_platform_host, same_site
 from apps.discovery.web_client import (
     MAX_BODY_BYTES,
     MAX_CRAWL_DELAY_S,
+    ROBOTS_MISSING_STATUSES,
+    STOP_STATUSES,
     CaptureFailure,
     FetchResult,
     HostState,
+    is_challenge,
     is_public_address,
+    robots_is_html,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Mapping
+    from collections.abc import Callable, Iterable
 
 RENDER_NAME = "headed-chromium"
 NAVIGATION_TIMEOUT_MS = 30_000
@@ -76,10 +80,7 @@ SETTLE_TIMEOUT_MS = 15_000
 MAX_ROBOTS_REDIRECTS = 5
 MAX_RENDER_PASSES = 3
 BLOCKED_RESOURCE_TYPES = frozenset({"image", "font", "media"})
-_CHALLENGE_STATUSES = frozenset({403, 429})
-# Generic interstitial markers (not per-platform parsing): a challenge page,
-# whatever the vendor, names its challenge or CAPTCHA.
-_CHALLENGE_MARKERS = ("challenge-platform", "cf-chl", "captcha", "just a moment")
+_CHALLENGE_STATUSES = STOP_STATUSES
 
 
 class BrowserSession(NamedTuple):
@@ -142,27 +143,17 @@ class RenderStats:
         }
 
 
-def is_challenge(status: int, headers: Mapping[str, str], text: str) -> bool:
-    """A bot challenge: Cloudflare's ``cf-mitigated`` header, or a refusal naming one."""
-    if headers.get("cf-mitigated", "").lower() == "challenge":
-        return True
-    head = text[:20_000].lower()
-    return status in _CHALLENGE_STATUSES | {503} and any(m in head for m in _CHALLENGE_MARKERS)
-
-
 def robots_rules(answer: RobotsAnswer) -> tuple[Protego | None, str]:
-    """RFC 9309 over a browser read: the rules, or ``None`` and why the host is skipped.
-
-    (ADR-0010 Amendment 7) Only a readable 2xx has rules; anything else allows all. A
-    challenged robots.txt skips the host: a challenge is a refusal, not an absence.
-    """
-    if answer.challenged:
+    """Rules for the browser, or ``None`` and why the host is deferred."""
+    if answer.challenged or answer.redirects > MAX_ROBOTS_REDIRECTS:
         return None, "robots_unavailable"
     status = answer.status
     readable = status is not None and 200 <= status < 300  # noqa: PLR2004 - status classes
-    if readable and answer.redirects <= MAX_ROBOTS_REDIRECTS:
+    if readable:
         return Protego.parse(answer.text), "robots_disallowed"
-    return Protego.parse(""), "robots_disallowed"
+    if status in ROBOTS_MISSING_STATUSES:
+        return Protego.parse(""), "robots_disallowed"
+    return None, "robots_unavailable"
 
 
 def stays_on(start: str, url: str) -> bool:
@@ -240,11 +231,14 @@ class RequestPolicy:
         robots: RobotsCache,
         public_host: Callable[[str], bool],
         pace: Callable[[str, float], None],
+        stopped: Callable[[str], int | None] = lambda _host: None,
     ) -> None:
+        """``stopped(host)``: the status that stopped a host that refused us, else ``None``."""
         self._start = start_url
         self._robots = robots
         self._public_host = public_host
         self._pace = pace
+        self._stopped = stopped
         self.navigation_refused: str | None = None
         self.pending: dict[str, list[str]] = {}  # origin -> aborted sub-request URLs
         self.subrequests = 0
@@ -279,6 +273,8 @@ class RequestPolicy:
             return "resource_type"
         if not self._public_host(_host(url)):
             return "non_public_host"
+        if (stopped := self._stopped(_host(url))) is not None:
+            return f"http_{stopped}"  # (ADR-0010 Amendment 8) the host refused us
         if main_navigation and not stays_on(self._start, url):
             return "redirect_refused"
         if split.path == "/robots.txt":
@@ -332,7 +328,9 @@ class BrowserRenderer:
         hosts: HostState | None = None,
     ) -> None:
         """``hosts``: browser-read robots.txt decisions shared with the run's other
-        renderers (ADR-0034). Pacing comes from the ``pace`` each render is given.
+        renderers (ADR-0034), and the hosts that refused us (ADR-0010 Amendment 8), shared
+        with the fetcher when it is given the same one. Pacing comes from the ``pace``
+        each render is given.
 
         Playwright's sync objects belong to the thread that started them: the browser
         starts on the first render, so create, use and close a renderer in one thread.
@@ -349,7 +347,8 @@ class BrowserRenderer:
         self._robots_context: Any = None
         self._public: dict[str, bool] = {}
         self._pace: Callable[[str, float], None] = lambda _host, _delay: None
-        self._robots = RobotsCache(self._read_robots, user_agent, hosts)
+        self._hosts = hosts or HostState()
+        self._robots = RobotsCache(self._read_robots, user_agent, self._hosts)
         self.stats = RenderStats()
 
     @property
@@ -386,10 +385,13 @@ class BrowserRenderer:
             self._session = session
         return self._session
 
-    def _new_context(self) -> Any:  # noqa: ANN401 - playwright BrowserContext
+    def _new_context(self, *, javascript: bool = True) -> Any:  # noqa: ANN401
         # Service workers are blocked so every request passes the interception handler.
         return self._started().browser.new_context(
-            user_agent=self.user_agent, service_workers="block", accept_downloads=False
+            user_agent=self.user_agent,
+            service_workers="block",
+            accept_downloads=False,
+            java_script_enabled=javascript,
         )
 
     def _is_public(self, host: str) -> bool:
@@ -403,19 +405,34 @@ class BrowserRenderer:
 
     # -- robots.txt through the browser ----------------------------------------
 
+    def _stopped(self, host: str) -> int | None:
+        return self._hosts.stopped(host, self._clock())
+
+    def _note_answer(self, response: Any, *, challenged: bool) -> None:  # noqa: ANN401
+        """Record a document's answer: a refusal stops its host (ADR-0010 Amendment 8)."""
+        self._hosts.note_answer(
+            _host(str(response.url)),
+            int(response.status),
+            dict(response.headers),
+            self._clock(),
+            challenged=challenged,
+        )
+
     def _read_robots(self, origin: str) -> RobotsAnswer:
+        if self._stopped(_host(origin)) is not None:
+            return RobotsAnswer(None)  # the host refused us: unavailable, not asked
         session = self._started()
         if self._robots_context is None:
-            self._robots_context = self._new_context()
+            self._robots_context = self._new_context(javascript=False)
         page = self._robots_context.new_page()
         documents: list[Any] = []
         page.on("response", _main_documents(page, documents))
         _intercept(
             self._robots_context,
             page,
-            lambda url, kind, _main: (
+            lambda url, _kind, main: (
                 None
-                if kind not in BLOCKED_RESOURCE_TYPES and self._is_public(_host(url))
+                if main and self._is_public(_host(url)) and self._stopped(_host(url)) is None
                 else "blocked"
             ),
             session.error,
@@ -433,12 +450,25 @@ class BrowserRenderer:
             if final is None:
                 return RobotsAnswer(None)  # timeout or network error: unreachable
             status = int(final.status)
-            text = _body(final, session)
+            headers = dict(final.headers)
+            try:
+                text = str(final.text())
+            except session.error:
+                text = ""
+                if status not in ROBOTS_MISSING_STATUSES:
+                    self._note_answer(final, challenged=is_challenge(status, headers, text))
+                    return RobotsAnswer(None)
+            self._note_answer(final, challenged=is_challenge(status, headers, text))
+            if 200 <= status < 300 and (  # noqa: PLR2004
+                robots_is_html(headers.get("content-type", ""), text)
+                or len(text.encode("utf-8")) > MAX_BODY_BYTES
+            ):
+                return RobotsAnswer(None)
             return RobotsAnswer(
                 status,
                 text,
                 redirects=_redirects(final),
-                challenged=is_challenge(status, dict(final.headers), text),
+                challenged=is_challenge(status, headers, text),
             )
         finally:
             page.close()
@@ -466,11 +496,22 @@ class BrowserRenderer:
     def _failure(self, outcome: Literal["failed", "skipped"], reason: str) -> CaptureFailure:
         return CaptureFailure(outcome, reason, datetime.fromtimestamp(self._clock(), UTC))
 
+    def _refused(self, reason: str) -> CaptureFailure:
+        """A refused navigation's Capture: a stopped host's ``http_<status>`` fails, the
+        policy's own refusals skip."""
+        if reason.startswith("http_"):
+            return self._failure("failed", reason)
+        return self._failure("skipped", _navigation_reason(reason))
+
     def _render(self, url: str) -> FetchResult | CaptureFailure:
         """Render passes until no aborted sub-request turns out to be allowed."""
         for done in range(1, MAX_RENDER_PASSES + 1):
             policy = RequestPolicy(
-                url, robots=self._robots, public_host=self._is_public, pace=self._pace
+                url,
+                robots=self._robots,
+                public_host=self._is_public,
+                pace=self._pace,
+                stopped=self._stopped,
             )
             outcome = self._render_pass(url, policy)
             again = False
@@ -493,7 +534,7 @@ class BrowserRenderer:
         # page never opens one.
         refused = policy.decide(url, "document", main_navigation=True)
         if refused is not None:
-            return self._failure("skipped", _navigation_reason(refused))
+            return self._refused(refused)
         session = self._started()
         context = self._new_context()
         try:
@@ -516,12 +557,13 @@ class BrowserRenderer:
             except session.error:
                 refusal = policy.navigation_refused
                 if refusal is not None:
-                    return self._failure("skipped", _navigation_reason(refusal))
+                    return self._refused(refusal)
                 final = _final_document(documents)
                 if final is None:
                     return self._failure("failed", "network_error")
                 # An empty 4xx/5xx body fails the navigation, yet it answered.
                 status = int(final.status)
+                self._note_answer(final, challenged=is_challenge(status, dict(final.headers), ""))
                 if status in _CHALLENGE_STATUSES:
                     return self._failure("skipped", "bot_challenge")
                 return self._failure("failed", f"http_{status}")
@@ -550,7 +592,10 @@ class BrowserRenderer:
         status = int(final.status) if final is not None else 0
         html = str(page.content())
         headers = dict(final.headers) if final is not None else {}
-        if is_challenge(status, headers, html) or status in _CHALLENGE_STATUSES:
+        challenged = is_challenge(status, headers, html)
+        if final is not None:
+            self._note_answer(final, challenged=challenged)
+        if challenged or status in _CHALLENGE_STATUSES:
             return self._failure("skipped", "bot_challenge")
         if status != 200:  # noqa: PLR2004
             return self._failure("failed", f"http_{status}" if status else "network_error")
@@ -644,14 +689,6 @@ def _final_document(documents: list[Any]) -> Any:  # noqa: ANN401
     """The last main-frame document that is not a redirect (a challenge may reload)."""
     finals = [doc for doc in documents if not 300 <= int(doc.status) < 400]  # noqa: PLR2004
     return finals[-1] if finals else None
-
-
-def _body(response: Any, session: BrowserSession) -> str:  # noqa: ANN401
-    """A response's text, or ``""`` when the browser kept no body for it."""
-    try:
-        return str(response.text())
-    except session.error:
-        return ""
 
 
 def _redirects(response: Any) -> int:  # noqa: ANN401 - playwright Response
