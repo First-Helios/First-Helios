@@ -454,6 +454,12 @@ Owner decisions in session S6d (ADR-0015 acceptance):
    owner accepted that risk for robots-allowed pages. The §4 measurement (render
    success, quality bars on rendered pages, Pi time and RAM) still gates enabling
    it on Pi runs.
+
+   **Superseded in part (2026-12-17):** [ADR-0010 Amendment 8](./0010-website-and-menu-url-resolution.md#amendment-8-2026-12-17-accepted-a-failed-robotstxt-read-defers-and-a-refusal-stops-the-host)
+   retires the `403` trigger. A page the static fetch was refused (`403`, `429`) is never
+   rendered, and its host is sent nothing more that run. §4's trigger is again a page that was
+   read: a platform page that fails the classifier, or an own-site page that looks
+   JavaScript-only.
 3. **Built in S6d part 2 (2026-09-29).** `packages/helios_parsing/` (segmentation,
    the validator's v3 price tokens, the classifier's page text and layout features),
    `apps/menu_pipeline/` (`models.py`: manifest `config/models.yaml`, checksum-refusing

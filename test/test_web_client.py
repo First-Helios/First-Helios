@@ -8,6 +8,7 @@ otherwise) and the clocks are fakes, so throttling and cache expiry are exact.
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 import socket
 from datetime import UTC, datetime, timedelta
@@ -22,12 +23,14 @@ from apps.discovery.web_client import (
     CACHE_TTL_S,
     MAX_BODY_BYTES,
     CaptureFailure,
+    HostState,
     MenuUrlDiscovery,
     PageRenderer,
     PageVerifier,
     PlatformAmbiguous,
     SiteFetcher,
     is_public_address,
+    retry_after_s,
 )
 
 if TYPE_CHECKING:
@@ -86,6 +89,7 @@ def _fetcher(
     renderer: PageRenderer | None = None,
     follow_menu_hubs: bool = False,
     robots_unavailable_since: Callable[[str], datetime | None] | None = None,
+    hosts: HostState | None = None,
 ) -> SiteFetcher:
     def handle(request: httpx.Request) -> httpx.Response:
         if calls is not None:
@@ -113,6 +117,7 @@ def _fetcher(
         renderer=renderer,
         follow_menu_hubs=follow_menu_hubs,
         robots_unavailable_since=robots_unavailable_since,
+        hosts=hosts,
     )
 
 
@@ -322,34 +327,45 @@ def test_robots_rules_follow_rfc_9309(
         assert fetcher.allowed(f"https://k.com{path}") is expected
 
 
-@pytest.mark.parametrize("status", [401, 403, 404, 410])
-def test_robots_4xx_allows_all(tmp_path: Path, status: int) -> None:
+@pytest.mark.parametrize("status", [404, 410])
+def test_missing_robots_allows_all(tmp_path: Path, status: int) -> None:
     routes = {"/robots.txt": (status, "", _TEXT), "/menu": (200, "<html>m</html>", _HTML)}
     with _fetcher(tmp_path, routes) as fetcher:
         assert fetcher.allowed("https://k.com/menu") is True
 
 
-# -- (ADR-0010 Amendment 7) a robots.txt we can't use no longer stops the crawl ---------
-
-
-@pytest.mark.parametrize("status", [500, 503])
-def test_robots_5xx_allows_all_at_once(tmp_path: Path, status: int) -> None:
+@pytest.mark.parametrize("status", [401, 403, 429, 500, 503])
+def test_refused_or_failed_robots_defers_the_site(tmp_path: Path, status: int) -> None:
     calls: list[str] = []
     routes = {"/robots.txt": (status, "", _TEXT), "/menu": (200, "<html>m</html>", _HTML)}
     with _fetcher(tmp_path, routes, calls=calls) as fetcher:
-        assert fetcher.fetch("https://k.com/menu") is not None
-    assert calls == ["https://k.com/robots.txt", "https://k.com/menu"]
+        attempt = fetcher.fetch_page("https://k.com/menu")
+    assert isinstance(attempt, CaptureFailure)
+    assert (attempt.outcome, attempt.reason_code) == ("skipped", "robots_unavailable")
+    assert calls == ["https://k.com/robots.txt"]
 
 
-def test_unreachable_robots_allows_all_at_once(tmp_path: Path) -> None:
+@pytest.mark.parametrize("headers", [{"cf-mitigated": "challenge"}, {"content-type": _HTML}])
+def test_a_200_challenge_or_html_page_is_not_a_robots_file(
+    tmp_path: Path, headers: dict[str, str]
+) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/robots.txt"
+        return httpx.Response(200, headers=headers, text="<html>Checking your browser</html>")
+
+    with _fetcher(tmp_path, {}, handler=handle) as fetcher:
+        assert not fetcher.allowed("https://k.com/menu")
+
+
+def test_unreachable_robots_defers_the_site(tmp_path: Path) -> None:
     calls: list[str] = []
 
     def handle(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectTimeout("slow")
 
     with _fetcher(tmp_path, {}, calls=calls, handler=handle) as fetcher:
-        assert fetcher.fetch("https://k.com/") is None  # the homepage doesn't answer either
-    assert calls == ["https://k.com/robots.txt", "https://k.com/"]
+        assert fetcher.fetch("https://k.com/") is None
+    assert calls == ["https://k.com/robots.txt"]
 
 
 def test_robots_redirect_off_site_is_followed_and_its_rules_apply(tmp_path: Path) -> None:
@@ -374,20 +390,19 @@ def test_robots_redirect_off_site_to_a_404_allows_all(tmp_path: Path) -> None:
         assert fetcher.allowed("https://k.com/menu") is True
 
 
-def test_more_than_five_robots_redirects_allow_all(tmp_path: Path) -> None:
+def test_more_than_five_robots_redirects_defer_the_site(tmp_path: Path) -> None:
     routes = {
         f"https://h{i}.example/robots.txt": (301, f"https://h{i + 1}.example/robots.txt", _TEXT)
         for i in range(8)
     }
     with _fetcher(tmp_path, routes) as fetcher:
-        assert fetcher.allowed("https://h0.example/menu") is True
-        assert fetcher.robots_unavailable_for("https://h0.example/") is None
+        assert fetcher.allowed("https://h0.example/menu") is False
 
 
-def test_an_oversized_robots_allows_all(tmp_path: Path) -> None:
+def test_an_oversized_robots_defers_the_site(tmp_path: Path) -> None:
     big = "User-agent: *\nDisallow: /menu\n" + "#" * MAX_BODY_BYTES
     with _fetcher(tmp_path, {"/robots.txt": (200, big, _TEXT)}) as fetcher:
-        assert fetcher.allowed("https://k.com/menu") is True
+        assert fetcher.allowed("https://k.com/menu") is False
 
 
 def test_a_robots_redirect_cached_under_the_old_rule_is_read_again(tmp_path: Path) -> None:
@@ -416,32 +431,14 @@ def _unavailable(since: datetime | None) -> Callable[[str], datetime | None]:
     return lambda host: since if host == "k.com" else None
 
 
-@pytest.mark.parametrize("status", [500, 503])
-def test_robots_5xx_for_30_days_allows_all_and_notes_it(tmp_path: Path, status: int) -> None:
-    since = _days_ago(30)
-    routes = {
-        "/robots.txt": (status, "", _TEXT),
-        "/": (200, "<html><body><a href='/menu'>Menu</a></body></html>", _HTML),
-        "/menu": (200, _MENU_PAGE, _HTML),
-    }
-    with _fetcher(tmp_path, routes, robots_unavailable_since=_unavailable(since)) as fetcher:
-        found = _menus(fetcher, "https://www.k.com/")
-    assert [m.menu_url for m in found] == ["https://www.k.com/menu"]
-    assert found[0].robots_unavailable_since == since
-
-
-def test_robots_5xx_for_under_30_days_is_crawled_and_keeps_the_record(tmp_path: Path) -> None:
-    # (ADR-0010 Amendment 7) no wait any more; the record still dates the host
-    since = _days_ago(2)
-    routes = {
-        "/robots.txt": (503, "", _TEXT),
-        "/": (200, "<html><body><a href='/menu'>Menu</a></body></html>", _HTML),
-        "/menu": (200, _MENU_PAGE, _HTML),
-    }
-    with _fetcher(tmp_path, routes, robots_unavailable_since=_unavailable(since)) as fetcher:
-        found = _menus(fetcher, "https://k.com/")
-    assert [m.menu_url for m in found] == ["https://k.com/menu"]
-    assert found[0].robots_unavailable_since == since
+@pytest.mark.parametrize("days", [2, 45])
+def test_an_unreachable_robots_keeps_its_record_and_defers(tmp_path: Path, days: int) -> None:
+    since = _days_ago(days)
+    with _fetcher(
+        tmp_path, {"/robots.txt": (503, "", _TEXT)}, robots_unavailable_since=_unavailable(since)
+    ) as fetcher:
+        assert not fetcher.allowed("https://www.k.com/menu")
+        assert fetcher.robots_unavailable_for("https://www.k.com/") == since
 
 
 def test_a_readable_robots_applies_its_rules_whatever_the_record(tmp_path: Path) -> None:
@@ -463,7 +460,6 @@ def test_a_4xx_robots_carries_no_unreachable_note(tmp_path: Path) -> None:
 
 
 def test_an_unreachable_site_keeps_its_robots_unavailable_verdict(tmp_path: Path) -> None:
-    # The rule lets the crawl in, but nothing answers: ADR-0032 Am 1 still moves on.
     calls: list[str] = []
 
     def handle(request: httpx.Request) -> httpx.Response:
@@ -479,7 +475,7 @@ def test_an_unreachable_site_keeps_its_robots_unavailable_verdict(tmp_path: Path
         attempt = fetcher.discover_menu_attempt("https://k.com/")
     assert isinstance(attempt, CaptureFailure)
     assert (attempt.outcome, attempt.reason_code) == ("skipped", "robots_unavailable")
-    assert "https://k.com/" in calls, "the homepage was tried under the rule"
+    assert calls == ["https://k.com/robots.txt"]
 
 
 def test_reverification_reads_robots_again_and_drops_the_note(tmp_path: Path) -> None:
@@ -504,7 +500,8 @@ def test_reverification_reads_robots_again_and_drops_the_note(tmp_path: Path) ->
         handler=handle,
         robots_unavailable_since=_unavailable(_days_ago(40)),
     ) as fetcher:
-        assert _menus(fetcher, "https://k.com/")[0].robots_unavailable_since is not None
+        assert _menus(fetcher, "https://k.com/") == ()
+        assert fetcher.robots_unavailable_for("https://k.com/") is not None
         state["robots"] = 200
         clock.wall += CACHE_TTL_S + 1  # the next run: robots.txt is read again
         again = fetcher.verify_menu_attempt(
@@ -522,7 +519,7 @@ def test_without_a_record_an_unreachable_robots_is_dated_by_this_attempt(tmp_pat
     with _fetcher(
         tmp_path, routes, clock=clock, robots_unavailable_since=_unavailable(None)
     ) as fetcher:
-        assert fetcher.allowed("https://k.com/menu") is True
+        assert fetcher.allowed("https://k.com/menu") is False
         assert fetcher.robots_unavailable_for("https://k.com/") == datetime.fromtimestamp(
             clock.wall, UTC
         )
@@ -1426,3 +1423,183 @@ def test_a_moved_websites_page_is_rechecked_at_the_new_host(tmp_path: Path) -> N
         )
     assert isinstance(result, MenuUrlDiscovery)
     assert result.site_html == _NEW_HOME
+
+
+# -- refusals stop the host (ADR-0010 Amendment 8) ------------------------------
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        httpx.ConnectTimeout("slow"),
+        httpx.ReadTimeout("slow"),
+        httpx.ConnectError("[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed"),
+        httpx.RemoteProtocolError("reset"),
+    ],
+)
+def test_a_robots_network_or_tls_failure_defers_the_site(
+    tmp_path: Path, error: httpx.HTTPError
+) -> None:
+    calls: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        raise error
+
+    with _fetcher(tmp_path, {}, calls=calls, handler=handle) as fetcher:
+        attempt = fetcher.fetch_page("https://k.com/menu")
+    assert isinstance(attempt, CaptureFailure)
+    assert (attempt.outcome, attempt.reason_code) == ("skipped", "robots_unavailable")
+    assert calls == ["https://k.com/robots.txt"]
+
+
+@pytest.mark.parametrize("status", [403, 429])
+def test_a_refused_page_stops_its_host_for_the_run(tmp_path: Path, status: int) -> None:
+    calls: list[str] = []
+    routes = {
+        "/robots.txt": (404, "", _TEXT),
+        "https://k.com/a": (status, "no", _HTML),
+        "https://k.com/b": (200, "<html>b</html>", _HTML),
+        "https://other.com/b": (200, "<html>b</html>", _HTML),
+    }
+    with _fetcher(tmp_path, routes, calls=calls) as fetcher:
+        first = fetcher.fetch_page("https://k.com/a")
+        second = fetcher.fetch_page("https://k.com/b")
+        www = fetcher.fetch_page("https://www.k.com/b")  # the same site: its robots.txt neither
+        elsewhere = fetcher.fetch_page("https://other.com/b")
+    assert isinstance(first, CaptureFailure) and first.reason_code == f"http_{status}"
+    assert isinstance(second, CaptureFailure)
+    assert (second.outcome, second.reason_code) == ("failed", f"http_{status}")
+    assert isinstance(www, CaptureFailure)
+    assert not isinstance(elsewhere, CaptureFailure)
+    assert [c for c in calls if "k.com" in c and "other" not in c] == [
+        "https://k.com/robots.txt",
+        "https://k.com/a",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("headers", "body"),
+    [({"cf-mitigated": "challenge"}, "wait"), ({}, "<title>Just a moment...</title>")],
+)
+def test_a_challenge_stops_its_host(tmp_path: Path, headers: dict[str, str], body: str) -> None:
+    calls: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        if request.url.path == "/a":
+            return httpx.Response(503, headers=headers, text=body)
+        return httpx.Response(200, text="<html>b</html>", headers={"content-type": _HTML})
+
+    with _fetcher(tmp_path, {}, calls=calls, handler=handle) as fetcher:
+        fetcher.fetch_page("https://k.com/a")
+        second = fetcher.fetch_page("https://k.com/b")
+    assert isinstance(second, CaptureFailure) and second.reason_code == "http_503"
+    assert calls == ["https://k.com/robots.txt", "https://k.com/a"]
+
+
+def test_a_403_robots_txt_defers_every_page_of_the_host(tmp_path: Path) -> None:
+    calls: list[str] = []
+    routes = {"/robots.txt": (403, "", _TEXT), "/a": (200, "<html>a</html>", _HTML)}
+    with _fetcher(tmp_path, routes, calls=calls) as fetcher:
+        reasons = [fetcher.fetch_page(f"https://k.com/{p}") for p in ("a", "b")]
+    assert [(r.outcome, r.reason_code) for r in reasons if isinstance(r, CaptureFailure)] == [
+        ("skipped", "robots_unavailable"),
+        ("skipped", "robots_unavailable"),
+    ]
+    assert calls == ["https://k.com/robots.txt"]
+
+
+def test_retry_after_holds_the_host_in_this_run_and_the_next(tmp_path: Path) -> None:
+    calls: list[str] = []
+    clock = FakeClock()
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        if request.url.path == "/busy":
+            return httpx.Response(503, headers={"retry-after": "120"})
+        return httpx.Response(200, text="<html>ok</html>", headers={"content-type": _HTML})
+
+    with _fetcher(tmp_path, {}, calls=calls, clock=clock, handler=handle) as fetcher:
+        fetcher.fetch_page("https://k.com/busy")
+        held = fetcher.fetch_page("https://k.com/a")
+    assert isinstance(held, CaptureFailure) and held.reason_code == "http_503"
+    assert "https://k.com/a" not in calls
+
+    clock.wall += 60  # a new run (a new fetcher and host state): still held
+    with _fetcher(tmp_path, {}, calls=calls, clock=clock, handler=handle) as fetcher:
+        assert isinstance(fetcher.fetch_page("https://k.com/b"), CaptureFailure)
+    assert "https://k.com/b" not in calls
+
+    clock.wall += 61  # past Retry-After
+    with _fetcher(tmp_path, {}, calls=calls, clock=clock, handler=handle) as fetcher:
+        assert not isinstance(fetcher.fetch_page("https://k.com/c"), CaptureFailure)
+    assert calls[-1] == "https://k.com/c"
+
+
+def test_a_429_robots_retry_after_is_honoured_by_a_later_run(tmp_path: Path) -> None:
+    calls: list[str] = []
+    clock = FakeClock()
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429, headers={"retry-after": str(30 * 24 * 3600)})
+
+    with _fetcher(tmp_path, {}, calls=calls, clock=clock, handler=handle) as fetcher:
+        assert not fetcher.allowed("https://k.com/menu")
+    clock.wall += 8 * 24 * 3600  # the cached robots.txt has expired; Retry-After has not
+    with _fetcher(tmp_path, {}, calls=calls, clock=clock, handler=handle) as fetcher:
+        assert not fetcher.allowed("https://k.com/menu")
+    assert calls == ["https://k.com/robots.txt"]
+
+
+def test_retry_after_s_reads_seconds_and_http_dates() -> None:
+    now = 1_800_000_000.0
+    later = datetime.fromtimestamp(now + 90, UTC).strftime("%a, %d %b %Y %H:%M:%S GMT")
+    earlier = datetime.fromtimestamp(now - 90, UTC).strftime("%a, %d %b %Y %H:%M:%S GMT")
+    assert retry_after_s("120", now) == 120.0
+    assert retry_after_s(later, now) == 90.0
+    assert retry_after_s(earlier, now) == 0.0
+    assert retry_after_s("soon", now) is None
+    assert retry_after_s(None, now) is None
+
+
+def test_a_robots_entry_cached_under_an_older_policy_is_read_again(tmp_path: Path) -> None:
+    # (review R10) an entry from before Amendment 8 lost the challenge signal: a fresh read
+    # of this 404 is a challenge, so the site is deferred, not allowed from the old entry
+    url = "https://k.com/robots.txt"
+    old_entry = {
+        "fetched_at": FakeClock().wall,
+        "reason_code": None,
+        "result": {
+            "url": url,
+            "status": 404,
+            "body_b64": "",
+            "encoding": "utf-8",
+            "content_type": _TEXT,
+            "content_hash": "sha256:" + hashlib.sha256(b"").hexdigest(),
+        },
+    }
+    (tmp_path / f"{hashlib.sha256(url.encode()).hexdigest()}.json").write_text(
+        json.dumps(old_entry), encoding="utf-8"
+    )
+    calls: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(404, headers={"cf-mitigated": "challenge"})
+
+    with _fetcher(tmp_path, {}, calls=calls, handler=handle) as fetcher:
+        assert not fetcher.allowed("https://k.com/menu")
+    assert calls == [url]
+
+
+def test_a_cached_refusal_stops_the_host_in_a_restarted_run(tmp_path: Path) -> None:
+    calls: list[str] = []
+    routes = {"/robots.txt": (404, "", _TEXT), "/a": (429, "slow", _HTML), "/b": (200, "b", _HTML)}
+    with _fetcher(tmp_path, routes, calls=calls) as fetcher:
+        fetcher.fetch_page("https://k.com/a")
+    with _fetcher(tmp_path, routes, calls=calls) as fetcher:  # restarted: the cache answers
+        fetcher.fetch_page("https://k.com/a")
+        held = fetcher.fetch_page("https://k.com/b")
+    assert isinstance(held, CaptureFailure) and held.reason_code == "http_429"
+    assert calls == ["https://k.com/robots.txt", "https://k.com/a"]

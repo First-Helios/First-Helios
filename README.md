@@ -159,7 +159,9 @@ This section is the single current-status page. Other docs link here.
 - **Website and menu-URL resolution**: `apps/discovery/resolve_urls.py`,
   `url_pipeline.py`, `menu_url.py`, `web_client.py`, `registry.py`
   (+ `config/sources.yaml`). Bronze-first, robots-aware, rate-limited
-  (ADR-0010, ADR-0011). When a venue's website is a wrong link (dead domain,
+  (ADR-0010, ADR-0011). A robots.txt that is not a readable `2xx` or a `404`/`410` defers the
+  site. A `403`, `429` or bot challenge stops the host for the run, with no browser retry, and
+  `Retry-After` is honoured across runs (ADR-0010 Amendment 8). When a venue's website is a wrong link (dead domain,
   refused redirect, social link, homepage 404, robots unavailable), the websites
   of its assigned Foursquare and OSM records are tried next, through the same
   checks (ADR-0032 Amendment 1, `apps/discovery/leads/catalog.py`). `--workers N` works
@@ -175,7 +177,7 @@ This section is the single current-status page. Other docs link here.
   evaluations: [v1](./docs/reviews/2026-09-29-classifier-v1-evaluation.md),
   [v2 and rendering](./docs/reviews/2026-09-29-s6f-render-measurement.md)); it runs
   in the `worker` image target. `--render` renders platform pages the static fetch
-  can't verify and JavaScript-only own-site pages with headed Chromium under Xvfb
+  read but can't verify (never a refused one) and JavaScript-only own-site pages with headed Chromium under Xvfb
   (`apps/menu_pipeline/render.py`; ADR-0013 Amendments 1–2); off for Pi runs until
   the Pi measurement is recorded.
 - **Venue lifecycle**: `apps/discovery/lifecycle.py`, `apps/discovery/models.py`.

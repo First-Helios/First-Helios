@@ -11,8 +11,9 @@ current venue has saved (resolved ``menu-url-discovery`` records), one run:
    fails is a skipped Capture: ``js_only`` when the §4 render trigger would
    render it (a platform page, or an own-site page that looks
    JavaScript-only), else ``not_menu``. With a renderer (``--render``, off by
-   default) a ``js_only`` page, or a platform page answering ``403``, is
-   rendered once and classified again; the render is its own Capture. (ADR-0029
+   default) a ``js_only`` page is rendered once and classified again; the render
+   is its own Capture. A refused page (``403``, ``429``) is never rendered
+   (ADR-0010 Amendment 8). (ADR-0029
    D3) A PDF response is read into an HTML document, segmented and
    classified the same way (``failed/pdf_unreadable`` or ``pdf_no_text`` when it
    can't be read); a ``.pdf`` link that answers with anything else is
@@ -370,9 +371,7 @@ class MenuPageWriter:
         self._pdf_linked = False
         static = self._fetcher.fetch_page(target.url)
         if isinstance(static, CaptureFailure):
-            self._attempt(target.url, static)
-            if self._renderer is not None and target.platform and static.reason_code == "http_403":
-                self._render(target)  # Amendment 1: a refused platform page is rendered
+            self._attempt(target.url, static)  # a refusal is never rendered (ADR-0010 Am 8)
         elif is_pdf(static.content_type, static.body):
             self._pdf(target, static)
         elif is_pdf_link(target.url):  # (ADR-0029 D2) a PDF link that now answers otherwise

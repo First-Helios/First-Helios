@@ -16,27 +16,43 @@ that publishes current restaurant menu prices for the Austin, Texas metro at
 with the Helios token above appended, for example
 `Mozilla/5.0 (X11; Linux aarch64) … Chrome/… Safari/537.36 helios-v2-discovery/0.1 (+https://github.com/First-Helios/First-Helios)`.
 Every request we send carries a `helios-v2-…` token, rendered or not. We use no stealth plugins
-and never present ourselves as another crawler.
+and never present ourselves as another crawler. A page that refused us (see
+[Blocks and challenges](#blocks-and-challenges)) is never retried in Chromium.
 
 **Signed requests.** Requests that aren't rendered may also carry a
 [Web Bot Auth](https://developers.cloudflare.com/bots/reference/bot-verification/web-bot-auth/)
 signature (`Signature-Agent: "https://firsthelios.com"`, with `Signature-Input` and `Signature`)
 that proves they come from us. The public key directory is
-<https://firsthelios.com/.well-known/http-message-signatures-directory>. The signature only adds
+<https://firsthelios.com/.well-known/http-message-signatures-directory>. Only requests that pass
+Web Bot Auth verification receive verified status. Requests without a valid signature, including
+every page loaded in Chromium (those are not signed), are unverified even though they carry the
+Helios token, and a site may treat them like any other unverified client. The signature only adds
 to the User-Agent above; everything on this page applies to signed requests too.
 
 ## What we fetch, and how often
 
 - **Sites:** public websites of restaurants, cafés, bars and food trucks in the Austin–Round Rock
-  area, plus their public pages on ordering platforms (for example Toast, Square, DoorDash) when
-  the restaurant's own site links them.
+  area. A restaurant's website comes from public place data (Overture Maps, Foursquare Open Source
+  Places, OpenStreetMap) or from a short list of corrections we keep by hand.
+- **Ordering platforms** (for example Toast, Square, DoorDash). We fetch a restaurant's public page
+  on an ordering platform in two cases:
+  - **The page is listed as the restaurant's website.** We fetch that page itself, plus the
+    platform's robots.txt. We don't look for other pages on the platform from it, and we don't
+    fetch a platform's own homepage.
+  - **The restaurant's own site links to the page.** We follow the link from the homepage, one
+    page per platform. When a chain's homepage links several of its locations on one platform, we
+    fetch a few of those pages to find the one for this location.
+
+  The robots.txt, rate and refusal rules on this page apply to each platform's host as they do to
+  any other host.
 - **Pages:** the homepage, robots.txt, sitemaps, and pages that look like a menu or an ordering
   page. We don't submit forms, log in, add to carts or place orders.
 - **Rate:** at most **one page request per second per host**, slower when robots.txt sets a
   `Crawl-delay`. A site whose `Crawl-delay` is over 60 seconds is skipped.
-- **Rendered pages:** when Chromium loads a page, the scripts and data requests that page makes
-  itself are not paced. Each one is checked against its own host's robots.txt first, and images,
-  fonts and media are never fetched.
+- **Rendered pages:** we load a page in Chromium only when we could read it but it needs
+  JavaScript. The scripts and data requests that page makes itself are not paced. Each one is
+  checked against its own host's robots.txt first and never goes to a host that has refused us.
+  Images, fonts and media are never fetched.
 - **Cadence:** a full pass about once a month. A site sees a few dozen page requests per pass at
   most (up to 12 candidate pages, plus robots.txt, sitemaps and the pages' own scripts when
   rendered). Most sites see far fewer.
@@ -51,16 +67,27 @@ match, `Allow`/`Disallow`, `*` and `$`, `Crawl-delay`). That includes the hosts 
 own scripts call.
 
 - A readable robots.txt's rules always apply.
-- If robots.txt is missing (`4xx`), the site is treated as allowing access, as RFC 9309 §2.3.1.3
-  says.
-- If robots.txt can't be read at all (a server error, a timeout, a TLS failure), we currently treat
-  the site as allowing access. The page fetches themselves are still paced and capped as above.
+- If robots.txt returns `404` or `410`, we treat the file as missing and may fetch public pages.
+- Any other result is not permission to crawl. We defer the site: we send it no page requests and
+  read robots.txt again on a later pass. That covers `401`, `403` and `429`, server errors
+  (`5xx`), timeouts, TLS failures and other network failures, a bot challenge, an HTML page
+  instead of a robots file, more than five redirects, and a file over 3 MB.
+- Chromium reads robots.txt itself and follows the same rules.
 
 ## Blocks and challenges
 
-If a site refuses a request (for example `403`), shows a CAPTCHA or a bot challenge, we stop.
-We never solve challenges or CAPTCHAs. We never change our User-Agent, browser fingerprint,
-network or IP address to get past a refusal. A refused site is recorded as refused.
+- **`403`, `429` or a challenge stops us.** If a host answers `403` or `429`, or shows a bot
+  challenge or CAPTCHA, we send it no more requests for the rest of that pass. That applies whether
+  the refusal came from a page or from robots.txt, and to every page on the host, including its
+  robots.txt. A host and its `www.` name count as one host. We don't retry a refused page in
+  Chromium or any other way.
+- **`Retry-After` is honoured.** If a `403`, `429` or `503` response has a `Retry-After` header
+  (seconds or a date), we don't contact that host again before that time, on this pass or a
+  later one.
+- We never solve challenges or CAPTCHAs. We never change our User-Agent, browser fingerprint,
+  network or IP address to get past a refusal.
+- A refused site is recorded as refused. We try it again on the next monthly pass, or later if its
+  `Retry-After` asks for longer.
 
 ## What we do with the data
 

@@ -91,7 +91,7 @@ from apps.discovery.url_pipeline import (
     robots_unavailable_hosts,
 )
 from apps.discovery.url_workers import LockedVerifier, resolve_urls_parallel
-from apps.discovery.web_client import HostState, SiteFetcher
+from apps.discovery.web_client import HostState, SiteFetcher, retry_after_dir
 from apps.menu_pipeline.classifier import load_verifier
 from apps.menu_pipeline.models import DEFAULT_ROOT
 from apps.menu_pipeline.render import BrowserRenderer, RenderStats
@@ -293,7 +293,9 @@ def _main_parallel(
     now: datetime,
 ) -> None:
     """``--workers N > 1`` (ADR-0034): one shared host state, a resolver per worker."""
-    hosts = HostState(min_interval_s=args.min_interval)
+    hosts = HostState(
+        min_interval_s=args.min_interval, retry_after_dir=retry_after_dir(args.cache_dir)
+    )
     signer = signed_identity_signer(args.signed_identity)
     verifier = LockedVerifier(page_check)
     renderers: list[BrowserRenderer] = []
@@ -378,7 +380,11 @@ def main() -> None:
         _main_parallel(args, registry=registry, page_check=page_check, now=now)
         return
     signer = signed_identity_signer(args.signed_identity)
-    renderer = BrowserRenderer(user_agent=_USER_AGENT) if args.render else None
+    # One host state for the fetcher and the renderer: pacing, robots.txt and refusals.
+    hosts = HostState(
+        min_interval_s=args.min_interval, retry_after_dir=retry_after_dir(args.cache_dir)
+    )
+    renderer = BrowserRenderer(user_agent=_USER_AGENT, hosts=hosts) if args.render else None
     unavailable: dict[str, datetime] = {}  # (ADR-0010 Amendment 4) filled from Bronze below
 
     with (
@@ -386,11 +392,11 @@ def main() -> None:
         SiteFetcher(
             cache_dir=args.cache_dir,
             user_agent=_USER_AGENT,
-            min_interval_s=args.min_interval,
             page_check=page_check,
             renderer=renderer,
             follow_menu_hubs=args.follow_menu_hubs,
             robots_unavailable_since=unavailable.get,
+            hosts=hosts,
             signer=signer,
         ) as fetcher,
         get_sessionmaker()() as session,

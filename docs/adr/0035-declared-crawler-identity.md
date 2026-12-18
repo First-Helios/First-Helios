@@ -268,6 +268,63 @@ Cloudflare approves.
   unknown verified bot ID for keyid": the format was read and only the key is unknown. An
   unsigned GET answered `400`.
 
+## Amendment 1 (2026-12-16): the bot page moves to firsthelios.com
+
+**Why.** Cloudflare rejected the BotBase filing. The documentation URL was a GitHub page, nothing
+on firsthelios.com documented the bot, and the filing named no operator, legal entity or contact.
+The rejection asks for: (1) the documentation on the operator's own domain, for example
+`https://firsthelios.com/docs/bot`; (2) the filing's operator set to the legal entity, with its
+registration country, and an about or legal page on firsthelios.com naming it; (3) a contact for
+site owners on that page. Cloudflare's published Web Bot Auth and verified-bot pages (read
+2026-12-16) list none of these, so the rejection text is the requirement.
+
+**Owner decisions (2026-12-16):**
+
+- **Operator:** Abdullah Hijazi, an individual (sole proprietor), registered in Texas, United
+  States. There is no company.
+- **Q5, contact:** `crawler@firsthelios.com` for site owners, and `hijazi@firsthelios.com`, the
+  owner's own address, listed on `/legal` as the owner's contact. Cloudflare Email Routing
+  forwards `crawler@` to it; the owner sets that up in the dashboard. The owner's Gmail address
+  is not published. GitHub issues stay as a second channel.
+- **Documentation URL:** <https://firsthelios.com/docs/bot>. This replaces Q1's GitHub URL.
+  `docs/bot.md` stays in the repo as a copy that says where the published page is.
+
+**What changes:**
+
+- **Frontend:** two static HTML pages with no JavaScript:
+  - `pages/bot.html` at `/docs/bot`: the bot page plus a "Who runs it" section.
+  - `pages/legal.html` at `/legal`: operator, country, both contact addresses (the owner's is
+    `hijazi@firsthelios.com`), and a link to the bot page.
+  - Cloudflare's Email Address Obfuscation hid both addresses behind a script the pages' CSP
+    blocks; each `mailto:` link is wrapped in `<!--email_off-->` (frontend #22).
+  - `dev_server.py`, which serves the public site until the D4 cutover, maps the two paths to the
+    files. `index.html` links both from a footer.
+- **Backend:** `infra/nginx/firsthelios.conf` gets the same two exact locations (no-cache), so the
+  pages stay up after the ADR-0031 D4 cutover. `docs/bot.md` names the operator and contact.
+- **Unchanged:** the User-Agent's `+URL` stays the GitHub one. Pointing it at
+  `https://firsthelios.com/docs/bot` changes `apps/discovery/web_client.py` and the crawler's
+  identity, so it is a separate change. The rejection does not ask for it, and Cloudflare's pages
+  don't require it.
+
+**Resubmission (owner):** deploy the frontend, then check that both URLs answer publicly and that
+mail to `crawler@firsthelios.com` and `hijazi@firsthelios.com` arrives. Then refile in BotBase
+with documentation URL `https://firsthelios.com/docs/bot`, operator "Abdullah Hijazi",
+registration country United States, and `hijazi@firsthelios.com` as the owner's contact.
+
+## Amendment 2 (2026-12-17): what the bot page says about verified status
+
+**Owner statement (2026-12-17):** only requests that pass Web Bot Auth verification receive
+verified status. The bot page (`docs/bot.md`, frontend `pages/bot.html`) now says so. A request
+without a valid signature is unverified even though it carries the Helios token. That includes
+every request when `--signed-identity` is off, and every Chromium render, since renders stay
+unsigned (Stage 1). A site may treat those like any other unverified client. Nothing in the code
+changes.
+
+In the same change, the page describes ADR-0010 Amendment 8: a robots.txt that can't be read
+defers the site, a `403`, `429` or challenge stops the host for the run with no browser retry,
+and `Retry-After` is honoured. It also describes both ways discovery reaches an ordering-platform
+page: listed as the venue's website, or linked from the venue's own site.
+
 ## References
 
 - Record: [P8-51](../reviews/2026-12-07-p8-51-blocked-websites.md);

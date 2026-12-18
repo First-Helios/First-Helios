@@ -25,7 +25,9 @@ from apps.discovery.web_client import (
     MAX_RENDER_CANDIDATES,
     CaptureFailure,
     FetchResult,
+    HostState,
     MenuUrlDiscovery,
+    is_challenge,
     looks_js_only,
 )
 from apps.menu_pipeline.render import (
@@ -34,7 +36,6 @@ from apps.menu_pipeline.render import (
     BrowserSession,
     RobotsAnswer,
     _intercept,
-    is_challenge,
     launch_headed_chromium,
     robots_rules,
     stays_on,
@@ -85,17 +86,17 @@ def _rendered(url: str, html: str = _MENU) -> FetchResult:
 # -- SiteFetcher: platform pages ------------------------------------------------
 
 
-def test_platform_page_refused_statically_is_rendered(tmp_path: Path) -> None:
+@pytest.mark.parametrize("status", [403, 429])
+def test_a_refused_platform_page_is_never_rendered(tmp_path: Path, status: int) -> None:
+    # (ADR-0010 Amendment 8) a refusal is final: no browser retry
     url = "https://www.toasttab.com/local/order/lucky-robot"
-    final = "https://toast.app/r/lucky-robot/order"
-    renderer = _ScriptedRenderer({url: _rendered(final)})
-    routes = {url: (403, "Just a moment...", _HTML)}
+    renderer = _ScriptedRenderer({url: _rendered(url)})
+    routes = {url: (status, "Just a moment...", _HTML)}
     with _fetcher(tmp_path, routes, page_check=_MarkerCheck(), renderer=renderer) as fetcher:
-        found = fetcher.discover_menu_url(url)
-    assert renderer.calls == [url]
-    (menu,) = found
-    assert isinstance(menu, MenuUrlDiscovery)
-    assert (menu.menu_url, menu.signal, menu.render) == (final, "platform", "headed-test")
+        attempt = fetcher.discover_menu_attempt(url)
+    assert renderer.calls == []
+    assert isinstance(attempt, CaptureFailure)
+    assert (attempt.outcome, attempt.reason_code) == ("failed", f"http_{status}")
 
 
 def test_platform_page_failing_the_check_statically_is_rendered(tmp_path: Path) -> None:
@@ -144,7 +145,7 @@ def test_a_render_challenge_is_the_platform_sites_skip_reason(tmp_path: Path) ->
     url = "https://www.doordash.com/store/x-1/"
     renderer = _ScriptedRenderer({url: CaptureFailure("skipped", "bot_challenge", _NOW)})
     with _fetcher(
-        tmp_path, {url: (403, "no", _HTML)}, page_check=_MarkerCheck(), renderer=renderer
+        tmp_path, {url: (200, _SHELL, _HTML)}, page_check=_MarkerCheck(), renderer=renderer
     ) as fetcher:
         attempt = fetcher.discover_menu_attempt(url)
     assert isinstance(attempt, CaptureFailure)
@@ -157,7 +158,7 @@ def test_a_crashed_render_is_a_site_failure_bronze_accepts(tmp_path: Path, reaso
     url = "https://www.doordash.com/store/x-1/"
     renderer = _ScriptedRenderer({url: CaptureFailure("failed", reason, _NOW)})
     with _fetcher(
-        tmp_path, {url: (403, "no", _HTML)}, page_check=_MarkerCheck(), renderer=renderer
+        tmp_path, {url: (200, _SHELL, _HTML)}, page_check=_MarkerCheck(), renderer=renderer
     ) as fetcher:
         attempt = fetcher.discover_menu_attempt(url)
     assert isinstance(attempt, CaptureFailure)
@@ -178,7 +179,7 @@ def test_homepage_platform_link_is_rendered(tmp_path: Path) -> None:
     renderer = _ScriptedRenderer({link: _rendered(link)})
     routes = {
         "https://venue.com/": (200, homepage, _HTML),
-        link: (403, "Just a moment...", _HTML),
+        link: (200, _SHELL, _HTML),
     }
     with _fetcher(tmp_path, routes, page_check=_MarkerCheck(), renderer=renderer) as fetcher:
         found = fetcher.discover_menu_url("https://venue.com/")
@@ -258,11 +259,11 @@ def test_looks_js_only() -> None:
 # -- SiteFetcher: re-verification renders before it rejects ----------------------
 
 
-def test_reverify_renders_a_refused_platform_page(tmp_path: Path) -> None:
+def test_reverify_renders_a_platform_page_failing_the_check(tmp_path: Path) -> None:
     url = "https://order.toasttab.com/online/venue"
     renderer = _ScriptedRenderer({url: _rendered(url)})
     with _fetcher(
-        tmp_path, {url: (403, "no", _HTML)}, page_check=_MarkerCheck(), renderer=renderer
+        tmp_path, {url: (200, _SHELL, _HTML)}, page_check=_MarkerCheck(), renderer=renderer
     ) as fetcher:
         result = fetcher.verify_menu_attempt("https://venue.com/", url, not_before=_NOW)
     assert isinstance(result, MenuUrlDiscovery) and result.render == "headed-test"
@@ -272,7 +273,7 @@ def test_reverify_keeps_a_challenged_platform_page(tmp_path: Path) -> None:
     url = "https://order.toasttab.com/online/venue"
     renderer = _ScriptedRenderer({url: CaptureFailure("skipped", "bot_challenge", _NOW)})
     with _fetcher(
-        tmp_path, {url: (403, "no", _HTML)}, page_check=_MarkerCheck(), renderer=renderer
+        tmp_path, {url: (200, _SHELL, _HTML)}, page_check=_MarkerCheck(), renderer=renderer
     ) as fetcher:
         result = fetcher.verify_menu_attempt("https://venue.com/", url, not_before=_NOW)
     assert isinstance(result, CaptureFailure) and result.reason_code == "bot_challenge"
@@ -282,7 +283,7 @@ def test_reverify_rejects_on_the_rendered_verdict(tmp_path: Path) -> None:
     url = "https://order.toasttab.com/online/venue"
     renderer = _ScriptedRenderer({url: _rendered(url, "<html><body>Jobs</body></html>")})
     with _fetcher(
-        tmp_path, {url: (403, "no", _HTML)}, page_check=_MarkerCheck(), renderer=renderer
+        tmp_path, {url: (200, _SHELL, _HTML)}, page_check=_MarkerCheck(), renderer=renderer
     ) as fetcher:
         result = fetcher.verify_menu_attempt("https://venue.com/", url, not_before=_NOW)
     assert isinstance(result, CaptureFailure) and result.reason_code == "no_menu_found"
@@ -422,6 +423,7 @@ class _Request:
 class _Response:
     def __init__(self, request: _Request, answer: _Resp) -> None:
         self.request = request
+        self.url = request.url
         self.status = answer.status
         self.headers = answer.headers
         self._body = answer.body
@@ -571,7 +573,10 @@ _TOKEN = "helios-test/1.0"  # noqa: S105 - a User-Agent, not a secret
 
 
 def _renderer(
-    answers: dict[str, _Resp], *, private: frozenset[str] = frozenset()
+    answers: dict[str, _Resp],
+    *,
+    private: frozenset[str] = frozenset(),
+    hosts: HostState | None = None,
 ) -> tuple[BrowserRenderer, _Web, list[tuple[str, float]]]:
     web = _Web(answers)
     session = BrowserSession(cast("Any", _Browser(web)), _FakeTimeout, _FakeError, lambda: None)
@@ -582,6 +587,7 @@ def _renderer(
         resolve=lambda host: ["10.0.0.1"] if host in private else ["93.184.216.34"],
         clock=lambda: 1_800_000_000.0,
         monotonic=lambda: 5.0,
+        hosts=hosts,
     )
     return renderer, web, paced
 
@@ -629,18 +635,25 @@ def test_robots_is_read_through_the_browser_following_redirects() -> None:
     assert url not in web.fetched, "a disallowed page is never navigated"
 
 
-def test_a_challenged_robots_txt_makes_the_host_unavailable() -> None:
+@pytest.mark.parametrize(
+    "robots",
+    [
+        _Resp(403, "<script src=/cdn-cgi/challenge-platform/x>"),
+        _Resp(503, "", fails=True),
+        _Resp(200, "<html>Browser check</html>"),
+    ],
+)
+def test_an_unusable_robots_txt_blocks_browser_navigation(robots: _Resp) -> None:
     url = "https://p.example/menu"
-    renderer, _web, paced = _renderer(
+    renderer, web, paced = _renderer(
         {
-            "https://p.example/robots.txt": _Resp(
-                403, "<script src=/cdn-cgi/challenge-platform/x>"
-            ),
+            "https://p.example/robots.txt": robots,
             url: _Resp(200, _MENU),
         }
     )
     result = _render(renderer, paced, url)
     assert isinstance(result, CaptureFailure) and result.reason_code == "robots_unavailable"
+    assert web.fetched == ["https://p.example/robots.txt"]
 
 
 def test_crawl_delay_from_browser_robots_paces_the_navigation() -> None:
@@ -811,13 +824,13 @@ def test_renderer_requires_a_token() -> None:
     [
         (RobotsAnswer(200, "User-agent: *\nDisallow: /a"), False),
         (RobotsAnswer(404), False),
-        (RobotsAnswer(403), False),
-        # (ADR-0010 Amendment 7) anything but a readable 2xx allows all
-        (RobotsAnswer(429), False),
-        (RobotsAnswer(500), False),
-        (RobotsAnswer(None), False),
-        (RobotsAnswer(200, "User-agent: *\nDisallow: /", redirects=6), False),
-        (RobotsAnswer(302), False),
+        (RobotsAnswer(410), False),
+        (RobotsAnswer(403), True),
+        (RobotsAnswer(429), True),
+        (RobotsAnswer(500), True),
+        (RobotsAnswer(None), True),
+        (RobotsAnswer(200, "User-agent: *\nDisallow: /", redirects=6), True),
+        (RobotsAnswer(302), True),
         # a challenge is a refusal, never solved
         (RobotsAnswer(403, challenged=True), True),
         (RobotsAnswer(200, "User-agent: *\nDisallow: /", challenged=True), True),
@@ -827,12 +840,6 @@ def test_robots_rules(answer: RobotsAnswer, skipped: bool) -> None:
     rules, reason = robots_rules(answer)
     assert (rules is None) == skipped
     assert reason == ("robots_unavailable" if skipped else "robots_disallowed")
-
-
-def test_an_unusable_browser_robots_read_allows_everything() -> None:
-    rules, _ = robots_rules(RobotsAnswer(200, "User-agent: *\nDisallow: /", redirects=6))
-    assert rules is not None
-    assert rules.can_fetch("https://k.com/menu", "helios-test")
 
 
 def test_is_challenge_is_generic() -> None:
@@ -901,14 +908,14 @@ def test_a_page_whose_unknown_hosts_all_refuse_is_rendered_once() -> None:
     assert renderer.stats.subrequests_unchecked == 1, "aborted before its robots.txt was read"
 
 
-def test_an_empty_4xx_robots_txt_still_allows_all() -> None:
-    """Regression (live measurement): Chromium fails the navigation on an empty 400/404
-    body; the answer is still a 4xx (allow all), not an unreachable host."""
+def test_an_empty_404_robots_txt_still_allows_all() -> None:
+    """Regression (live measurement): Chromium fails the navigation on an empty 404
+    body, but it still confirms the file is missing."""
     url = "https://shop.square.site/"
     renderer, web, paced = _renderer(
         {
             "https://shop.square.site/robots.txt": _ALLOW_ALL,
-            "https://cdn.example/robots.txt": _Resp(400, "", fails=True),
+            "https://cdn.example/robots.txt": _Resp(404, "", fails=True),
             url: _Resp(200, _MENU, subrequests=(("https://cdn.example/app.js", "script"),)),
         }
     )
@@ -928,3 +935,49 @@ def test_an_empty_error_page_is_its_status_not_a_network_error() -> None:
     )
     result = _render(renderer, paced, url)
     assert isinstance(result, CaptureFailure) and result.reason_code == "bot_challenge"
+
+
+# -- refusals stop the host (ADR-0010 Amendment 8) --------------------------------
+
+
+@pytest.mark.parametrize("status", [403, 429])
+def test_a_refused_navigation_stops_the_host_for_every_renderer_and_fetcher(
+    tmp_path: Path, status: int
+) -> None:
+    hosts = HostState()
+    first, second = "https://p.example/menu", "https://p.example/dinner"
+    renderer, web, paced = _renderer(
+        {
+            "https://p.example/robots.txt": _ALLOW_ALL,
+            first: _Resp(status, "no", {"retry-after": "60"}),
+            second: _Resp(200, _MENU),
+        },
+        hosts=hosts,
+    )
+    refused = _render(renderer, paced, first)
+    assert isinstance(refused, CaptureFailure) and refused.reason_code == "bot_challenge"
+    assert hosts.stopped("www.p.example", 1_800_000_000.0 + 3600) == status, "for the run"
+
+    again = _render(renderer, paced, second)
+    assert isinstance(again, CaptureFailure)
+    assert (again.outcome, again.reason_code) == ("failed", f"http_{status}")
+    validate_outcome(again.outcome, again.reason_code)
+    assert second not in web.fetched
+
+    calls: list[str] = []
+    with _fetcher(tmp_path, {}, calls=calls, hosts=hosts) as fetcher:
+        assert isinstance(fetcher.fetch_page(second), CaptureFailure)
+    assert calls == [], "the fetcher sends the stopped host nothing, robots.txt included"
+
+
+def test_a_429_browser_robots_read_stops_the_host() -> None:
+    hosts = HostState()
+    url = "https://p.example/menu"
+    renderer, web, paced = _renderer(
+        {"https://p.example/robots.txt": _Resp(429, "slow down"), url: _Resp(200, _MENU)},
+        hosts=hosts,
+    )
+    result = _render(renderer, paced, url)
+    assert isinstance(result, CaptureFailure) and result.reason_code == "robots_unavailable"
+    assert hosts.stopped("p.example", 1_800_000_000.0) == 429
+    assert web.fetched == ["https://p.example/robots.txt"]

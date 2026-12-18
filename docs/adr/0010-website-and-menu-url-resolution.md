@@ -663,3 +663,65 @@ no longer stops the crawl.
 
 - **Q1** ("Does a robots.txt that answers 5xx or can't be reached still wait 30 days, or do we crawl
   it immediately?"): **crawl immediately** (owner, 2026-12-06).
+
+## Amendment 8 (2026-12-17, accepted): a failed robots.txt read defers, and a refusal stops the host
+
+**Status:** Requested by the owner on 2026-12-17 for the Cloudflare Verified Bot submission
+(ADR-0035), and built in the same change. It replaces Amendment 7's allow-on-failure policy for
+the static fetcher and the renderer, and it retires ADR-0013 Amendment 1's rule that a platform page
+answering `403` is rendered. The first draft (R10 in the
+[2026-12-12 review](../reviews/2026-12-12-repository-review.md)) covered only robots.txt.
+
+**robots.txt** (`SiteFetcher._load_robots`, `render.robots_rules`):
+
+- A readable `2xx` supplies the rules, including `Disallow` and `Crawl-delay`.
+- `404` and `410` mean the file is missing, and the site may be crawled. A bot challenge outranks
+  the status.
+- Anything else defers the origin as `robots_unavailable`. That covers `401`, `403`, `429`, `5xx`,
+  timeouts, TLS and other network failures, a challenge, an HTML page served as robots.txt, more
+  than five redirects and a file over 3 MB. Nothing on the origin is fetched. Discovery can move on
+  to the venue's next website candidate (ADR-0032 Amendment 1), which has its own robots.txt.
+- A later run can resume after a readable or missing file. Earlier failures are kept as provenance
+  (`robots_unavailable_since`). They never make the site crawlable.
+- **Cache.** robots.txt entries carry `robots_policy` (`ROBOTS_CACHE_POLICY`). An entry written
+  before this amendment is read again, because an old entry for a challenged `404` dropped the
+  header that now defers it (review R10). That replaces Amendment 7's re-read of cached
+  `redirect_refused` entries.
+
+This follows [RFC 9309 §2.3.1.4](https://www.rfc-editor.org/rfc/rfc9309.html#section-2.3.1.4)
+for an unreachable file, and is stricter than §2.3.1.3 for `401`, `403` and `429`.
+
+**Refusals stop the host** (`HostState.note_answer` and `HostState.stopped`, shared by every
+fetcher and renderer of a run, including serial runs):
+
+- After a `403` or a `429`, or a bot challenge (a `cf-mitigated: challenge` header, or a `403`,
+  `429` or `503` page that names a challenge or CAPTCHA), the host is sent nothing more for the
+  rest of the run: no page, no robots.txt and no browser sub-request. The host's bare and `www.`
+  names count as one host (`site_host`).
+- A page the host was not asked for fails with the status that stopped the host (`http_403`,
+  `http_429`, `http_503`). It is not cached. A robots.txt that refused is deferred
+  (`robots_unavailable`) for every page under it.
+- **Retry-After.** On a `403`, `429` or `503`, a `Retry-After` header (seconds or an HTTP date)
+  keeps the host stopped until that time. A `503` without `Retry-After` and without a challenge
+  does not stop the host. The deadline is saved under the fetch cache (`<cache-dir>/retry-after/`)
+  so a later run honours it too.
+- **No retry in a browser.** A page the static fetch was refused is never rendered: not in
+  discovery (`SiteFetcher._should_render`) and not in the menu pipeline (`MenuPageWriter`). A page
+  is rendered only when it was read and needs JavaScript (ADR-0013 §4). A render that is answered
+  `403`, `429` or a challenge stops the host the same way, and stays `skipped/bot_challenge`.
+- **Not covered.** A `403` or `429` answering a browser sub-request does not stop that host. The
+  page's own scripts made the request, and it is counted and left alone.
+
+**Ordering-platform pages** (documentation only, no code change). Discovery reaches a venue's page
+on an ordering platform in two ways, and the crawler page now describes both:
+
+1. **The venue's website is the platform page** (Amendment 3, D3.5a): the page itself is the only
+   candidate. It is verified by fetching it, and the platform's root and other paths are never
+   probed (`platform_root`, `social_link`).
+2. **The venue's own homepage links the platform page** (D3.5b, ADR-0011 §7): one page per
+   platform host, with ADR-0015's address rule for a chain homepage.
+
+Both routes follow the platform host's robots.txt and pacing and the rules above.
+
+**Docs.** `docs/bot.md` and the published copy (frontend `pages/bot.html`) describe the robots.txt
+outcomes, the refusal rules, Retry-After, both platform routes and ADR-0035's verified status.
