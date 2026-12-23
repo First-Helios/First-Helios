@@ -940,6 +940,18 @@ def test_an_empty_error_page_is_its_status_not_a_network_error() -> None:
 # -- refusals stop the host (ADR-0010 Amendment 8) --------------------------------
 
 
+def test_a_host_stopped_by_a_200_challenge_is_a_recordable_failure() -> None:
+    hosts = HostState()
+    hosts.note_answer("p.example", 200, {"cf-mitigated": "challenge"}, 1_800_000_000.0)
+    renderer, web, paced = _renderer({}, hosts=hosts)
+
+    held = _render(renderer, paced, "https://p.example/menu")
+    assert isinstance(held, CaptureFailure)
+    assert (held.outcome, held.reason_code) == ("skipped", "bot_challenge")
+    validate_outcome(held.outcome, held.reason_code)
+    assert web.fetched == []
+
+
 @pytest.mark.parametrize("status", [403, 429])
 def test_a_refused_navigation_stops_the_host_for_every_renderer_and_fetcher(
     tmp_path: Path, status: int

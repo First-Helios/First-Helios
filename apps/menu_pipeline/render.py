@@ -67,6 +67,7 @@ from apps.discovery.web_client import (
     is_challenge,
     is_public_address,
     robots_is_html,
+    stop_reason,
 )
 
 if TYPE_CHECKING:
@@ -274,7 +275,7 @@ class RequestPolicy:
         if not self._public_host(_host(url)):
             return "non_public_host"
         if (stopped := self._stopped(_host(url))) is not None:
-            return f"http_{stopped}"  # (ADR-0010 Amendment 8) the host refused us
+            return stop_reason(stopped)  # (ADR-0010 Amendment 8) the host refused us
         if main_navigation and not stays_on(self._start, url):
             return "redirect_refused"
         if split.path == "/robots.txt":

@@ -699,7 +699,8 @@ fetcher and renderer of a run, including serial runs):
   rest of the run: no page, no robots.txt and no browser sub-request. The host's bare and `www.`
   names count as one host (`site_host`).
 - A page the host was not asked for fails with the status that stopped the host (`http_403`,
-  `http_429`, `http_503`). It is not cached. A robots.txt that refused is deferred
+  `http_429`, `http_503`), or as `skipped/bot_challenge` when the challenge came with a status
+  that is no error (a `200` marked `cf-mitigated: challenge`). It is not cached. A robots.txt that refused is deferred
   (`robots_unavailable`) for every page under it.
 - **Retry-After.** On a `403`, `429` or `503`, a `Retry-After` header (seconds or an HTTP date)
   keeps the host stopped until that time. A `503` without `Retry-After` and without a challenge

@@ -297,6 +297,15 @@ def is_challenge(status: int, headers: Mapping[str, str], text: str) -> bool:
     return status in STOP_STATUSES | {503} and any(m in head for m in _CHALLENGE_MARKERS)
 
 
+def stop_reason(status: int) -> str:
+    """The Capture reason for a page of a host that ``status`` stopped (ADR-0010 Amendment 8).
+
+    A challenge can come with a success status (a ``200`` with ``cf-mitigated: challenge``),
+    which is no ``http_<status>`` failure: it reads ``bot_challenge``.
+    """
+    return f"http_{status}" if 400 <= status <= 599 else "bot_challenge"  # noqa: PLR2004
+
+
 def retry_after_s(value: str | None, now: float) -> float | None:
     """Seconds a ``Retry-After`` value asks us to wait (RFC 9110 §10.2.3), or ``None``."""
     value = (value or "").strip()
@@ -761,7 +770,7 @@ class SiteFetcher:
             if (stopped := self._hosts.stopped(split.hostname or "", self._clock())) is not None:
                 # (ADR-0010 Amendment 8) the host refused us: not asked again, not cached.
                 # After robots.txt, so a refused robots.txt reads robots_unavailable throughout.
-                self._failure_reason = f"http_{stopped}"
+                self._failure_reason = stop_reason(stopped)
                 return _BLOCKED
             response = self._request(current, robots_file=robots_file)
             if not isinstance(response, _Redirect):
@@ -1226,6 +1235,7 @@ class SiteFetcher:
             "redirect_refused",
             "platform_root",
             "social_link",
+            "bot_challenge",
         }
         self._site_failure = CaptureFailure(
             "skipped" if skipped else "failed", reason, datetime.fromtimestamp(self._clock(), UTC)

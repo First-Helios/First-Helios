@@ -32,6 +32,7 @@ from apps.discovery.web_client import (
     is_public_address,
     retry_after_s,
 )
+from packages.helios_core.provenance.validation import validate_outcome
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -1496,6 +1497,30 @@ def test_a_challenge_stops_its_host(tmp_path: Path, headers: dict[str, str], bod
         second = fetcher.fetch_page("https://k.com/b")
     assert isinstance(second, CaptureFailure) and second.reason_code == "http_503"
     assert calls == ["https://k.com/robots.txt", "https://k.com/a"]
+
+
+def test_a_challenge_with_status_200_is_a_recordable_failure(tmp_path: Path) -> None:
+    """P8-53: http robots.txt is fine, the https one is a 200 marked as a challenge. The
+    second fetch read ``http_200``, which Bronze refuses, and that ended the whole run."""
+    calls: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.scheme == "http":
+            if request.url.path == "/robots.txt":
+                return httpx.Response(200, text="", headers={"content-type": _TEXT})
+            return httpx.Response(301, headers={"location": "https://k.com/"})
+        return httpx.Response(200, headers={"cf-mitigated": "challenge"})
+
+    with _fetcher(tmp_path, {}, calls=calls, handler=handle) as fetcher:
+        failures = [fetcher.fetch_page("http://k.com/") for _ in range(2)]
+    assert [(f.outcome, f.reason_code) for f in failures if isinstance(f, CaptureFailure)] == [
+        ("skipped", "robots_unavailable"),
+        ("skipped", "bot_challenge"),
+    ]
+    for failure in failures:
+        assert isinstance(failure, CaptureFailure)
+        validate_outcome(failure.outcome, failure.reason_code)
+    assert calls.count("https://k.com/robots.txt") == 1
 
 
 def test_a_403_robots_txt_defers_every_page_of_the_host(tmp_path: Path) -> None:
