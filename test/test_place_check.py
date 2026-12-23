@@ -316,3 +316,22 @@ def test_too_few_venues_or_names_are_not_judged() -> None:
     assert not unrelated_site(url, blocks, _DEALS, _shared(_DEALS, *_STRANGERS[:2]))
     nameless = (*_STRANGERS[:2], ("The Restaurant", None))  # no distinctive word
     assert not unrelated_site(url, blocks, _DEALS, _shared(_DEALS, *nameless))
+
+
+@pytest.mark.parametrize(
+    ("street", "path", "wrong"),
+    [
+        ("307 W Palm Valley Blvd", "/store/ice-cream-307-w-palm-valley-blvd/1_Wj", False),
+        ("307 W Palm Valley Blvd", "/palm-valley-menu", True),  # the city, not the street
+        ("100 Main St", "/store/ice-cream-307-w-palm-valley-blvd/1_Wj", True),
+        (None, "/store/ice-cream-307-w-palm-valley-blvd/1_Wj", True),
+    ],
+)
+def test_the_venues_own_street_in_a_url_is_no_foreign_city(
+    street: str | None, path: str, wrong: bool
+) -> None:
+    """(ADR-0015 Amendment 7, place-v5) "Palm Valley" is a gazetteer city and a Round Rock street."""
+    area = replace(AREA, gazetteer=frozenset({"palm-valley"}))
+    venue = replace(VENUE, street=street)
+    url = f"https://www.ubereats.com{path}"
+    assert place_verdict(url, segment("<p>Austin</p>"), venue, area).wrong is wrong

@@ -11,6 +11,9 @@ menu: never a discovery candidate; saved ones withdrawn) is accepted, 2026-12-06
 [Amendment 6](#amendment-6-2026-12-23-a-page-that-names-none-of-its-websites-venues-and-another-states-page-place-v4)
 (a page that names none of its website's venues, and another state's page: `place-v4`) is
 accepted 2026-12-23 and built in the same PR (P8-53).
+[Amendment 7](#amendment-7-2026-12-23-the-venues-own-street-in-a-url-is-no-city-place-v5) (the
+venue's own street in a URL is no city: `place-v5`) was decided under the owner's delegation,
+2026-12-23 (P8-53).
 **Date:** 2026-09-28
 **Phase:** 4/5 boundary (Pi gate 1b)
 **Decides for:** the "page classifier or saved-menu re-verification path"
@@ -664,3 +667,17 @@ Amendment 2's E1 and not by this amendment: the Uber Eats pages of a Baskin-Robb
 today) and a Dairy Queen (19 rows), both on Palm Valley Blvd in Round Rock. Their URLs carry the
 street name, and "Palm Valley" is in the gazetteer. All 35 and this amendment's records together are
 1,595 rows and leave 23 venues with no menu.
+
+## Amendment 7 (2026-12-23): the venue's own street in a URL is no city (`place-v5`)
+
+**Status: decided by the agent under the owner's delegation of 2026-12-23 ("do whatever you think is
+best"), and built in the same PR. The owner may overturn it by not merging.**
+
+Amendment 2's E1 reads a gazetteer city in the URL path as another location's page. "Palm Valley" is
+in the gazetteer, so it rejected two correct menus on Palm Valley Blvd in Round Rock
+(`…/baskin-robbins-307-w-palm-valley-blvd/…`, 51 Gold rows, and a Dairy Queen, 19).
+
+- **The rule.** E1 skips a city in the URL when it, together with the URL word before or after it,
+  is part of the venue's Overture street address. "palm-valley-blvd" is; "/palm-valley-menu" for the
+  same venue is not, and still decides.
+- It only removes E1 evidence, so the check can only reject fewer pages than `place-v4`.
