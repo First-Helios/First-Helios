@@ -4,6 +4,8 @@
 before merge). The owner asked for one high-value site improvement and proposed
 inspection scores; open questions below were answered by the agent as
 recommended and are marked so.
+[Amendment 1](#amendment-1-2026-12-23-proposed-a-hosts-score-is-not-its-tenants)
+(a host's score is not its tenant's) is **proposed** 2026-12-23 and not built.
 **Date:** 2026-12-12
 **Extends:** ADR-0032 (APH namespace §1, strong match rule §2, Amendment 1's
 catalog matching), ADR-0006 (Gold projections), ADR-0008 (read API),
@@ -184,3 +186,89 @@ All "Accepted under the owner's delegation (owner may overturn before merge)".
 - Code: `apps/discovery/leads/catalog.py` (`run_match_inspections`,
   `assign_inspections`), `packages/helios_core/gold/inspections.py`,
   `apps/api/routes/venues.py`
+
+## Amendment 1 (2026-12-23, Proposed): a host's score is not its tenant's
+
+**Status:** Proposed. Not built: it waits for the owner's answers below.
+
+### Context
+
+Nothing is assigned yet. A read-only match of the 2026-12-02 file against the
+current `helios_work` (12,594 venues) gives 2,277 `assign` pairs. Five are wrong:
+
+| Venue | Facility | Why it scored 0.85 or more |
+|---|---|---|
+| 8064 Cafe at the Four Seasons Hotel Austin | Four Seasons Hotel Austin | the facility is the host |
+| 8748 Pool Bar at East Austin Hotel | East Austin Hotel | the facility is the host |
+| 25647 Pflugerville in HEB Parking Lot | PF - HEB Pflugerville 3 Corp 804 - Grocery | the facility is the host |
+| 20541 Indian Delights Austin (Cloud Kitchen) | Cloud Kitchen | the facility is the host |
+| 2445 El Pollo Regio | El Pollo Rico #13 | spelling: 0.87 on characters, though the word that tells them apart differs |
+
+`name_similarity` gives 0.86 or 0.92 when one name's words are all in the other's.
+It does not ask *which* words are left over, so a venue "X at Y" matches the
+facility Y. The fifth pair has another cause: the character ratio.
+
+### Decision
+
+A pair that ADR-0032 §2 calls strong is **not strong for inspections** when either
+rule below holds. Such a pair takes no part in the four decisions.
+
+1. **Host only.** The other name shares no word with the tenant part of the name.
+   - In either name, the tenant part is the text before a separate "at", "in",
+     "inside" or "@".
+   - In a venue name, it is also the text outside brackets. A facility name's
+     brackets often hold the tenant ("Omni Barton Creek Resort & Spa (Nopales)"),
+     so this half applies to venue names only.
+   - Articles and catalog town names do not count as shared words ("Pflugerville"
+     in 25647).
+2. **Another word.** Each name has a word the other lacks, and those words are not
+   spellings of each other (character ratio under 0.7).
+   - Generic words, numbers and words under three letters are left out. The rule
+     needs a word on each side that does not name a kind of business.
+   - "Regio"/"Rico" is 0.67. The closest correct pair kept is "BobaBee"/"Boba Tea"
+     at 0.71, so the bar is tight and rests on this one wrong example.
+
+There are no per-venue exceptions. **Scope: `match-inspections` only.**
+`score_pair`, `match-catalog` and the leads review do not change.
+
+### Measured (prototype, read-only)
+
+| `assign` pairs | Before | Lost | Gained | After |
+|---|---:|---:|---:|---:|
+| 2026-12-02 file, `helios_work` | 2,277 | 5 | 4 | 2,276 |
+| 2026-12-15 City update, 2026-11-18 catalog | 2,285 | 5 | 4 | 2,284 |
+
+- **Lost:** the same five pairs above in both runs. All were read. **No correct
+  `assign` pair is lost.**
+- **Gained:** all four are right. "La Condesa" no longer competes with "Malverde at
+  La Condesa". Three Schlotzsky's no longer share their facility with a "Cinnabon at
+  Schlotzsky's" venue.
+- **Kept:** "Fairmont Austin - Good Things", "Omni Barton Creek Resort & Spa
+  (Nopales)" and "ABIA - East Side Pies".
+- 8 more pairs that were not `assign` also stop being strong: seven for "Cinnabon at
+  Schlotzsky's" venues, and "Malverde at La Condesa".
+
+**Why not for websites too?** On the staged Foursquare and OSM records (9,575
+`assign` pairs), rule 1 mostly drops real errors, such as event listings "at" a
+venue. Rule 2 mostly drops correct pairs there: "Captain Quackenbush's" / "Captain
+Quack's", "BarChi" / "Bar Chi", "Donn's Barbeque" / "Donn's Bar-B-Que". A website is
+checked again after the match (crawl, page verifier, place check). A score is not, so
+it needs the stricter rule.
+
+### Not covered
+
+No general rule separates these four from correct pairs, so they stay `assign`:
+
+- 18087 Oasis Texas / Oasis Texas Brewing Co. APH also lists "Oasis Cantina" at the
+  same address, so this is the least certain.
+- 25662 Walmart Bakery / Walmart #5479. The score would be the whole store's.
+- 34044 Foxtail / Mama Bettys Tex Mex Y Foxtail. The facility names both.
+- 5238 Chicken Fried Austin / Fried. Same address, 18 m apart.
+
+### Stop-and-ask (owner)
+
+1. **Accept both rules?** *Recommendation:* yes.
+2. **Inspections only?** *Recommendation:* yes. Rule 1 for websites can be proposed
+   on its own later.
+3. **Leave the four uncertain pairs as `assign`?** *Recommendation:* yes. The
+   alternative is a manual exception, which the owner has ruled out.
