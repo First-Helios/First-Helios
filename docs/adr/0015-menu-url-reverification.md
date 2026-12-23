@@ -8,6 +8,9 @@ page check, `place-v1`) was accepted 2026-10-27, all questions as recommended, a
 P8-18.
 [Amendment 5](#amendment-5-2026-12-06-one-shop-product-is-no-menu) (one shop product is no
 menu: never a discovery candidate; saved ones withdrawn) is accepted, 2026-12-06 (P8-49).
+[Amendment 6](#amendment-6-2026-12-23-a-page-that-names-none-of-its-websites-venues-and-another-states-page-place-v4)
+(a page that names none of its website's venues, and another state's page: `place-v4`) is
+accepted 2026-12-23 and built in the same PR (P8-53).
 **Date:** 2026-09-28
 **Phase:** 4/5 boundary (Pi gate 1b)
 **Decides for:** the "page classifier or saved-menu re-verification path"
@@ -548,3 +551,116 @@ resolved menu-URL records (38 URLs) are single product pages** (`/product/<slug>
   - Built as the `product_page` reason in re-verification and `place_sweep`.
   - Applied after merge, with the owner's go-ahead: `place_sweep --dry-run` (expect about 62
     keys), then `place_sweep` → `rescore` → `apps.gold.refresh` on the Pi's `helios_work`.
+
+## Amendment 6 (2026-12-23): a page that names none of its website's venues, and another state's page (`place-v4`)
+
+**Status: Accepted 2026-12-23 by the owner, Q1–Q4 as recommended, and built in the same PR (see
+[Owner decision and build](#owner-decision-and-build-amendment-6)). Not applied yet.**
+
+**The gap.** The P8-53 signed crawl and the December run put menus into the working database
+(`helios_work`) that belong to nobody in Austin:
+- **Groupon** (12 venues, 264 Gold rows). Overture gives a `groupon.com/biz/…` listing as the
+  website. Discovery then reads the sitemap of all of groupon.com and keeps
+  `/landing/food-drink-week`, a deals page. It lists many cities, Austin among them.
+- **Ali Baba Deli, Charleston SC** (6 Subway venues, 702 rows on three pages, one of them on
+  DoorDash). Overture gives these Subways the deli's website. The page text names no city, so
+  `place-v3` has no evidence.
+- **Another state's page of the venue's own chain**: `wahoos.com/colorado-catering/` (2 venues,
+  22 rows) and `mandolas.com/florida-menu/` (2 venues, 156 rows). The gazetteer holds cities, not
+  states.
+
+None of these pages is public yet.
+
+1. **`unrelated_site`.** A page is not the venue's when all of these hold:
+   - at least `SHARED_SITE_MIN` = 3 current venues have the same website host (Overture,
+     Foursquare/OSM and saved menu-URL records, `www.` dropped);
+   - none of those venues has a distinctive name token of 4 or more characters in that host;
+   - the page (its text, or a token of 4 or more characters in its URL) carries the full
+     distinctive name of none of them, and the street address of none of them.
+
+   It asks about the whole group, not one venue: JuiceLand's branches are named after streets, and
+   a per-venue name test would drop 2,136 correct JuiceLand rows. Because the website is what is
+   wrong, it applies to ordering-platform pages found through that website too.
+2. **`wrong_place` gains E4, `url_state`.** One segment of an own-site page's URL path is another US
+   state's full name plus only menu words (`menu`, `catering`, `food`, `drinks`, `locations`, …), or
+   nothing else. `/florida-menu/` matches; `/new-york-deli-pizza` does not. Like E1, it decides
+   even when the page names the metro, unless the URL path does.
+3. **Where.** `apps/discovery/place_check.py`, as `place-v4`. `load_place_area` already reads every
+   venue's record, so it also builds the shared websites. Discovery, re-verification and
+   `place_sweep` call it as they do now. `unrelated_site` joins `WITHDRAW_REASONS` and the capture
+   failure reasons. No host, platform or venue list; no schema change, migration or dependency; the
+   verifier and the extraction version stay, so nothing refetches.
+
+**Measured** with a prototype, read-only, on all 5,471 stored pages of current venues
+(3,085 with Gold rows; 12,594 current venues grouped by website):
+
+| | Records | URLs | Venues | Gold rows | Correct menus dropped |
+|---|---:|---:|---:|---:|---:|
+| `unrelated_site`, in Gold | 30 | 5 | 18 | 966 | 0 |
+| `url_state`, in Gold | 4 | 2 | 4 | 178 | 0 |
+| **Both, in Gold** | **34** | **7** | **22** | **1,144** | **0** |
+| Both, stored pages without Gold rows | 23 | 4 | – | 0 | 0 |
+
+- 18 venues (the Groupon and Subway ones) are left with no menu. Wahoo's and Mandola's keep their
+  other pages.
+- Expected after a sweep: Gold 152,544 → about 151,400 rows, venues with a menu 1,993 → 1,975.
+- A threshold of 2 venues flags exactly the same pages as 3.
+- I checked every flagged URL against its stored text and the venue's address: all wrong. The
+  rules were shaped on this corpus, so this is a census of it, not a precision estimate for new
+  pages.
+
+**Known misses.**
+
+| Page | Venues | Rows | Public now | Why it passes |
+|---|---:|---:|---|---|
+| Whole Foods' holiday catering list | 6 in-store bars | 258 | no | "Whole Foods" is another venue on the same website |
+| `popstroke.com/menu/`, apparently its Florida menu | 2 | 250 | no | 2 venues; the page shows no "City, ST" |
+| Brennan's of Houston, for "Brennas Deli" | 1 | 252 | yes | 1 venue; "Houston" only without a state |
+| `thekitchen.com/boulder-menus/` | 2 | 190 | yes | Boulder is not in the gazetteer |
+| `boasteak.com/manhattan-beach-menus/` | 1 | 79 | no | Manhattan Beach is not in the gazetteer |
+| `elcorraltucson.com` (Tucson AZ) | 2 | 56 | yes | 2 venues; "Tucson" only without a state |
+
+Two more rules were measured for these:
+- **Sibling page:** the same website has a page whose URL differs only by naming the metro
+  (`/austin-menus/` beside `/boulder-menus/`). It flags 10 records on 9 URLs, 362 rows. Seven URLs
+  are other cities' (The Kitchen, BOA ×2, Pins Dayton, Rowdy Cowboy's Colony, Uchi Charlotte,
+  Due Forni Las Vegas). The other two are not: Round Rock Donuts' `limited-menu` (8 rows) and,
+  probably, a Tejas Birria location (2 rows).
+- **City in the domain:** the domain and the page name a foreign city, and the metro is not named.
+  It flags 6 records, 370 rows, including the correct menu of WiseGuys (`wiseguyschicago.com`,
+  62 rows, a Round Rock venue).
+
+### Owner questions (Amendment 6)
+
+- **Q1. The two rules as written?** Recommended: yes, both.
+- **Q2. The sibling-page rule too?** Recommended: not now. It is a third mechanism (the check would
+  need a venue's other pages), and it drops 10 correct rows. It can be its own amendment.
+- **Q3. The city-in-domain rule?** Recommended: no. It costs a correct menu for 3 wrong venues.
+- **Q4. Applying it.** Recommended: after merge and your go-ahead, deploy to the Pi, then
+  `place_sweep --dry-run` (expect the 34 Gold records, plus any flagged page that is still
+  `resolved`), then `place_sweep` → `rescore` → `apps.gold.refresh` → `swap_gate` on `helios_work`.
+  No swap.
+
+### Owner decision and build (Amendment 6)
+
+**Answered by the owner 2026-12-23, all as recommended:** Q1 both rules; Q2 no sibling-page rule for
+now; Q3 no city-in-domain rule; Q4 applied after merge and the owner's go-ahead, no swap.
+
+**Built 2026-12-23 (P8-53).** `place_check.py`: `url_states` (E4), `unrelated_site`,
+`load_shared_sites`. `unrelated_site` is a withdrawal reason, a capture failure reason, the
+`menu_urls_unrelated_site` count and the sweep's `unrelated_site_keys`. Three details:
+- a venue whose name has no distinctive word doesn't count towards `SHARED_SITE_MIN`: no page could
+  name it;
+- as for E1, a metro name anywhere in the URL, domain included, clears a state's page;
+- `store_catalog` and `wrong_place` are still decided first, so existing withdrawals keep their reason.
+
+**Dry run** of the built sweep on `helios_work` (2026-12-23, connection forced read-only; 5,181
+pages checked): `unrelated_site` 33 (the 30 Gold records, and 3 without rows), and 4 of the 15
+`wrong_place` are `url_state`. All 34 measured records are found, 1,144 rows.
+
+**The same sweep would also apply the older rules** to pages saved since the last one: 11 more
+`wrong_place` and 24 `product_page` records, 451 rows. Two of them are **correct menus**, dropped by
+Amendment 2's E1 and not by this amendment: the Uber Eats pages of a Baskin-Robbins (51 rows, public
+today) and a Dairy Queen (19 rows), both on Palm Valley Blvd in Round Rock. Their URLs carry the
+street name, and "Palm Valley" is in the gazetteer. All 35 and this amendment's records together are
+1,595 rows and leave 23 venues with no menu.

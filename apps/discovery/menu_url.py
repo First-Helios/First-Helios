@@ -512,11 +512,16 @@ def address_on_page(html: str, address: str | None) -> bool:
     The chain-homepage guard (ADR-0015 item 5) uses it to tell one location's
     platform page from its siblings' without a manual entry.
     """
+    return address_in_text(_page_text(html), address)
+
+
+def address_in_text(text: str, address: str | None) -> bool:
+    """:func:`address_on_page` on a page's text."""
     parts = _address_parts(address)
     if parts is None:
         return False
     house, name = parts
-    words = _ordered_tokens(_page_text(html))
+    words = _ordered_tokens(text)
     for index, word in enumerate(words):
         if word == house:
             # Only a direction ("E", "East") may sit between the number and the name.

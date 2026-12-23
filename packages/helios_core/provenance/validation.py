@@ -173,6 +173,7 @@ FAILURE_REASONS = frozenset(
         "other_location",  # or another location's of the metro (ADR-0025 D2′)
         "article_page",  # a saved menu URL that is an article page (ADR-0015 Amendment 3)
         "store_catalog",  # or a store's product listing (ADR-0015 Amendment 4)
+        "unrelated_site",  # or names no venue of its website (ADR-0015 Amendment 6)
         "product_page",  # or one shop product's page (ADR-0015 Amendment 5)
         # (ADR-0010 Amendment 5) a moved website's saved page that no longer shows the venue
         "moved_unconfirmed",

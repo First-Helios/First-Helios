@@ -13,6 +13,7 @@ import pytest
 from apps.discovery.place_check import (
     STRUCK_PRICE,
     PlaceArea,
+    SharedVenue,
     VenuePlace,
     foreign_slugs,
     mentions,
@@ -21,6 +22,8 @@ from apps.discovery.place_check import (
     place_verdict,
     slug,
     store_catalog,
+    unrelated_site,
+    url_states,
 )
 from packages.helios_parsing.segment import segment
 
@@ -230,3 +233,86 @@ def test_place_failure_names_a_store_catalog_first() -> None:
     url = "https://www.amazon.com/fmc/everyday-essentials-category"
     assert place_failure(url, blocks, VENUE, METRO, own_site=True) == "store_catalog"
     assert place_failure(url, blocks, VENUE, METRO, own_site=False) == "store_catalog"
+
+
+# (ADR-0015 Amendment 6, place-v4) another state's page, and an unrelated site's page
+
+
+@pytest.mark.parametrize(
+    ("path", "states"),
+    [
+        ("/florida-menu/", ("florida",)),
+        ("/colorado-catering/", ("colorado",)),
+        ("/new-york/menus/lunch-special", ("new-york",)),
+        ("/menus/West_Virginia-Menu.pdf", ("west-virginia",)),
+        ("/menu/new-york-deli-pizza", ()),
+        ("/menu/california-roll", ()),
+        ("/texas-menu/", ()),  # the venue's own state
+        ("/menu/", ()),
+    ],
+)
+def test_url_states_reads_a_segment_of_a_state_and_menu_words(
+    path: str, states: tuple[str, ...]
+) -> None:
+    assert url_states(f"https://example.com{path}", "TX") == states
+    assert url_states(f"https://example.com{path}", "") == ()  # the venue's state is unknown
+
+
+def test_another_states_page_is_wrong_place_even_when_the_page_lists_the_metro() -> None:
+    blocks = segment("<nav><li>Austin, TX</li><li>Riverview, FL</li></nav><p>Alfredo 16</p>")
+    url = "https://example.com/florida-menu/"
+    assert place_failure(url, blocks, VENUE, AREA, own_site=True) == "wrong_place"
+    assert place_failure(url, blocks, VENUE, AREA, own_site=False) is None  # a platform page
+    metro = "https://example.com/austin/florida-menu/"
+    assert place_failure(metro, blocks, VENUE, AREA, own_site=True) is None
+
+
+_DEALS = "https://www.deals.example/biz/austin/donut-crown"
+
+
+def _shared(website: str, *venues: tuple[str, str | None]) -> PlaceArea:
+    host = website.split("/")[2].removeprefix("www.")
+    return replace(AREA, shared_sites={host: tuple(SharedVenue(*venue) for venue in venues)})
+
+
+_STRANGERS = (
+    ("Donut Crown", "100 Main St"),
+    ("Korea House", "2700 W Anderson Ln"),
+    ("Tierra Linda Taqueria", None),
+)
+
+
+def test_a_page_naming_none_of_its_websites_venues_is_unrelated() -> None:
+    area = _shared(_DEALS, *_STRANGERS)
+    blocks = segment("<p>Dinner for two $25</p><p>Deals in Dallas Austin Houston</p>")
+    url = "https://www.deals.example/landing/food-week"
+    for own_site in (True, False):  # the website is wrong, so its platform links are too
+        reason = place_failure(url, blocks, VENUE, area, own_site=own_site, website=_DEALS)
+        assert reason == "unrelated_site"
+    assert place_failure(url, blocks, VENUE, area, own_site=True) is None  # no known website
+
+
+@pytest.mark.parametrize(
+    ("html", "url"),
+    [
+        ("<p>Korea House</p>", "https://www.deals.example/landing"),  # one venue's name
+        ("<p>Bibimbap</p>", "https://www.deals.example/korea-house/menu"),  # in the URL
+        ("<p>2700 West Anderson Lane</p>", "https://www.deals.example/landing"),  # its address
+    ],
+)
+def test_one_named_venue_clears_the_page_for_the_whole_group(html: str, url: str) -> None:
+    assert not unrelated_site(url, segment(html), _DEALS, _shared(_DEALS, *_STRANGERS))
+
+
+def test_a_chain_whose_domain_carries_a_venues_name_is_related() -> None:
+    """Branches named after their streets: only one venue's name is the brand's."""
+    site = "https://www.juicebrand.example/locations/burnet"
+    area = _shared(site, ("Juicebrand", None), ("Burnet Rd", None), ("Oak Hill", None))
+    assert not unrelated_site(site, segment("<p>Green juice $9</p>"), site, area)
+
+
+def test_too_few_venues_or_names_are_not_judged() -> None:
+    blocks, url = segment("<p>Dinner $25</p>"), "https://www.deals.example/landing"
+    assert not unrelated_site(url, blocks, _DEALS, _shared(_DEALS, *_STRANGERS[:2]))
+    nameless = (*_STRANGERS[:2], ("The Restaurant", None))  # no distinctive word
+    assert not unrelated_site(url, blocks, _DEALS, _shared(_DEALS, *nameless))

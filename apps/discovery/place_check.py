@@ -49,6 +49,16 @@ struck-through prices ("List Price:", "Typical price:", "Was $12.85", "Compare a
 $9") in at least :data:`CATALOG_STRUCK_MIN` body blocks. Restaurant menus and
 ordering pages don't print them; Amazon's grocery aisle and Walmart's
 meal-planning page, saved as two venues' menus, do.
+
+**Another state's page** (ADR-0015 Amendment 6, ``place-v4``) is evidence **E4**
+``url_state`` of :func:`place_verdict`: a URL path segment that is another US
+state's full name plus only menu words, or nothing else ("/florida-menu/", not
+"/new-york-deli-pizza"). Like E1 it decides unless the URL names the metro.
+
+**An unrelated site's page** (ADR-0015 Amendment 6, :func:`unrelated_site`) names
+none of the venues that share its website: a deals site's landing page, or another
+restaurant's site given to a chain's venues. It asks about the whole group, since a
+chain's branch may be named after its street, which its menu never prints.
 """
 
 from __future__ import annotations
@@ -56,13 +66,15 @@ from __future__ import annotations
 import gzip
 import re
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 from urllib.parse import urlsplit
 
 from sqlalchemy import select
 
+from apps.discovery.menu_url import _host, address_in_text, name_tokens
 from apps.discovery.overture import state_code
+from packages.helios_core.identity.normalize import normalize_name
 from packages.helios_core.provenance.models import (
     Capture,
     Source,
@@ -72,7 +84,7 @@ from packages.helios_core.provenance.models import (
 from packages.helios_parsing.output import wine_section
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Iterable, Mapping, Sequence
     from datetime import datetime
     from pathlib import Path
 
@@ -81,8 +93,9 @@ if TYPE_CHECKING:
     from packages.helios_parsing.segment import Block
 
 # place-v1 (ADR-0015 Amendment 2) plus another location's page (ADR-0025 D2′),
-# plus (v3, ADR-0015 Amendment 4) a store catalog.
-PLACE_CHECK = "place-v3"
+# plus (v3, ADR-0015 Amendment 4) a store catalog, plus (v4, Amendment 6) another
+# state's page and an unrelated site's page.
+PLACE_CHECK = "place-v4"
 
 # (ADR-0015 Amendment 4) a list or struck-through price, as retail listings print them
 STRUCK_PRICE = re.compile(
@@ -111,6 +124,62 @@ _MIN_REPEATS = 2
 # D1 measured it.
 _MIN_URL_PLACE = 4
 
+# (ADR-0015 Amendment 6) A website shared by at least this many venues can be judged
+# unrelated to all of them; a name token this long can match inside a host or URL.
+SHARED_SITE_MIN = 3
+_MIN_EMBEDDED_TOKEN = 4
+
+_STATE_NAMES = {
+    "alabama": "AL", "alaska": "AK", "arizona": "AZ", "arkansas": "AR", "california": "CA",
+    "colorado": "CO", "connecticut": "CT", "delaware": "DE", "florida": "FL", "georgia": "GA",
+    "hawaii": "HI", "idaho": "ID", "illinois": "IL", "indiana": "IN", "iowa": "IA",
+    "kansas": "KS", "kentucky": "KY", "louisiana": "LA", "maine": "ME", "maryland": "MD",
+    "massachusetts": "MA", "michigan": "MI", "minnesota": "MN", "mississippi": "MS",
+    "missouri": "MO", "montana": "MT", "nebraska": "NE", "nevada": "NV",
+    "new-hampshire": "NH", "new-jersey": "NJ", "new-mexico": "NM", "new-york": "NY",
+    "north-carolina": "NC", "north-dakota": "ND", "ohio": "OH", "oklahoma": "OK",
+    "oregon": "OR", "pennsylvania": "PA", "rhode-island": "RI", "south-carolina": "SC",
+    "south-dakota": "SD", "tennessee": "TN", "texas": "TX", "utah": "UT", "vermont": "VT",
+    "virginia": "VA", "washington": "WA", "west-virginia": "WV", "wisconsin": "WI",
+    "wyoming": "WY",
+}  # fmt: skip
+# The words a state's own menu page puts beside its name in one URL segment.
+_MENU_URL_WORDS = frozenset(
+    [
+        "and",
+        "bar",
+        "beer",
+        "breakfast",
+        "brunch",
+        "cater",
+        "catering",
+        "dessert",
+        "desserts",
+        "dinner",
+        "drink",
+        "drinks",
+        "food",
+        "full",
+        "happy",
+        "hour",
+        "kids",
+        "location",
+        "locations",
+        "lunch",
+        "menu",
+        "menus",
+        "online",
+        "order",
+        "our",
+        "restaurant",
+        "restaurants",
+        "specials",
+        "the",
+        "wine",
+    ]
+)
+_PAGE_SUFFIX = re.compile(r"\.(?:html?|php|pdf|aspx?)$")
+
 
 def slug(text: str) -> str:
     """Lower-case alphanumeric tokens joined by "-" ("College Station" -> "college-station")."""
@@ -127,6 +196,14 @@ class VenuePlace:
 
 
 @dataclass(frozen=True, slots=True)
+class SharedVenue:
+    """One of the venues that have the same website (ADR-0015 Amendment 6)."""
+
+    name: str | None
+    address: str | None
+
+
+@dataclass(frozen=True, slots=True)
 class PlaceArea:
     """The discovery area, the gazetteer and the chain pages (see the module docstring)."""
 
@@ -136,6 +213,8 @@ class PlaceArea:
     gazetteer: frozenset[str] = frozenset()  # slugs of foreign cities named on stored pages
     chain_urls: frozenset[str] = frozenset()
     principal: str | None = None  # the metro's principal city: the most common locality
+    # (ADR-0015 Amendment 6) website host -> its current venues, SHARED_SITE_MIN or more
+    shared_sites: Mapping[str, tuple[SharedVenue, ...]] = field(default_factory=dict)
 
     def names(self) -> re.Pattern[str]:
         return _names_pattern(self.localities)
@@ -213,10 +292,35 @@ def _url_path(url: str) -> str:
     return re.sub(r"^https?://[^/]+", "", url).lower()
 
 
+def url_states(url: str, region: str) -> tuple[str, ...]:
+    """(ADR-0015 Amendment 6) Other states whose own menu page the URL path names.
+
+    A path segment counts when it is a state's full name and otherwise only menu
+    words. ``region`` is the venue's own state code; without it nothing is judged.
+    """
+    if not region:
+        return ()
+    found: set[str] = set()
+    for segment in urlsplit(url).path.lower().split("/"):
+        tokens = _TOKEN.findall(_PAGE_SUFFIX.sub("", segment))
+        for i in range(len(tokens)):
+            for j in (i + 1, i + 2):
+                name = "-".join(tokens[i:j])
+                if (
+                    _STATE_NAMES.get(name, region) != region
+                    and set(tokens[:i] + tokens[j:]) <= _MENU_URL_WORDS
+                ):
+                    found.add(name)
+    return tuple(sorted(found))
+
+
 def place_verdict(
-    url: str, blocks: Sequence[Block], venue: VenuePlace, area: PlaceArea
+    url: str, blocks: Sequence[Block], venue: VenuePlace, area: PlaceArea, *, own_site: bool = True
 ) -> PlaceVerdict:
-    """``place-v1``: is this page another place's than the venue's metro?"""
+    """Is this page another place's than the venue's metro (``place-v1``, and E4 of ``place-v4``)?
+
+    ``own_site`` False (a platform page) leaves E4 out.
+    """
     region = venue.region or ""
     names = area.names()
     own = (venue.locality or "").strip().lower()
@@ -247,12 +351,22 @@ def place_verdict(
     top = body.most_common(1)
     e3 = bool(top) and top[0][1] >= _MIN_REPEATS and len(body) <= _MAX_PLACES
 
+    e4 = own_site and bool(url_states(url, region))
+
     evidence = tuple(
-        name for name, held in (("url_place", bool(e1)), ("address", e2), ("dominant", e3)) if held
+        name
+        for name, held in (
+            ("url_place", bool(e1)),
+            ("address", e2),
+            ("dominant", e3),
+            ("url_state", e4),
+        )
+        if held
     )
     # Without the metro named any evidence decides; with it, only a URL naming another
-    # place whose path names no metro locality (another location's page of a chain).
-    wrong = bool(evidence) if not text_metro and not url_metro else bool(e1) and not url_metro
+    # place or state and no metro locality (another location's page of a chain).
+    url_elsewhere = (bool(e1) or e4) and not url_metro
+    wrong = bool(evidence) if not text_metro and not url_metro else url_elsewhere
     return PlaceVerdict(wrong=wrong, metro_named=text_metro or url_metro, evidence=evidence)
 
 
@@ -300,23 +414,60 @@ def store_catalog(blocks: Sequence[Block]) -> bool:
     return False
 
 
-PlaceFailure = Literal["wrong_place", "other_location", "store_catalog"]
+def unrelated_site(url: str, blocks: Sequence[Block], website: str, area: PlaceArea) -> bool:
+    """(ADR-0015 Amendment 6) Whether the page is no venue's of those that share its website.
+
+    True when at least :data:`SHARED_SITE_MIN` venues with a distinctive name share
+    ``website``'s host, no distinctive token of their names is in that host, and the page
+    (text or URL) carries none of their full names and none of their street addresses.
+    """
+    host = _host(website)
+    venues = area.shared_sites.get(host, ())
+    names = {tokens for venue in venues if (tokens := name_tokens(venue.name))}
+    if sum(bool(name_tokens(venue.name)) for venue in venues) < SHARED_SITE_MIN:
+        return False
+
+    def embedded(token: str, text: str) -> bool:
+        return len(token) >= _MIN_EMBEDDED_TOKEN and token in text
+
+    squashed_host = "".join(_TOKEN.findall(host))
+    if any(embedded(token, squashed_host) for tokens in names for token in tokens):
+        return False
+    text = "\n".join(block.text for block in blocks)
+    page = frozenset(normalize_name(text).split())
+    squashed_url = "".join(_TOKEN.findall(re.sub(r"^https?://", "", url.lower())))
+    if any(all(t in page or embedded(t, squashed_url) for t in tokens) for tokens in names):
+        return False
+    return not any(address_in_text(text, venue.address) for venue in venues)
+
+
+PlaceFailure = Literal["wrong_place", "unrelated_site", "other_location", "store_catalog"]
 
 
 def place_failure(
-    url: str, blocks: Sequence[Block], venue: VenuePlace, area: PlaceArea, *, own_site: bool
+    url: str,
+    blocks: Sequence[Block],
+    venue: VenuePlace,
+    area: PlaceArea,
+    *,
+    own_site: bool,
+    website: str | None = None,
 ) -> PlaceFailure | None:
-    """The check ``place-v3``: why a verified menu page is not the venue's, or ``None``.
+    """The check ``place-v4``: why a verified menu page is not the venue's, or ``None``.
 
     ``store_catalog`` when it is a store's product listing (ADR-0015 Amendment 4);
     else ``wrong_place`` when ``place-v1`` reads it as another metro's (ADR-0015
-    Amendment 2); else ``other_location`` when it is an own-site page whose URL
+    Amendment 2, or another state's, Amendment 6); else ``unrelated_site`` when it names
+    none of the venues that share ``website``, the website it was found on (Amendment 6),
+    on a platform page too; else ``other_location`` when it is an own-site page whose URL
     names another location of the metro (ADR-0025 D2′).
     """
     if store_catalog(blocks):
         return "store_catalog"
-    if place_verdict(url, blocks, venue, area).wrong:
+    if place_verdict(url, blocks, venue, area, own_site=own_site).wrong:
         return "wrong_place"
+    if website is not None and unrelated_site(url, blocks, website, area):
+        return "unrelated_site"
     if own_site and other_location_places(url, venue, area):
         return "other_location"
     return None
@@ -395,6 +546,29 @@ def read_blocks(base_dir: Path, bundle_path: str) -> tuple[Block, ...] | None:
         return None
 
 
+def load_shared_sites(session: Session) -> dict[str, tuple[SharedVenue, ...]]:
+    """(ADR-0015 Amendment 6) Each website host that several current venues have, with them.
+
+    A venue's websites are its Overture and Foursquare/OSM ones, and the one its saved
+    menu URLs were found on.
+    """
+    from apps.discovery.url_pipeline import _coerce_website, iter_venues_to_resolve
+
+    saved: dict[str, set[str]] = {}
+    for key, payload in _latest_payloads(session, "menu-url-discovery"):
+        if isinstance(website := payload.get("website"), str):
+            saved.setdefault(key.split("|", 1)[0], set()).add(website)
+    sites: dict[str, list[SharedVenue]] = {}
+    for venue in iter_venues_to_resolve(session):
+        raw = (*venue.overture_websites, *(s.website for s in venue.secondary_websites))
+        websites = {url for w in raw if (url := _coerce_website(w))} | saved.get(
+            venue.gers_id, set()
+        )
+        for host in {_host(url) for url in websites} - {""}:
+            sites.setdefault(host, []).append(SharedVenue(venue.name, venue.address))
+    return {host: tuple(v) for host, v in sites.items() if len(v) >= SHARED_SITE_MIN}
+
+
 def load_place_area(session: Session, *, base_dir: Path) -> PlaceArea:
     """The area from the latest Overture Versions, the gazetteer from the stored menu pages."""
     localities: Counter[str] = Counter()
@@ -448,4 +622,5 @@ def load_place_area(session: Session, *, base_dir: Path) -> PlaceArea:
         gazetteer=frozenset(gazetteer),
         chain_urls=chain_urls,
         principal=area.principal,
+        shared_sites=load_shared_sites(session),
     )
