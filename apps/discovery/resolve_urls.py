@@ -26,13 +26,14 @@ JavaScript-only own-site pages with headed Chromium (ADR-0013 §4, session S6f);
 it needs the worker image and a display, so run it under ``xvfb-run -a``. It
 stays off for Pi runs until the Pi measurement is recorded (ADR-0013 §4).
 
-Every verified page also passes the place check ``place-v3``: not a store catalog
-(ADR-0015 Amendment 4), not another metro's page (``place-v1``, ADR-0015 Amendment 2),
+Every verified page also passes the place check ``place-v4``: not a store catalog
+(ADR-0015 Amendment 4), not another metro's or state's page (Amendments 2 and 6),
+not a page that names none of the venues sharing its website (Amendment 6),
 and for an own-site page, not a URL naming another location of the metro (ADR-0025 D2′). Its area is read at the
 start of the run from the Overture records and the stored menu-page bundles under
 ``--base-dir`` (the deploy directory). A re-checked URL it rejects is withdrawn
 like one that fails the verifier (``menu_urls_wrong_place``,
-``menu_urls_other_location``).
+``menu_urls_other_location``, ``menu_urls_unrelated_site``).
 
 Websites are tried in order (ADR-0032 Amendment 1): the registry's or Overture's, then
 the Foursquare and OSM records assigned to the venue (``python -m apps.discovery.leads
@@ -47,7 +48,7 @@ the age of their last failure, e.g. once after a rule change; dead domains stay 
 A website whose homepage redirects to another host has moved (ADR-0010 Amendment 5): the
 new host is crawled as the website for the attempt, and a page found there is kept only
 when it, or the new homepage, shows the venue's street address or name (or the new host is
-a sibling subdomain, ADR-0033 Q4), then passes ``place-v3``. Each such page is written to
+a sibling subdomain, ADR-0033 Q4), then passes ``place-v4``. Each such page is written to
 stderr as one ``moved_page {...}`` JSON line, kept or dropped; the report counts
 ``moved_pages_kept_*`` and ``moved_pages_dropped``.
 

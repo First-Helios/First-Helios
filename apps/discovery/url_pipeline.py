@@ -136,6 +136,7 @@ WITHDRAW_REASONS = frozenset(
         "other_location",  # (ADR-0025 D2′) the URL names another location of the metro
         "article_page",  # (ADR-0015 Amendment 3) a blog post, news item or attachment page
         "store_catalog",  # (ADR-0015 Amendment 4) a store's product listing
+        "unrelated_site",  # (ADR-0015 Amendment 6) names no venue of its website
         "product_page",  # (ADR-0015 Amendment 5) one shop product's page
         # (ADR-0029 D2) a saved PDF menu that is no longer a readable PDF
         "not_pdf",
@@ -262,6 +263,7 @@ class UrlDiscoveryReport:
     menu_urls_wrong_place: int = 0  # verified menu pages place-v1 rejects (another metro's)
     menu_urls_other_location: int = 0  # verified own-site pages another location's (D2′)
     menu_urls_store_catalog: int = 0  # verified pages that are store catalogs (Amendment 4)
+    menu_urls_unrelated_site: int = 0  # verified pages naming no venue of the site (Am. 6)
     menu_pages_duplicate: int = 0  # further own-site pages that repeat a kept page
     menu_pages_over_cap: int = 0  # further own-site pages beyond MAX_MENU_PAGES
     platform_ambiguous: int = 0
@@ -274,8 +276,8 @@ class UrlDiscoveryReport:
     dns_unresolved_skipped: int = 0  # (ADR-0027 Q4) a dead domain's website, not retried
     website_fallbacks: int = 0  # (ADR-0032 Am 1) moved past a failed website to the next one
     # (ADR-0010 Amendment 5) pages found on a moved website's new host: kept after
-    # place-v3 because the new host is a sibling subdomain (ADR-0033 Q4), or shows the
-    # venue's address or its name; dropped by the guard (place-v3 never ran)
+    # place-v4 because the new host is a sibling subdomain (ADR-0033 Q4), or shows the
+    # venue's address or its name; dropped by the guard (place-v4 never ran)
     moved_pages_kept_same_site: int = 0
     moved_pages_kept_address: int = 0
     moved_pages_kept_name: int = 0
@@ -758,12 +760,13 @@ def robots_unavailable_hosts(session: Session) -> dict[str, datetime]:
 
 
 def _place_failure(
-    venue: VenueToResolve, menu: MenuUrlDiscovery, place_area: PlaceArea | None
+    venue: VenueToResolve, menu: MenuUrlDiscovery, place_area: PlaceArea | None, website: str
 ) -> PlaceFailure | None:
-    """Why ``place-v3`` rejects a verified page (:func:`place_failure`), or ``None``.
+    """Why ``place-v4`` rejects a verified page (:func:`place_failure`), or ``None``.
 
     ``store_catalog``: a store's product listing (ADR-0015 Amendment 4).
-    ``wrong_place``: another metro's page (ADR-0015 Amendment 2).
+    ``wrong_place``: another metro's or state's page (ADR-0015 Amendments 2 and 6).
+    ``unrelated_site``: names no venue that has ``website`` (ADR-0015 Amendment 6).
     ``other_location``: an own-site page whose URL names another location of the
     venue's metro (ADR-0025 D2′). Only a page the resolver read can be judged: a
     registry menu, or a result without its page, passes.
@@ -776,6 +779,7 @@ def _place_failure(
         venue.place,
         place_area,
         own_site=ordering_platform_host(menu.menu_url) is None,
+        website=website,
     )
 
 
@@ -784,6 +788,8 @@ def _count_place_failure(report: UrlDiscoveryReport, reason: PlaceFailure) -> No
         report.menu_urls_wrong_place += 1
     elif reason == "store_catalog":
         report.menu_urls_store_catalog += 1
+    elif reason == "unrelated_site":
+        report.menu_urls_unrelated_site += 1
     else:
         report.menu_urls_other_location += 1
 
@@ -791,7 +797,7 @@ def _count_place_failure(report: UrlDiscoveryReport, reason: PlaceFailure) -> No
 def moved_guard(venue: VenueToResolve, menu: MenuUrlDiscovery, website: str) -> MovedGuard | None:
     """Why a page found on a moved website's new host may be kept, or ``None`` to drop it.
 
-    (ADR-0010 Amendment 5) The page already passed the page check; ``place-v3`` runs
+    (ADR-0010 Amendment 5) The page already passed the page check; ``place-v4`` runs
     after this. ``same_site``: the new host is a sibling subdomain of the website's
     domain, one site under ADR-0033 Q4, so its pages are own-site pages. Otherwise the
     page or the new homepage must show the venue's street address (``address_on_page``)
@@ -1105,7 +1111,7 @@ def _reverify_menus(
         if _moved_unconfirmed(venue, key, saved.payload, result, website):
             failed[key] = CaptureFailure("failed", "moved_unconfirmed", result.fetched_at)
             continue
-        if (place_failure := _place_failure(venue, result, place_area)) is not None:
+        if (place_failure := _place_failure(venue, result, place_area, website)) is not None:
             _count_place_failure(report, place_failure)
             failed[key] = CaptureFailure("failed", place_failure, result.fetched_at)
             continue
@@ -1345,7 +1351,7 @@ def _transfer_menus(
         if _moved_unconfirmed(venue, key, saved.payload, result, website):
             report.menu_urls_absent += 1
             continue
-        if (place_failure := _place_failure(venue, result, place_area)) is not None:
+        if (place_failure := _place_failure(venue, result, place_area, website)) is not None:
             _count_place_failure(report, place_failure)
             report.menu_urls_absent += 1
             continue
@@ -1403,7 +1409,7 @@ def _resolve_venue(
 ) -> bool:
     """Resolve one venue's website and menu-URL. True if it wrote or crawled.
 
-    With ``place_area``, a verified page ``place-v3`` rejects (a store catalog, another
+    With ``place_area``, a verified page ``place-v4`` rejects (a store catalog, another
     metro's, or an own-site page whose URL names another location) is not the venue's menu: a
     re-check withdraws it like a failed one, and discovery drops it.
 
@@ -1792,14 +1798,14 @@ def _resolve_with_website(
             if isinstance(discovery, CaptureFailure)
             else tuple(item for item in discovery if isinstance(item, MenuUrlDiscovery))
         )
-        # (ADR-0010 Amendment 5) a moved website's pages pass its guard before place-v3
+        # (ADR-0010 Amendment 5) a moved website's pages pass its guard before place-v4
         guards = {id(m): moved_guard(venue, m, website) for m in verified if m.moved_to}
         for menu in verified:
             if menu.moved_to and guards[id(menu)] is None:
                 report.moved_pages_dropped += 1
                 _log_moved(venue, menu, website, guard=None, place=None)
         verified = tuple(m for m in verified if not m.moved_to or guards[id(m)] is not None)
-        place_failures = [_place_failure(venue, m, place_area) for m in verified]
+        place_failures = [_place_failure(venue, m, place_area, website) for m in verified]
         acquired = tuple(m for m, why in zip(verified, place_failures, strict=True) if why is None)
         for why in place_failures:
             if why is not None:
@@ -1823,11 +1829,11 @@ def _resolve_with_website(
                 failure = CaptureFailure("skipped", "redirect_refused", observed_at)
             elif verified:
                 # Every verified page was another place's (ADR-0015 Amendment 2),
-                # another location's (ADR-0025 D2′) or a store catalog (Amendment 4);
-                # another metro's page decides, then a catalog.
+                # another location's (ADR-0025 D2′), a store catalog (Amendment 4) or an
+                # unrelated site's (Amendment 6); the first of these reasons decides.
                 reason = next(
                     r
-                    for r in ("wrong_place", "store_catalog", "other_location")
+                    for r in ("wrong_place", "store_catalog", "unrelated_site", "other_location")
                     if r in place_failures
                 )
                 failure = CaptureFailure("failed", reason, observed_at)
@@ -2017,7 +2023,7 @@ def _persist_menu(
         if (
             verified.fetched_at < transition_at
             or ordering_platform_host(verified.menu_url) != platform
-            or _place_failure(venue, verified, place_area) is not None
+            or _place_failure(venue, verified, place_area, website) is not None
         ):
             report.menu_urls_absent += 1
             return worked
@@ -2103,7 +2109,7 @@ def resolve_urls(
     Overture already gives a website for; supplying a website to a venue Overture
     has none for is a later unit (it needs a name/Subject key, not a host).
 
-    ``place_area`` turns on the place check ``place-v3`` (ADR-0015 Amendments 2 and 4,
+    ``place_area`` turns on the place check ``place-v4`` (ADR-0015 Amendments 2 and 4,
     ADR-0025 D2′; :func:`apps.discovery.place_check.load_place_area`).
 
     ``venue_ids`` (Establishment subject ids) limits the run to those venues, e.g. one

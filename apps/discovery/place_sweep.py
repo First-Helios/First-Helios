@@ -2,14 +2,15 @@
 
     python -m apps.discovery.place_sweep [--dry-run] [--base-dir .]
 
-The place check ``place-v3`` runs on every page discovery verifies; this applies
+The place check ``place-v4`` runs on every page discovery verifies; this applies
 it to the menu URLs already saved, from the stored ``menu-page`` bundles,
 without fetching anything. For each resolved menu-URL record whose latest
 ``menu-page`` Version holds a bundle of the same URL, the venue's current
 Overture address is checked against that page: another metro's page is
 ``wrong_place`` (ADR-0015 Amendment 2), an own-site page whose URL names another
-location of the metro is ``other_location`` (ADR-0025 D2′), (``place-v3``, ADR-0015
-Amendment 4) a store's product listing is ``store_catalog``, and (ADR-0015 Amendment 3)
+location of the metro is ``other_location`` (ADR-0025 D2′), (``place-v4``, ADR-0015
+Amendment 4) a store's product listing is ``store_catalog``, (Amendment 6) a page that names
+none of the venues sharing its website is ``unrelated_site``, and (ADR-0015 Amendment 3)
 an own-site menu URL with an article path (a blog post, news item or attachment page,
 ``is_article_path``) is ``article_page``, and (ADR-0015 Amendment 5) one with a shop
 product's path (``is_product_page``) is ``product_page``. A rejected page is
@@ -71,6 +72,7 @@ class PlaceSweepReport:
     article_page: int = 0  # (ADR-0015 Amendment 3)
     store_catalog: int = 0  # (ADR-0015 Amendment 4)
     product_page: int = 0  # (ADR-0015 Amendment 5)
+    unrelated_site: int = 0  # (ADR-0015 Amendment 6)
     withdrawn: int = 0
     skipped: Counter[str] = field(default_factory=Counter)
     wrong_place_keys: list[str] = field(default_factory=list)
@@ -78,6 +80,7 @@ class PlaceSweepReport:
     article_page_keys: list[str] = field(default_factory=list)
     store_catalog_keys: list[str] = field(default_factory=list)
     product_page_keys: list[str] = field(default_factory=list)
+    unrelated_site_keys: list[str] = field(default_factory=list)
 
     def summary(self) -> dict[str, object]:
         return {
@@ -88,6 +91,7 @@ class PlaceSweepReport:
             "article_page": self.article_page,
             "store_catalog": self.store_catalog,
             "product_page": self.product_page,
+            "unrelated_site": self.unrelated_site,
             "withdrawn": self.withdrawn,
             "skipped": dict(sorted(self.skipped.items())),
             "wrong_place_keys": sorted(self.wrong_place_keys),
@@ -95,6 +99,7 @@ class PlaceSweepReport:
             "article_page_keys": sorted(self.article_page_keys),
             "store_catalog_keys": sorted(self.store_catalog_keys),
             "product_page_keys": sorted(self.product_page_keys),
+            "unrelated_site_keys": sorted(self.unrelated_site_keys),
         }
 
 
@@ -108,7 +113,7 @@ def sweep_places(
     dry_run: bool = False,
     commit: Callable[[], None] | None = None,
 ) -> PlaceSweepReport:
-    """Check every saved menu URL's stored page; withdraw the ones `place-v3` rejects and the
+    """Check every saved menu URL's stored page; withdraw the ones `place-v4` rejects and the
     own-site article pages (ADR-0015 Amendment 3) and product pages (Amendment 5)."""
     report = PlaceSweepReport()
     lock_lifecycle(session)
@@ -146,7 +151,15 @@ def sweep_places(
                 report.skipped["bundle_unreadable"] += 1
                 continue
             report.checked += 1
-            reason = place_failure(url, blocks, venue.place, place_area, own_site=own_site)
+            website = saved.payload.get("website")
+            reason = place_failure(
+                url,
+                blocks,
+                venue.place,
+                place_area,
+                own_site=own_site,
+                website=website if isinstance(website, str) else None,
+            )
         if reason is None:
             continue
         if reason == "article_page":
@@ -161,6 +174,9 @@ def sweep_places(
         elif reason == "product_page":
             report.product_page += 1
             report.product_page_keys.append(key)
+        elif reason == "unrelated_site":
+            report.unrelated_site += 1
+            report.unrelated_site_keys.append(key)
         else:
             report.other_location += 1
             report.other_location_keys.append(key)
