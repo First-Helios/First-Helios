@@ -218,6 +218,23 @@ def test_extract_phase_passes_the_remote_server(tmp_path: Path) -> None:
     assert command[-2:] == ["--server", "http://192.168.1.183:8083"]
 
 
+@pytest.mark.parametrize("signed", [True, False])
+def test_signed_identity_goes_to_the_fetch_only(tmp_path: Path, signed: bool) -> None:  # noqa: FBT001
+    _master(tmp_path)
+    fake = FakeHost([3])
+
+    assert Loop(_config(tmp_path, signed_identity=signed), fake.host()).run() == 0
+    fetch, extract = fake.commands
+    assert FETCH in fetch and ("--signed-identity" in fetch) is signed
+    assert EXTRACT in extract and "--signed-identity" not in extract
+    assert not any("--signed-identity" in command for command in fake.ends)
+
+
+def test_signed_identity_is_off_by_default() -> None:
+    assert parse_args(["--host", "pi"]).signed_identity is False
+    assert parse_args(["--host", "pi", "--signed-identity"]).signed_identity is True
+
+
 # -- the end of a run (ADR-0030 Amendment 1) ---------------------------------------------
 
 RUN = "20261124T000000Z"  # FakeHost's clock

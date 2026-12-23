@@ -1,7 +1,7 @@
 """CLI: the pipeline host's batch loop (ADR-0030 D2). It runs on the host, not in a container::
 
     python3 -m apps.menu_pipeline.batch_loop --host pi [--phase full] [--db helios_work]
-        [--batch 50] [--stop-every 10] [--server URL] [--data-dir DIR]
+        [--batch 50] [--stop-every 10] [--server URL] [--data-dir DIR] [--signed-identity]
 
 Standard library only, for Python 3.10 (the Orange Pi's system ``python3``): it starts the
 pipeline CLIs, each pointed at the master by ``apps.menu_pipeline.with_db``. ``--host pi``
@@ -15,7 +15,8 @@ takes fewer URLs than ``--batch`` (P8-23's loop waited for zero and never got th
 redirecting URLs stayed due). ``extract`` and ``extract-no-model`` run one extraction of every
 due page (``extract --no-model``: saved answers only; pages that need the model stay due).
 ``--server`` points extraction at another ``llama-server``, such as the laptop GPU's over
-the LAN. ``gpu-watch`` (laptop only) runs no CLI: it pauses the ``llama-server`` container
+the LAN. ``--signed-identity`` is passed to each fetch, which then signs its static requests
+(ADR-0035; the key is ``WEB_BOT_AUTH_KEY_FILE``, mounted in the Pi's worker). ``gpu-watch`` (laptop only) runs no CLI: it pauses the ``llama-server`` container
 while the GPU is hot, for a master on the Pi that uses this laptop's GPU.
 
 **Stops.** Between batches: the ``STOP`` file; every ``--stop-every`` batches ("swap due", 0:
@@ -114,6 +115,7 @@ class Config:
     code_dir: Path = Path()
     llama_container: str = "helios-llama-gpu"
     public: str = "helios"
+    signed_identity: bool = False
 
     @property
     def run_dir(self) -> Path:
@@ -404,6 +406,10 @@ class Loop:
         status = self.host.run(command, out, err, env)
         return status, time.monotonic() - started
 
+    def fetch_args(self) -> list[str]:
+        args = ["--limit", str(self.config.batch), "--render"]
+        return [*args, "--signed-identity"] if self.config.signed_identity else args
+
     def extract_args(self) -> list[str]:
         args = ["--no-model"] if self.config.phase == "extract-no-model" else []
         if self.config.server is not None and self.config.phase != "extract-no-model":
@@ -528,9 +534,7 @@ class Loop:
             number += 1
             batch = f"{number:03d}"
             self.cool()
-            fetch_status, fetch_s = self.cli(
-                batch, "fetch", FETCH, ["--limit", str(config.batch), "--render"]
-            )
+            fetch_status, fetch_s = self.cli(batch, "fetch", FETCH, self.fetch_args())
             fetch = last_summary(config.logs / f"batch-{batch}-fetch.out", FETCH_DONE)
             extract: dict[str, object] = {}
             extract_status, extract_s = 0, 0.0
@@ -590,6 +594,11 @@ def parse_args(argv: Sequence[str] | None = None) -> Config:
         default="helios",
         help="the database the run's gate compares with (laptop master: helios_laptop, the mirror)",
     )
+    parser.add_argument(
+        "--signed-identity",
+        action="store_true",
+        help="sign the fetches' static requests with Web Bot Auth (ADR-0035)",
+    )
     args = parser.parse_args(argv)
     if args.db == "helios":
         parser.error("the public database is written only by a swap (ADR-0030 D1)")
@@ -607,6 +616,7 @@ def parse_args(argv: Sequence[str] | None = None) -> Config:
         data_dir=args.data_dir,
         llama_container=args.llama_container,
         public=args.public,
+        signed_identity=args.signed_identity,
     )
 
 
