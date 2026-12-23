@@ -243,6 +243,78 @@ def name_similarity(a: str, b: str) -> float:
     return round(max(jaccard, containment, ratio), 3)
 
 
+# --- a host's or another business's name (ADR-0036 Amendment 1) ---------------
+
+_LOCATIVE = re.compile(r"\s(?:at|in|inside|@)\s", re.IGNORECASE)
+_BRACKETED = re.compile(r"\([^)]*\)|\[[^\]]*\]")
+_CONNECTIVES = frozenset(
+    {"the", "a", "an", "of", "and", "at", "in", "y", "de", "la", "el", "los", "las"}
+)
+SPELLING_VARIANT = 0.7  # "BobaBee"/"Boba Tea" is 0.71, "Regio"/"Rico" 0.67
+
+
+def _shares_a_word(part: str, other: str, towns: frozenset[str]) -> bool:
+    """Whether ``other`` holds a word of ``part``, connectives and town names aside.
+
+    A word of four letters or more also counts inside a compound ("Taco" in "TacoDeli").
+    """
+    for town in sorted(towns, key=len, reverse=True):
+        part = re.sub(rf"\b{re.escape(town)}\b", " ", part, flags=re.IGNORECASE)
+    others = name_tokens(other)
+    compact = "".join(others)
+    return any(
+        word in others or (len(word) >= 4 and word in compact)
+        for word in set(name_tokens(part)) - _CONNECTIVES
+    )
+
+
+def names_only_the_host(venue: str, facility: str, towns: frozenset[str]) -> bool:
+    """One name is "X at Y" and the other shares no word with X: it names the host, Y.
+
+    X is the text before a separate "at", "in", "inside" or "@" in either name, and
+    also the text outside brackets in the venue's. A facility's brackets often hold the
+    tenant ("Omni Barton Creek Resort & Spa (Nopales)"), so they are not read that way.
+    ``towns`` are lowercased town names, which identify no business.
+    """
+    for name, other in ((venue, facility), (facility, venue)):
+        body = _BRACKETED.sub(" ", split_prefixes(name)[1])
+        found = _LOCATIVE.search(body)
+        if found is None:
+            continue
+        tenant = body[: found.start()]
+        if name_tokens(tenant) and not _shares_a_word(tenant, other, towns):
+            return True
+    outside = _BRACKETED.sub(" ", venue)
+    return (
+        outside != venue
+        and bool(name_tokens(outside))
+        and not _shares_a_word(outside, facility, towns)
+    )
+
+
+def names_differ_by_a_word(a: str, b: str) -> bool:
+    """Each name has a word the other lacks, and those are not spellings of each other.
+
+    "El Pollo Regio" / "El Pollo Rico" is True; "Little Caesars" / "Little Ceasars" and
+    "Taco Deli" / "Tacodeli" are not. Generic words, numbers and words under three
+    letters are left out, and each side needs a word that names no kind of business.
+    """
+    ta, tb = name_tokens(a), name_tokens(b)
+
+    def own(tokens: tuple[str, ...], others: tuple[str, ...]) -> list[str]:
+        return [
+            t
+            for t in tokens
+            if t not in others and t.isalpha() and len(t) >= 3 and t not in _GENERIC
+        ]
+
+    only_a, only_b = own(ta, tb), own(tb, ta)
+    if not set(only_a) - _BUSINESS_WORDS or not set(only_b) - _BUSINESS_WORDS:
+        return False
+    ratio = SequenceMatcher(None, "".join(only_a), "".join(only_b)).ratio()
+    return ratio < SPELLING_VARIANT
+
+
 # --- addresses -------------------------------------------------------------
 
 _ADDRESS_TOKEN_MAP = {

@@ -19,10 +19,8 @@ from sqlalchemy import func, select, text
 from apps.discovery.leads.bronze import APH_LOCATOR, aph_payloads, bronze_observation
 from apps.discovery.leads.catalog import (
     APH_DATASET_URL,
-    APH_SOURCES,
     MATCH_METHOD,
     CatalogVenue,
-    _with_catalog_chains,
     aph_candidates,
     aph_out_of_business,
     aph_snapshot,
@@ -30,6 +28,13 @@ from apps.discovery.leads.catalog import (
     assign_inspections,
     catalog_towns,
     match_catalog,
+    match_inspections,
+)
+from apps.discovery.leads.match import Candidate
+from apps.discovery.leads.text import (
+    names_differ_by_a_word,
+    names_only_the_host,
+    parse_address,
 )
 from packages.helios_core.gold.inspections import (
     NAMESPACE,
@@ -239,7 +244,7 @@ def test_match_decisions(tmp_path: Path) -> None:
         ],
     )
     candidates = aph_candidates(duckdb.connect(), path, catalog_towns(venues))
-    rows = match_catalog(venues, _with_catalog_chains(venues, candidates, APH_SOURCES), APH_SOURCES)
+    rows = match_inspections(venues, candidates)
     decided = {(r["venue_id"], r["external_key"]): r["decision"] for r in rows}
     assert decided == {
         ("1", "11"): "assign",
@@ -255,6 +260,76 @@ def test_match_decisions(tmp_path: Path) -> None:
 
 
 # --- pure: scores -----------------------------------------------------------------
+
+
+_TOWNS = frozenset({"austin", "bee cave", "pflugerville"})
+
+
+@pytest.mark.parametrize(
+    ("venue", "facility", "host"),
+    [
+        ("Cafe at the Four Seasons Hotel Austin", "Four Seasons Hotel Austin", True),
+        ("Pool Bar at East Austin Hotel", "East Austin Hotel", True),
+        ("Tapas Bravas @ Weather Up", "Weather Up", True),
+        # A shared town name is no shared business.
+        (
+            "Pflugerville in HEB Parking Lot",
+            "PF - HEB Pflugerville 3 Corp 804 - Grocery",
+            True,
+        ),
+        ("Indian Delights Austin (Cloud Kitchen)", "Cloud Kitchen", True),
+        # The facility is the tenant and the venue its host.
+        ("La Condesa", "Malverde at La Condesa", True),
+        # The tenant is named on both sides.
+        ("Lebowski's Grill at Westgate Lanes", "Lebowskis Grill at Westgate", False),
+        ("Lammes Candies At Airport Blvd", "Lamme's Candies", False),
+        ("Taverna Austin (downtown)", "Taverna", False),
+        ("Curry in Hurry", "Gandhi Bazar 620 & Curry In Hurry", False),
+        # A facility's prefix or brackets may hold its host or its tenant.
+        ("Good Things", "Fairmont Austin - Good Things (Level 1)", False),
+        ("Nopales", "Omni Barton Creek Resort & Spa (Nopales)", False),
+        ("East Side Pies", "ABIA - East Side Pies (West Food Park)", False),
+        # "in" and "@" inside a word join no two names.
+        ("In-N-Out Burger", "PF - In-N-Out #316", False),
+        ("Crazy Conchaz", "Cr@zy Conchaz LLC", False),
+    ],
+)
+def test_a_name_that_is_only_the_host(venue: str, facility: str, host: bool) -> None:
+    assert names_only_the_host(venue, facility, _TOWNS) is host
+
+
+@pytest.mark.parametrize(
+    ("venue", "facility", "differ"),
+    [
+        ("El Pollo Regio", "El Pollo Rico #13", True),
+        ("Gen BobaBee & Coffee House", "Gen Boba Tea & Coffee House", False),
+        ("Little Caesars", "PF - Little Ceasars #61", False),
+        ("Tacodeli", "Taco Deli", False),
+        ("Walmart Bakery", "Wal-Mart Deli & Bakery", False),
+        ("House Park BBQ", "House Park Bar-B-Que", False),
+        ("Swedish Hill South First", "Swedish Hill South 1st", False),
+        ("Il Brutto", "II Brutto", False),
+        ("Kochu Korean Eatery", "Kochu", False),
+    ],
+)
+def test_names_that_differ_by_a_word(venue: str, facility: str, differ: bool) -> None:
+    assert names_differ_by_a_word(venue, facility) is differ
+
+
+def test_a_host_only_pair_takes_no_part_in_the_decisions() -> None:
+    """The host keeps its own score; its tenant's venue gets none (ADR-0036 Amendment 1)."""
+    address = "2101 Main St, Austin, TX, 78701"
+    venues = [
+        CatalogVenue(1, "Cinnabon at Schlotzsky's", address, 30.27, -97.74),
+        CatalogVenue(2, "Schlotzsky's", address, 30.27, -97.74),
+    ]
+    facility = Candidate(
+        "aph", "F1", "Schlotzsky's", address, parse_address("2101 Main St", "78701"), 30.27, -97.74
+    )
+    shared = match_catalog(venues, [facility], ("aph",))
+    assert {r["decision"] for r in shared} == {"ambiguous_record"}
+    rows = match_inspections(venues, [facility])
+    assert [(r["venue_id"], r["decision"]) for r in rows] == [("2", "assign")]
 
 
 def test_scores_parse_newest_first_and_skip_unusable_rows() -> None:
