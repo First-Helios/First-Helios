@@ -3,8 +3,9 @@
 **Status:** Proposed by the agent (session P8-51, 2026-12-07). **Q1–Q4 accepted by the owner on
 2026-12-07, by commissioning the Stage 1 build; they may be overturned before merge.** Stage 1 is
 **built behind `--signed-identity`, off by default** (session P8-52, #261; see "Owner decisions and the
-Stage 1 build" below). Nothing is registered at Cloudflare yet, and nothing crawls with the flag
-on until Cloudflare approves the bot (Stage 2, a separate session).
+Stage 1 build" below). **Cloudflare has approved the bot** (confirmed 2026-12-23), and Stage 2, the
+signed measurement, has started (Amendment 3). Whether signing becomes the default is still the
+owner's decision, after Stage 2.
 **Date:** 2026-12-07
 **Record:** [P8-51 blocked websites](../reviews/2026-12-07-p8-51-blocked-websites.md) §2 (census)
 and §5 (research).
@@ -324,6 +325,29 @@ In the same change, the page describes ADR-0010 Amendment 8: a robots.txt that c
 defers the site, a `403`, `429` or challenge stops the host for the run with no browser retry,
 and `Retry-After` is honoured. It also describes both ways discovery reaches an ordering-platform
 page: listed as the venue's website, or linked from the venue's own site.
+
+## Amendment 3 (2026-12-23): approved, and the Stage 2 pilot
+
+**Approval.** Cloudflare approved the bot. A signed request from the Pi to
+`https://crawltest.com/cdn-cgi/web-bot-auth` now answers `200` "this is a verified
+web-bot-auth-request" (keyid `qu0ISYPbWU1T6pFH_zlAPg2GA3VyPEYsb3Ri1OXMiyU`).
+
+**Pilot.** 50 hosts drawn at random (seed 20261223) from the 409 the P8-51 census found behind a
+Cloudflare refusal: 38 of 378 challenge hosts and 12 of 31 block-page hosts. Each got one signed
+read of robots.txt and of the listed page, under the usual rules, with no render.
+
+| Census refusal | Hosts | Page `200` | Page `404` | Still Cloudflare's block page | Other |
+|---|---:|---:|---:|---:|---:|
+| Challenge | 38 | 30 | 7 | 0 | 1 (redirect refused) |
+| Block page | 12 | 6 | 0 | 4 | 2 (robots.txt unreadable) |
+
+No host answered with a challenge. There was no unsigned control group, so a site that changed its
+own settings since 2026-12-07 counts as opened here too.
+
+**The monthly loop can sign.** `batch_loop --signed-identity` (off by default) passes the flag to
+each fetch. Without it, discovery could find a menu on a reopened site that the monthly fetch,
+unsigned, is then refused. Turning it on is a `LOOP_ARGS` edit in the Pi's `loop.env`. Renders stay
+unsigned.
 
 ## References
 
