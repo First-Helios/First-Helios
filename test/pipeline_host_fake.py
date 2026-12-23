@@ -13,8 +13,9 @@ fails mid-restore, leaving a partial database, as a real truncated custom-format
 
 Only the SQL the scripts send is understood; anything else fails loudly, so a script change that
 the fake doesn't model shows up as a test failure instead of a silent pass. Faults
-(``state["faults"]``) make the n-th invocation whose command line contains ``match`` fail with
-``exit``, or SIGKILL the calling script (``"kill_parent": true``) to model an interrupted run.
+(``state["faults"]``) make the n-th (``nth`` 0: every) invocation whose command line contains
+``match`` fail with ``exit``, or SIGKILL the calling script (``"kill_parent": true``) to model an
+interrupted run.
 """
 
 from __future__ import annotations
@@ -93,11 +94,12 @@ def _faults(state: dict[str, Any], argv: list[str]) -> None:
         if fault["match"] not in line:
             continue
         fault["seen"] = fault.get("seen", 0) + 1
-        if fault["seen"] != fault.get("nth", 1):
+        if fault.get("nth", 1) not in {0, fault["seen"]}:  # nth 0: every time
             continue
         _save(state)
         if fault.get("kill_parent"):
             os.kill(os.getppid(), signal.SIGKILL)
+        sys.stdout.write(fault.get("stdout", ""))
         _fail(f"fake fault: {fault['match']}", fault.get("exit", 1))
 
 
