@@ -94,8 +94,9 @@ if TYPE_CHECKING:
 
 # place-v1 (ADR-0015 Amendment 2) plus another location's page (ADR-0025 D2′),
 # plus (v3, ADR-0015 Amendment 4) a store catalog, plus (v4, Amendment 6) another
-# state's page and an unrelated site's page.
-PLACE_CHECK = "place-v4"
+# state's page and an unrelated site's page, less (v5, Amendment 7) the venue's own
+# street in a URL.
+PLACE_CHECK = "place-v5"
 
 # (ADR-0015 Amendment 4) a list or struck-through price, as retail listings print them
 STRUCK_PRICE = re.compile(
@@ -193,6 +194,7 @@ class VenuePlace:
     locality: str | None
     region: str | None
     postcode: str | None
+    street: str | None = None  # "307 W Palm Valley Blvd" (ADR-0015 Amendment 7)
 
 
 @dataclass(frozen=True, slots=True)
@@ -314,6 +316,18 @@ def url_states(url: str, region: str) -> tuple[str, ...]:
     return tuple(sorted(found))
 
 
+def _own_street(tokens: Sequence[str], i: int, j: int, street: str) -> bool:
+    """(ADR-0015 Amendment 7) Whether ``tokens[i:j]`` is part of the venue's street address.
+
+    The run counts only together with a neighbouring URL token ("palm-valley-blvd" on
+    "307 W Palm Valley Blvd"): a city that shares the street's name stays a city.
+    """
+    around = [tokens[i - 1 : j]] if i else []
+    if j < len(tokens):
+        around.append(tokens[i : j + 1])
+    return any(f"-{'-'.join(run)}-" in f"-{street}-" for run in around)
+
+
 def place_verdict(
     url: str, blocks: Sequence[Block], venue: VenuePlace, area: PlaceArea, *, own_site: bool = True
 ) -> PlaceVerdict:
@@ -334,12 +348,15 @@ def place_verdict(
     metro_slugs = {slug(name) for name in area.localities}
     gazetteer = area.gazetteer | {slug(m.city) for m in foreign if not m.wine}
     tokens = _TOKEN.findall(_url_path(url))
+    street = slug(venue.street or "")
     url_places = sorted(
         {
             run
             for i in range(len(tokens))
             for j in range(i + 1, min(i + _MAX_URL_RUN, len(tokens)) + 1)
-            if (run := "-".join(tokens[i:j])) in gazetteer and run not in metro_slugs
+            if (run := "-".join(tokens[i:j])) in gazetteer
+            and run not in metro_slugs
+            and not _own_street(tokens, i, j, street)
         }
     )
     url_zips = [z for z in _URL_ZIP.findall(url.lower()) if z not in area.postcodes]
@@ -511,6 +528,7 @@ def venue_place(payload: dict[str, object]) -> VenuePlace:
         _text(address.get("locality")),
         state_code(region) if region else None,
         _text(address.get("postcode")),
+        _text(address.get("freeform")),
     )
 
 
