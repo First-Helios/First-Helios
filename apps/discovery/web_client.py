@@ -4,14 +4,16 @@ Etiquette is a hard requirement (ADR-0010 §3, amended by review session S2):
 
 - **robots.txt** is parsed with ``protego`` (RFC 9309: longest match wins,
   ``*``/``$`` wildcards, Allow wins ties) and checked before every request,
-  including each redirect hop. (ADR-0010 Amendment 7) robots.txt is read
+  including each redirect hop. (ADR-0010 Amendment 8) robots.txt is read
   through up to :data:`MAX_REDIRECTS` redirects to any host (RFC 9309 §2.3.1.2);
-  a readable 2xx → its rules, anything else (4xx, 5xx, a network error, too
-  many redirects, an oversized or odd answer) → allow all. It is read again
-  every run, and any readable 2xx applies its rules at once. A ``Crawl-delay``
-  is honoured; one above :data:`MAX_CRAWL_DELAY_S` skips the site rather than
-  stall the run. A 5xx or unreachable robots.txt still dates the host for the
-  caller's record (``robots_unavailable_since``, Amendment 4's provenance).
+  a readable 2xx applies its rules, 404 or 410 allows access, and anything
+  else (403, 429, 5xx, a timeout, a TLS or other network failure, a challenge,
+  an HTML or oversized answer) defers the site. A ``Crawl-delay`` above
+  :data:`MAX_CRAWL_DELAY_S` skips the site.
+- **Refusals stop the host** (ADR-0010 Amendment 8): after a ``403``, a ``429``
+  or a bot challenge, the host is sent nothing more this run, and no page is
+  retried in a browser. A ``Retry-After`` on a ``403``, ``429`` or ``503`` holds
+  the host until that time, in this run and later ones (:meth:`HostState.stopped`).
 - **Redirects** are followed by hand, at most :data:`MAX_REDIRECTS` hops, only
   over http/https, only within the same site (host, ``www.`` ignored), and only
   to hosts that resolve to public addresses, so a site cannot point the
@@ -59,8 +61,9 @@ only the one page that shows the venue's own street address, else nothing.
 Rendering (ADR-0013 §4, Amendments 1–2, session S6f): with a
 :class:`PageRenderer`, a page the static fetch can't verify is rendered once
 and checked again, so only the rendered verdict can reject it. A platform page
-is rendered when its static fetch answers ``403`` or fails the page check; an
-own-site page only when it looks JavaScript-only (:func:`looks_js_only`), at
+is rendered when its static fetch reads a page that fails the page check (never
+after a refusal: ADR-0010 Amendment 8); an own-site page only when it looks
+JavaScript-only (:func:`looks_js_only`), at
 most :data:`MAX_RENDER_CANDIDATES` per site. Static robots.txt must allow the
 page first; the renderer applies its own (browser-read) robots.txt, the same
 per-host pacing (:meth:`SiteFetcher.pace`) and skips a bot challenge.
@@ -75,6 +78,7 @@ import hashlib
 import io
 import ipaddress
 import json
+import math
 import os
 import socket
 import tempfile
@@ -83,6 +87,7 @@ import time
 import uuid
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Protocol
 from urllib.parse import quote, urljoin, urlsplit
@@ -119,13 +124,20 @@ from packages.helios_parsing.pdf import is_pdf, read_pdf
 from packages.helios_parsing.segment import segment
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable, Iterable, Mapping
 
     from packages.helios_core.web_bot_auth import WebBotAuthSigner
 
 MAX_REDIRECTS = 5
 MAX_BODY_BYTES = 3 * 1024 * 1024  # owner decision D2.4
 MAX_CRAWL_DELAY_S = 60.0
+ROBOTS_MISSING_STATUSES = frozenset({404, 410})
+# (ADR-0010 Amendment 8) a host that answers one of these is sent nothing more this run;
+# Retry-After is honoured on RETRY_AFTER_STATUSES, across runs when it reaches past this one.
+STOP_STATUSES = frozenset({403, 429})
+RETRY_AFTER_STATUSES = frozenset({403, 429, 503})
+# robots.txt cache entries carry this; one written under an older policy is read again.
+ROBOTS_CACHE_POLICY = "adr-0010-am8"
 # Own-site candidates rendered per site when none verifies statically (S6f).
 MAX_RENDER_CANDIDATES = 2
 # Below this much segmented text a page with scripts is treated as
@@ -263,6 +275,57 @@ def _is_html(result: FetchResult) -> bool:
     return "html" in ctype or ctype == ""
 
 
+def robots_is_html(content_type: str, text: str) -> bool:
+    """Recognize HTML interstitials, including common responses with no media type."""
+    media_type = content_type.split(";", 1)[0].strip().lower()
+    prefix = text[:1024].lstrip("\ufeff \t\r\n").lower()
+    return media_type in {"text/html", "application/xhtml+xml"} or prefix.startswith(
+        ("<!doctype html", "<html", "<head", "<body", "<script")
+    )
+
+
+# Generic interstitial markers (not per-platform parsing): a challenge page,
+# whatever the vendor, names its challenge or CAPTCHA.
+_CHALLENGE_MARKERS = ("challenge-platform", "cf-chl", "captcha", "just a moment")
+
+
+def is_challenge(status: int, headers: Mapping[str, str], text: str) -> bool:
+    """A bot challenge: Cloudflare's ``cf-mitigated`` header, or a refusal naming one."""
+    if headers.get("cf-mitigated", "").lower() == "challenge":
+        return True
+    head = text[:20_000].lower()
+    return status in STOP_STATUSES | {503} and any(m in head for m in _CHALLENGE_MARKERS)
+
+
+def retry_after_s(value: str | None, now: float) -> float | None:
+    """Seconds a ``Retry-After`` value asks us to wait (RFC 9110 §10.2.3), or ``None``."""
+    value = (value or "").strip()
+    if not value:
+        return None
+    if value.isdigit():
+        return float(value)
+    try:
+        when = parsedate_to_datetime(value)
+    except (TypeError, ValueError, IndexError):
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=UTC)
+    return max(0.0, when.timestamp() - now)
+
+
+def _write_json_atomic(path: Path, payload: object) -> None:
+    """Write via a temp file + ``Path.replace`` so a crash never leaves a torn file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle)
+        Path(tmp_name).replace(path)
+    except BaseException:
+        Path(tmp_name).unlink(missing_ok=True)
+        raise
+
+
 def is_pdf_link(url: str) -> bool:
     """A link to a PDF: its path ends in ``.pdf`` (:func:`menu_pdf_links`'s rule)."""
     try:
@@ -286,6 +349,11 @@ def site_host(host: str) -> str:
     """A host as the robots-unavailable record keys it: lowercased, a leading ``www.`` dropped."""
     host = host.lower()
     return host[4:] if host.startswith("www.") else host
+
+
+def retry_after_dir(cache_dir: Path) -> Path:
+    """Where a run's Retry-After deadlines are kept, next to its fetch cache (Amendment 8)."""
+    return cache_dir / "retry-after"
 
 
 def _random_token() -> str:
@@ -324,6 +392,10 @@ class HostState:
     thread at a time (:meth:`origin_lock`), so it is read once per run.
 
     A lone :class:`SiteFetcher` makes its own, so one fetcher behaves as before.
+
+    (ADR-0010 Amendment 8) It also holds which hosts refused us (:meth:`note_answer`):
+    those are sent nothing more, by any fetcher or renderer of the run. A Retry-After
+    deadline is saved under ``retry_after_dir`` so a later run honours it too.
     """
 
     def __init__(
@@ -332,8 +404,13 @@ class HostState:
         min_interval_s: float = 1.0,
         monotonic: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
+        retry_after_dir: Path | None = None,
     ) -> None:
         self._min_interval_s = min_interval_s
+        self._retry_after_dir = retry_after_dir
+        # site host -> (the status that stopped it, epoch time it may be asked again)
+        self._stopped: dict[str, tuple[int, float]] = {}
+        self._stops_read: set[str] = set()  # site hosts whose saved Retry-After was read
         self._monotonic = monotonic
         self._sleep = sleep
         self._lock = threading.Condition()
@@ -387,6 +464,70 @@ class HostState:
         self.acquire(host)
         self.release(host)
 
+    def note_answer(  # noqa: PLR0913 - one answer's parts
+        self,
+        host: str,
+        status: int,
+        headers: Mapping[str, str],
+        now: float,
+        *,
+        challenged: bool = False,
+    ) -> None:
+        """(ADR-0010 Amendment 8) Stop ``host`` after a refusal.
+
+        A ``403``, a ``429`` or a bot challenge stops it for the rest of the run. A
+        ``Retry-After`` on a ``403``, ``429`` or ``503`` stops it until then, and is saved
+        so a later run honours it as well.
+        """
+        challenged = challenged or headers.get("cf-mitigated", "").lower() == "challenge"
+        if status in STOP_STATUSES or challenged:
+            self._stop(host, status, math.inf)
+        if status in RETRY_AFTER_STATUSES:
+            delay = retry_after_s(headers.get("retry-after"), now)
+            if delay is not None:
+                self._stop(host, status, now + delay, save=True)
+
+    def stopped(self, host: str, now: float) -> int | None:
+        """The status that stopped ``host`` (``www.`` ignored), or ``None`` if it may be asked."""
+        key = site_host(host)
+        with self._lock:
+            if key not in self._stops_read:
+                self._stops_read.add(key)
+                saved = self._read_stop(key)
+                if saved is not None:
+                    self._merge_stop(key, *saved)
+            entry = self._stopped.get(key)
+        return entry[0] if entry is not None and now < entry[1] else None
+
+    def _stop(self, host: str, status: int, until: float, *, save: bool = False) -> None:
+        key = site_host(host)
+        with self._lock:
+            self._merge_stop(key, status, until)
+            if save and self._retry_after_dir is not None:
+                saved = self._read_stop(key)
+                if saved is None or saved[1] < until:
+                    path = self._stop_path(key)
+                    _write_json_atomic(path, {"host": key, "status": status, "until": until})
+
+    def _merge_stop(self, key: str, status: int, until: float) -> None:
+        old = self._stopped.get(key)
+        if old is None or old[1] < until:
+            self._stopped[key] = (status, until)
+
+    def _stop_path(self, key: str) -> Path:
+        assert self._retry_after_dir is not None  # noqa: S101 - callers check
+        return self._retry_after_dir / f"{hashlib.sha256(key.encode('utf-8')).hexdigest()}.json"
+
+    def _read_stop(self, key: str) -> tuple[int, float] | None:
+        """A saved Retry-After deadline for ``key``, or ``None`` (none, unreadable)."""
+        if self._retry_after_dir is None:
+            return None
+        try:
+            payload = json.loads(self._stop_path(key).read_text(encoding="utf-8"))
+            return int(payload["status"]), float(payload["until"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
 
 class SiteFetcher:
     """Disk-cached, per-host rate-limited fetcher that honours robots.txt."""
@@ -413,8 +554,8 @@ class SiteFetcher:
     ) -> None:
         """``robots_unavailable_since(host)``: since when the host's robots.txt has been
         unreachable by the caller's record (host without ``www.``), or ``None``
-        (ADR-0010 Amendment 4). It only dates a crawl under an unreachable robots.txt
-        (Amendment 7: such a site is crawled at once); without it the date is this attempt's.
+        (ADR-0010 Amendment 4). It dates a deferred site's ``robots_unavailable`` verdict
+        (Amendment 8: such a site is not crawled); without it the date is this attempt's.
 
         ``hosts``: the pacer, Crawl-delays and robots.txt verdicts shared with the run's
         other fetchers and renderers (ADR-0034); its own interval and clocks then apply
@@ -443,7 +584,10 @@ class SiteFetcher:
         self._renderer = renderer
         self._render_failure: CaptureFailure | None = None
         self._hosts = hosts or HostState(
-            min_interval_s=min_interval_s, monotonic=monotonic, sleep=sleep
+            min_interval_s=min_interval_s,
+            monotonic=monotonic,
+            sleep=sleep,
+            retry_after_dir=retry_after_dir(cache_dir),
         )
         self._robots_unavailable_since = robots_unavailable_since
         self._signer = signer
@@ -480,8 +624,12 @@ class SiteFetcher:
         digest = hashlib.sha256(url.encode("utf-8")).hexdigest()
         return self._cache_dir / f"{digest}.json"
 
-    def _read_cache(self, url: str) -> FetchResult | None | _Miss:
-        """A fresh cached outcome, or a miss for absent, expired or corrupt entries."""
+    def _read_cache(self, url: str, *, robots_file: bool = False) -> FetchResult | None | _Miss:
+        """A fresh cached outcome, or a miss for absent, expired or corrupt entries.
+
+        A robots.txt entry written under an older robots policy is a miss (ADR-0010
+        Amendment 8): it may lack what the current policy decides on.
+        """
         path = self._cache_path(url)
         if not path.exists():
             return _MISS
@@ -489,6 +637,8 @@ class SiteFetcher:
             payload = json.loads(path.read_text(encoding="utf-8"))
             fetched_at = float(payload["fetched_at"])
             if self._clock() - fetched_at > CACHE_TTL_S:
+                return _MISS
+            if robots_file and payload.get("robots_policy") != ROBOTS_CACHE_POLICY:
                 return _MISS
             result = payload["result"]
             if result is None:
@@ -509,9 +659,10 @@ class SiteFetcher:
         except (ValueError, KeyError, TypeError, binascii.Error):
             return _MISS
 
-    def _write_cache(self, url: str, result: FetchResult | None) -> None:
-        """Write via a temp file + ``Path.replace`` so a crash never leaves a torn entry."""
-        self._cache_dir.mkdir(parents=True, exist_ok=True)
+    def _write_cache(
+        self, url: str, result: FetchResult | None, *, robots_file: bool = False
+    ) -> None:
+        """Write atomically, so a crash never leaves a torn entry."""
         body = (
             None
             if result is None
@@ -524,21 +675,14 @@ class SiteFetcher:
                 "content_hash": result.content_hash,
             }
         )
-        fd, tmp_name = tempfile.mkstemp(dir=self._cache_dir, suffix=".tmp")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                json.dump(
-                    {
-                        "fetched_at": result.fetched_at if result else self._clock(),
-                        "reason_code": self._failure_reason if result is None else None,
-                        "result": body,
-                    },
-                    handle,
-                )
-            Path(tmp_name).replace(self._cache_path(url))
-        except BaseException:
-            Path(tmp_name).unlink(missing_ok=True)
-            raise
+        payload: dict[str, object] = {
+            "fetched_at": result.fetched_at if result else self._clock(),
+            "reason_code": self._failure_reason if result is None else None,
+            "result": body,
+        }
+        if robots_file:
+            payload["robots_policy"] = ROBOTS_CACHE_POLICY
+        _write_json_atomic(self._cache_path(url), payload)
 
     # -- fetching -------------------------------------------------------------
 
@@ -564,10 +708,7 @@ class SiteFetcher:
         return self._site_failure
 
     def _get(self, url: str, *, obey_robots: bool, robots_file: bool = False) -> FetchResult | None:
-        cached = self._read_cache(url)
-        if robots_file and cached is None and self._failure_reason == "redirect_refused":
-            # (ADR-0010 Amendment 7) cached under the old same-site rule: read it again
-            cached = _MISS
+        cached = self._read_cache(url, robots_file=robots_file)
         if self._not_before and (
             cached is None
             or isinstance(cached, FetchResult)
@@ -575,11 +716,18 @@ class SiteFetcher:
         ):
             cached = _Miss()
         if not isinstance(cached, _Miss):
+            if isinstance(cached, FetchResult):
+                # a refusal read back from the cache (a restarted run) stops the host as well
+                challenged = is_challenge(cached.status, {}, cached.text)
+                host = urlsplit(cached.url).hostname or ""
+                self._hosts.note_answer(
+                    host, cached.status, {}, self._clock(), challenged=challenged
+                )
             return cached
         outcome = self._follow(url, obey_robots=obey_robots, robots_file=robots_file)
         if isinstance(outcome, _Blocked):
-            return None  # robots decisions are cached via robots.txt itself
-        self._write_cache(url, outcome)
+            return None  # robots decisions are cached via robots.txt, host stops via HostState
+        self._write_cache(url, outcome, robots_file=robots_file)
         return outcome
 
     def _follow(
@@ -592,6 +740,7 @@ class SiteFetcher:
         public addresses. (ADR-0010 Amendment 7) A robots.txt read (``robots_file``) may
         redirect to any host, every hop paced and public. (Amendment 5) So may a moved
         website's homepage (``any_host``), every hop under its own host's robots.txt.
+        (Amendment 8) No hop goes to a host that refused us (:meth:`HostState.stopped`).
         """
         current = url
         pdf_link = is_pdf_link(url)
@@ -609,7 +758,12 @@ class SiteFetcher:
                 return None
             if obey_robots and not self.allowed(current):
                 return _BLOCKED
-            response = self._request(current)
+            if (stopped := self._hosts.stopped(split.hostname or "", self._clock())) is not None:
+                # (ADR-0010 Amendment 8) the host refused us: not asked again, not cached.
+                # After robots.txt, so a refused robots.txt reads robots_unavailable throughout.
+                self._failure_reason = f"http_{stopped}"
+                return _BLOCKED
+            response = self._request(current, robots_file=robots_file)
             if not isinstance(response, _Redirect):
                 if (
                     pdf_link
@@ -660,7 +814,7 @@ class SiteFetcher:
         """
         self._hosts.pace(host, crawl_delay)
 
-    def _request(self, url: str) -> FetchResult | _Redirect | None:
+    def _request(self, url: str, *, robots_file: bool = False) -> FetchResult | _Redirect | None:
         """One throttled GET: a final response, a redirect to follow, or ``None``."""
         host = urlsplit(url).hostname or ""
         self._hosts.acquire(host)
@@ -670,6 +824,10 @@ class SiteFetcher:
             with self._client.stream(
                 "GET", url, headers=headers, follow_redirects=False
             ) as response:
+                self._hosts.note_answer(host, response.status_code, response.headers, self._clock())
+                if robots_file and response.headers.get("cf-mitigated", "").lower() == "challenge":
+                    self._failure_reason = "robots_unavailable"
+                    return None
                 location = response.headers.get("location")
                 if response.status_code in _REDIRECT_STATUSES and location:
                     return _Redirect(location)
@@ -687,10 +845,16 @@ class SiteFetcher:
                     body = _gunzip_capped(body, MAX_BODY_BYTES)
                     if body is None:
                         return None
+                text = _decode(body, response.encoding)
+                if is_challenge(response.status_code, response.headers, text):
+                    # a challenge page without the header (Amendment 8): the host stops too
+                    self._hosts.note_answer(
+                        host, response.status_code, response.headers, self._clock(), challenged=True
+                    )
                 return FetchResult(
                     url=url,
                     status=response.status_code,
-                    text=_decode(body, response.encoding),
+                    text=text,
                     content_type=response.headers.get("content-type", ""),
                     fetched_at=self._clock(),
                     content_hash=content_hash,
@@ -735,12 +899,8 @@ class SiteFetcher:
     def _load_robots(self, origin: str, host: str) -> _RobotsVerdict:
         """An origin's verdict: its rules, or ``None`` to skip the site.
 
-        (ADR-0010 Amendment 7) robots.txt is read through up to :data:`MAX_REDIRECTS`
-        redirects to any host (RFC 9309 §2.3.1.2). A readable 2xx applies its rules (and a
-        Crawl-delay above :data:`MAX_CRAWL_DELAY_S` skips the site); anything else allows
-        all: 4xx, 5xx, a network error, more redirects, an oversized body or an odd status.
-        A 5xx or a network error (unreachable, RFC 9309 §2.3.1.4) still dates the host:
-        its record's start, else this attempt (Amendment 4's provenance).
+        A missing file permits access. An unusable or refused read defers the site
+        and dates the failure from the existing record or this attempt (ADR-0010 Amendment 8).
 
         The verdict is dated by the robots.txt bytes behind it (:meth:`_fresh_robots`). One
         from a failed read is dated only when the read was fresh (under a floor a cached
@@ -758,7 +918,13 @@ class SiteFetcher:
         ) -> _RobotsVerdict:
             return _RobotsVerdict(rules, reason, since, fetched_at)
 
-        if result is not None and 200 <= result.status < 300:  # noqa: PLR2004 - status classes
+        if result is not None and result.status in ROBOTS_MISSING_STATUSES:
+            return verdict(Protego.parse(""))
+        if (
+            result is not None
+            and 200 <= result.status < 300  # noqa: PLR2004
+            and not robots_is_html(result.content_type, result.text)
+        ):
             rules = Protego.parse(result.text)
             delay = rules.crawl_delay(self._user_agent)
             if delay is not None:
@@ -766,15 +932,8 @@ class SiteFetcher:
                     return verdict(None, "crawl_delay_too_long")
                 self._hosts.note_crawl_delay(host, float(delay))
             return verdict(rules)
-        unreachable = (
-            self._failure_reason == "network_error"
-            if result is None
-            else 500 <= result.status < 600  # noqa: PLR2004 - HTTP status classes
-        )
-        if unreachable:
-            since = self._unavailable_since(host) or datetime.fromtimestamp(self._clock(), UTC)
-            return verdict(Protego.parse(""), since=since)
-        return verdict(Protego.parse(""))
+        since = self._unavailable_since(host) or datetime.fromtimestamp(self._clock(), UTC)
+        return verdict(None, "robots_unavailable", since)
 
     def _unavailable_since(self, host: str) -> datetime | None:
         """The caller's start of ``host``'s unreachable robots.txt (ADR-0010 Amendment 4)."""
@@ -836,15 +995,6 @@ class SiteFetcher:
                 reason = pdf.reason_code if read else "menu_pdf_only"
                 found = (*found, MenuPdfLinked(self._menu_pdf, reason))
         failure = self.site_failure
-        if (
-            not found
-            and failure is not None
-            and (failure.reason_code == "network_error" or failure.reason_code.startswith("http_5"))
-            and self.robots_unavailable_for(website) is not None
-        ):
-            # (ADR-0010 Amendments 4, 7) an unreachable robots.txt let the crawl in, but the
-            # site still doesn't answer: the verdict stays the one it had (ADR-0032 Am 1 moves on)
-            failure = CaptureFailure("skipped", "robots_unavailable", failure.fetched_at)
         if moved is not None:
             # (ADR-0010 Amendment 5) only the new host's verified pages: the pipeline's guard
             # decides on them. Nothing verified there keeps the moved website's verdict.
@@ -1043,15 +1193,14 @@ class SiteFetcher:
         """Whether a page the static fetch couldn't verify gets one browser render.
 
         Never when static robots.txt refused it, the fetch failed or left the site
-        (``None``). A platform page renders on ``403`` or a readable page that
-        failed the check; an own-site page only when it looks JavaScript-only.
+        (``None``), and never after a refusal such as ``403`` (ADR-0010 Amendment 8). A
+        platform page renders when it was read and failed the check; an own-site page
+        only when it looks JavaScript-only.
         """
         if self._renderer is None or result is None:
             return False
         readable = result.status == 200 and _is_html(result)  # noqa: PLR2004
-        if platform:
-            return readable or result.status == 403  # noqa: PLR2004
-        return readable and looks_js_only(result.text)
+        return readable and (platform or looks_js_only(result.text))
 
     def _render(self, url: str) -> FetchResult | None:
         """One browser render of ``url``; ``None`` records why in ``_render_failure``."""
@@ -1099,7 +1248,7 @@ class SiteFetcher:
     def _platform_page(self, url: str) -> FetchResult | None:
         """The platform venue page when it passes the page check (ADR-0015 item 4).
 
-        Rendered once when the static page is refused (``403``) or fails the check.
+        Rendered once when the static page was read but fails the check.
         """
         self._render_failure = None
         result = self.fetch(url)

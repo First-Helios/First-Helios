@@ -754,7 +754,7 @@ def test_render_after_js_only_and_menu_pdf_link_count(session: Session, tmp_path
 
 
 def test_render_failure_is_a_capture(session: Session, tmp_path: Path) -> None:
-    toast = "https://www.toasttab.com/refused"
+    toast = "https://www.toasttab.com/challenged"
     _seed(
         session,
         [_poi("Refused", 30.30, -97.75, gers_id="mp6", websites=("https://refused.example",))],
@@ -762,15 +762,33 @@ def test_render_failure_is_a_capture(session: Session, tmp_path: Path) -> None:
     _resolve(session, _FakeResolver(None, platform_urls=(toast,)))
     renderer = _Renderer(CaptureFailure("skipped", "bot_challenge", _T1))
 
+    report = _run(session, tmp_path, _Pages({toast: _page(toast, _SHELL)}), renderer=renderer)
+
+    assert report.outcomes == {"js_only": 1, "bot_challenge": 1}
+    assert [c.reason_code for c in _captures(session, toast)] == ["js_only", "bot_challenge"]
+
+
+@pytest.mark.parametrize("status", [403, 429])
+def test_a_refused_page_is_never_rendered(session: Session, tmp_path: Path, status: int) -> None:
+    # (ADR-0010 Amendment 8) a refusal is final: no browser retry
+    toast = "https://www.toasttab.com/refused"
+    _seed(
+        session,
+        [_poi("Refused", 30.30, -97.75, gers_id="mp6r", websites=("https://refused.example",))],
+    )
+    _resolve(session, _FakeResolver(None, platform_urls=(toast,)))
+    renderer = _Renderer(_page(toast, _MENU))
+
     report = _run(
         session,
         tmp_path,
-        _Pages({toast: CaptureFailure("failed", "http_403", _T1)}),
+        _Pages({toast: CaptureFailure("failed", f"http_{status}", _T1)}),
         renderer=renderer,
     )
 
-    assert report.outcomes == {"http_403": 1, "bot_challenge": 1}
-    assert [c.reason_code for c in _captures(session, toast)] == ["http_403", "bot_challenge"]
+    assert renderer.calls == []
+    assert report.outcomes == {f"http_{status}": 1}
+    assert [c.reason_code for c in _captures(session, toast)] == [f"http_{status}"]
 
 
 def test_a_record_saved_after_the_fetch_makes_its_url_due(session: Session, tmp_path: Path) -> None:
