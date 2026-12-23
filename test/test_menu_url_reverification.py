@@ -17,7 +17,11 @@ from typing import TYPE_CHECKING, Literal
 import pytest
 from sqlalchemy import select
 
-from apps.discovery.place_check import PLACE_CHECK, PlaceArea
+from apps.discovery.place_check import (
+    PLACE_CHECK,
+    PlaceArea,
+    load_shared_sites,
+)
 from apps.discovery.place_sweep import sweep_places
 from apps.discovery.registry import RegistryEntry
 from apps.discovery.url_pipeline import (
@@ -703,3 +707,71 @@ def test_a_recheck_of_a_store_catalog_withdraws_it(session: Session) -> None:
     assert _versions(session, MENU_URL_NAMESPACE, "c3")[-1]["verification_failure"] == (
         "store_catalog"
     )
+
+
+# --------------------------------------------------------------------------- #
+# A page that names no venue of its website (ADR-0015 Amendment 6, place-v4).
+# --------------------------------------------------------------------------- #
+
+
+def _seed_unrelated(session: Session, prefix: str, host: str) -> PlaceArea:
+    """Three differently named venues with one website; returns the area as a run loads it."""
+    for n, name in enumerate(("Donut Crown", "Korea House", "Tierra Linda")):
+        _seed_austin(session, name, f"{prefix}{n}", host)
+    sites = load_shared_sites(session)
+    assert [v.name for v in sites[host]] == ["Donut Crown", "Korea House", "Tierra Linda"]
+    return replace(_METRO, shared_sites=sites)
+
+
+def test_discovery_drops_an_unrelated_sites_page(session: Session) -> None:
+    area = _seed_unrelated(session, "u", "dealsite.com")
+    resolver = _Reverifier("https://dealsite.com/landing/food-week")
+    resolver.page_html = _PLAIN
+
+    report = _run(session, resolver, at=_NOW, place_area=area)
+
+    # The first venue's failure keeps the shared website cooling down for the other two.
+    assert (report.menu_urls_found, report.menu_urls_unrelated_site) == (0, 1)
+
+
+def test_a_recheck_of_an_unrelated_sites_page_withdraws_it(session: Session) -> None:
+    area = _seed_unrelated(session, "v", "dealcheck.com")
+    resolver = _Reverifier("https://dealcheck.com/landing/food-week")
+    resolver.page_html = _PLAIN
+    _run(session, resolver, at=_NOW)  # saved before place-v4 ran
+    resolver.menu_url = None
+
+    report = _run(session, resolver, at=_NOW + REVERIFY_WINDOW, place_area=area)
+
+    assert (report.menu_urls_unrelated_site, report.menu_urls_withdrawn) == (3, 3)
+    assert _versions(session, MENU_URL_NAMESPACE, "v0")[-1]["verification_failure"] == (
+        "unrelated_site"
+    )
+
+
+def test_the_sweep_withdraws_an_unrelated_sites_stored_pages(
+    session: Session, tmp_path: Path
+) -> None:
+    area = _seed_unrelated(session, "w", "dealsweep.com")
+    url = "https://dealsweep.com/landing/food-week"
+    _run(session, _Reverifier(url), at=_NOW)
+    for n in range(3):
+        _stored_page(session, tmp_path, f"w{n}", url, _PLAIN)
+    later = _NOW + timedelta(days=1)
+
+    dry = sweep_places(
+        session,
+        place_area=area,
+        base_dir=tmp_path,
+        observed_at=later,
+        decided_at=later,
+        dry_run=True,
+    )
+    assert (dry.unrelated_site_keys, dry.withdrawn) == (["w0", "w1", "w2"], 0)
+
+    report = sweep_places(
+        session, place_area=area, base_dir=tmp_path, observed_at=later, decided_at=later
+    )
+
+    assert (report.unrelated_site, report.withdrawn) == (3, 3)
+    assert _record(session, MENU_URL_NAMESPACE, "w0").state == "needs_review"

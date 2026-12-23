@@ -8,9 +8,9 @@ page check, `place-v1`) was accepted 2026-10-27, all questions as recommended, a
 P8-18.
 [Amendment 5](#amendment-5-2026-12-06-one-shop-product-is-no-menu) (one shop product is no
 menu: never a discovery candidate; saved ones withdrawn) is accepted, 2026-12-06 (P8-49).
-[Amendment 6](#amendment-6-2026-12-23-proposed-a-page-that-names-none-of-its-websites-venues-and-another-states-page-place-v4)
+[Amendment 6](#amendment-6-2026-12-23-a-page-that-names-none-of-its-websites-venues-and-another-states-page-place-v4)
 (a page that names none of its website's venues, and another state's page: `place-v4`) is
-**proposed**, 2026-12-23 (P8-53).
+accepted 2026-12-23 and built in the same PR (P8-53).
 **Date:** 2026-09-28
 **Phase:** 4/5 boundary (Pi gate 1b)
 **Decides for:** the "page classifier or saved-menu re-verification path"
@@ -552,10 +552,10 @@ resolved menu-URL records (38 URLs) are single product pages** (`/product/<slug>
   - Applied after merge, with the owner's go-ahead: `place_sweep --dry-run` (expect about 62
     keys), then `place_sweep` → `rescore` → `apps.gold.refresh` on the Pi's `helios_work`.
 
-## Amendment 6 (2026-12-23, proposed): a page that names none of its website's venues, and another state's page (`place-v4`)
+## Amendment 6 (2026-12-23): a page that names none of its website's venues, and another state's page (`place-v4`)
 
-**Status: Proposed 2026-12-23 (session P8-53). Not built: waiting for the owner's answers
-below.**
+**Status: Accepted 2026-12-23 by the owner, Q1–Q4 as recommended, and built in the same PR (see
+[Owner decision and build](#owner-decision-and-build-amendment-6)). Not applied yet.**
 
 **The gap.** The P8-53 signed crawl and the December run put menus into the working database
 (`helios_work`) that belong to nobody in Austin:
@@ -617,7 +617,7 @@ None of these pages is public yet.
 | `popstroke.com/menu/`, apparently its Florida menu | 2 | 250 | no | 2 venues; the page shows no "City, ST" |
 | Brennan's of Houston, for "Brennas Deli" | 1 | 252 | yes | 1 venue; "Houston" only without a state |
 | `thekitchen.com/boulder-menus/` | 2 | 190 | yes | Boulder is not in the gazetteer |
-| `boasteak.com` Manhattan Beach and West Hollywood | 1 | 97 | not Manhattan Beach | not in the gazetteer |
+| `boasteak.com/manhattan-beach-menus/` | 1 | 79 | no | Manhattan Beach is not in the gazetteer |
 | `elcorraltucson.com` (Tucson AZ) | 2 | 56 | yes | 2 venues; "Tucson" only without a state |
 
 Two more rules were measured for these:
@@ -640,3 +640,27 @@ Two more rules were measured for these:
   `place_sweep --dry-run` (expect the 34 Gold records, plus any flagged page that is still
   `resolved`), then `place_sweep` → `rescore` → `apps.gold.refresh` → `swap_gate` on `helios_work`.
   No swap.
+
+### Owner decision and build (Amendment 6)
+
+**Answered by the owner 2026-12-23, all as recommended:** Q1 both rules; Q2 no sibling-page rule for
+now; Q3 no city-in-domain rule; Q4 applied after merge and the owner's go-ahead, no swap.
+
+**Built 2026-12-23 (P8-53).** `place_check.py`: `url_states` (E4), `unrelated_site`,
+`load_shared_sites`. `unrelated_site` is a withdrawal reason, a capture failure reason, the
+`menu_urls_unrelated_site` count and the sweep's `unrelated_site_keys`. Three details:
+- a venue whose name has no distinctive word doesn't count towards `SHARED_SITE_MIN`: no page could
+  name it;
+- as for E1, a metro name anywhere in the URL, domain included, clears a state's page;
+- `store_catalog` and `wrong_place` are still decided first, so existing withdrawals keep their reason.
+
+**Dry run** of the built sweep on `helios_work` (2026-12-23, connection forced read-only; 5,181
+pages checked): `unrelated_site` 33 (the 30 Gold records, and 3 without rows), and 4 of the 15
+`wrong_place` are `url_state`. All 34 measured records are found, 1,144 rows.
+
+**The same sweep would also apply the older rules** to pages saved since the last one: 11 more
+`wrong_place` and 24 `product_page` records, 451 rows. Two of them are **correct menus**, dropped by
+Amendment 2's E1 and not by this amendment: the Uber Eats pages of a Baskin-Robbins (51 rows, public
+today) and a Dairy Queen (19 rows), both on Palm Valley Blvd in Round Rock. Their URLs carry the
+street name, and "Palm Valley" is in the gazetteer. All 35 and this amendment's records together are
+1,595 rows and leave 23 venues with no menu.
