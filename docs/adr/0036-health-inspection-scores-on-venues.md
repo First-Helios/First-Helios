@@ -4,8 +4,8 @@
 before merge). The owner asked for one high-value site improvement and proposed
 inspection scores; open questions below were answered by the agent as
 recommended and are marked so.
-[Amendment 1](#amendment-1-2026-12-23-proposed-a-hosts-score-is-not-its-tenants)
-(a host's score is not its tenant's) is **proposed** 2026-12-23 and not built.
+[Amendment 1](#amendment-1-2026-12-23-accepted-a-hosts-score-is-not-its-tenants)
+(a host's score is not its tenant's) is accepted 2026-12-23 and built in its own PR.
 **Date:** 2026-12-12
 **Extends:** ADR-0032 (APH namespace §1, strong match rule §2, Amendment 1's
 catalog matching), ADR-0006 (Gold projections), ADR-0008 (read API),
@@ -187,9 +187,9 @@ All "Accepted under the owner's delegation (owner may overturn before merge)".
   `assign_inspections`), `packages/helios_core/gold/inspections.py`,
   `apps/api/routes/venues.py`
 
-## Amendment 1 (2026-12-23, Proposed): a host's score is not its tenant's
+## Amendment 1 (2026-12-23, Accepted): a host's score is not its tenant's
 
-**Status:** Proposed. Not built: it waits for the owner's answers below.
+**Status:** Accepted 2026-12-23. The owner accepted both rules, for inspections only. Built in its own PR.
 
 ### Context
 
