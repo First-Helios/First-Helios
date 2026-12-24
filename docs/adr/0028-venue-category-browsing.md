@@ -242,7 +242,7 @@ Counts are Overture records, so they run a little above Gold's venue counts.
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Now | 16,601 | 2,756 | 907 | 328 | 310 | 500 | 97 |
 | Item 1 | 22,794 | 4,173 | 1,423 | 972 | 619 | 747 | 168 |
-| Items 1 and 2 | 23,393 | 4,241 | 1,423 | 972 | 619 | 1,224 | 239 |
+| Items 1 and 2 | 23,483 | 4,245 | 1,423 | 972 | 619 | 1,281 | 252 |
 | August tags, for comparison | 23,643 | 4,361 | 1,506 | 1,074 | 653 | 835 | 177 |
 
 - Of 9,662 records with both releases, 8,152 kept their primary and 556 moved to one of
@@ -264,6 +264,6 @@ Counts are Overture records, so they run a little above Gold's venue counts.
 
 1. **Carry the older secondary tags (item 1)?** *Recommendation:* yes.
 2. **Add the parent groups (item 2)?** *Recommendation:* yes. It goes a little past
-   repair: bars would list 1,224 records, against 835 with the August tags.
+   repair: bars would list 1,281 records, against 835 with the August tags.
 3. **How long may a tag be carried?** *Recommendation:* no limit for now. The primary
    check already drops places that change.
