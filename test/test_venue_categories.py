@@ -50,11 +50,14 @@ def _observation(
     observed: datetime = AT,
     namespace: str = "overture",
     missing: bool = False,
+    alternates_missing: bool = False,
 ) -> Any:
     token = uuid4().hex
     payload: dict[str, Any] = {"id": key or token}
     if not missing:
         payload |= {"primary_category": tags[0] if tags else None, "alternate_categories": tags[1:]}
+    if alternates_missing:
+        payload["alternate_categories"] = None
     return persist_source_record_observation(
         session,
         BronzeObservation(
@@ -121,6 +124,86 @@ def test_latest_empty_and_backfilled_versions_remove_claims(session: Session) ->
     # A refresh at the earlier observation still deterministically selects its version.
     refresh_venue_categories(session, at=AT, refreshed_at=AT)
     assert ("cuisine", "mexican") in _keys(session, venue)
+
+
+def test_secondary_tags_carry_over_a_release_that_sends_none(session: Session) -> None:
+    """ADR-0028 Amendment 1: null is no answer, an empty list is one."""
+    scope = _seed_located_scope(session, _at(_region(), "0.01", "0.01"))
+    venue, key = scope.establishment.subject_id, uuid4().hex
+    first = _observation(
+        session, ["taco_restaurant", "mexican_restaurant", "food_truck", "cocktail_bar"], key=key
+    )
+    _attach(session, venue, first)
+    # The new primary is one of the older tags: the rest are kept, over any number of releases.
+    _observation(
+        session,
+        ["mexican_restaurant"],
+        key=key,
+        observed=AT + timedelta(days=1),
+        alternates_missing=True,
+    )
+    latest = _observation(
+        session,
+        ["mexican_restaurant"],
+        key=key,
+        observed=AT + timedelta(days=2),
+        alternates_missing=True,
+    )
+    refresh_venue_categories(session, at=AT + timedelta(days=2), refreshed_at=AT)
+    assert _keys(session, venue) == {
+        ("cuisine", "mexican"),
+        ("specialty", "tacos"),
+        ("place_type", "restaurant"),
+        ("place_type", "food_truck"),
+        ("place_type", "bar"),
+    }
+    rows = {
+        row.category_key: row
+        for row in session.scalars(select(VenueCategory).where(VenueCategory.venue_id == venue))
+    }
+    # A row names the version that supports it, so a carried tag shows its age.
+    assert rows["mexican"].source_record_version_id == latest.source_record_version_id
+    assert rows["tacos"].source_record_version_id == first.source_record_version_id
+    assert rows["tacos"].observed_at == AT
+    assert rows["tacos"].source_categories == ["taco_restaurant"]
+
+    # An empty list is an answer: it removes the older tags.
+    _observation(session, ["mexican_restaurant"], key=key, observed=AT + timedelta(days=3))
+    refresh_venue_categories(session, at=AT + timedelta(days=3), refreshed_at=AT)
+    assert _keys(session, venue) == {("cuisine", "mexican"), ("place_type", "restaurant")}
+
+
+def test_a_place_that_became_something_else_carries_nothing(session: Session) -> None:
+    scope = _seed_located_scope(session, _at(_region(), "0.01", "0.01"))
+    venue, key = scope.establishment.subject_id, uuid4().hex
+    _attach(
+        session, venue, _observation(session, ["taco_restaurant", "mexican_restaurant"], key=key)
+    )
+    _observation(
+        session, ["bakery"], key=key, observed=AT + timedelta(days=1), alternates_missing=True
+    )
+    refresh_venue_categories(session, at=AT + timedelta(days=1), refreshed_at=AT)
+    assert _keys(session, venue) == {("place_type", "bakery")}
+
+
+def test_leaves_count_under_their_overture_parent(session: Session) -> None:
+    region = _region()
+    expected = {
+        "sushi_restaurant": {
+            ("cuisine", "japanese"),
+            ("specialty", "sushi"),
+            ("place_type", "restaurant"),
+        },
+        "sports_bar": {("place_type", "bar")},
+        "delicatessen": {("place_type", "deli")},
+    }
+    venues = {}
+    for n, tag in enumerate(expected, 1):
+        scope = _seed_located_scope(session, _at(region, f"0.0{n}", f"0.0{n}"))
+        venues[tag] = scope.establishment.subject_id
+        _attach(session, venues[tag], _observation(session, [tag]))
+    refresh_venue_categories(session, at=AT, refreshed_at=AT)
+    assert {tag: _keys(session, venue) for tag, venue in venues.items()} == expected
 
 
 def test_source_tie_remap_and_currentness(session: Session) -> None:

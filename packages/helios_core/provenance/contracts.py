@@ -8,7 +8,7 @@ the caller so a Bronze observation and its Identity decision are atomic.
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Literal
 
 from sqlalchemy import func, select, text
@@ -698,12 +698,26 @@ def record_capture_evidence(
 
 @dataclass(frozen=True, slots=True)
 class RecordCategories:
-    """Latest source-asserted category tags of a record, including an empty assertion."""
+    """Latest source-asserted category tags of a record, including an empty assertion.
+
+    ``carried`` holds an earlier version's tags when the latest one sends no secondary
+    categories at all (ADR-0028 Amendment 1).
+    """
 
     source_record_id: int
     source_record_version_id: int
     observed_at: datetime
     categories: tuple[str, ...]
+    carried: RecordCategories | None = None
+
+
+def _category_tags(payload: Mapping[str, Any]) -> tuple[str, ...]:
+    primary = payload.get("primary_category")
+    alternate = payload.get("alternate_categories")
+    tags = ([primary] if isinstance(primary, str) else []) + (
+        [tag for tag in alternate if isinstance(tag, str)] if isinstance(alternate, list) else []
+    )
+    return tuple(sorted(set(tags)))
 
 
 def latest_record_categories(
@@ -711,8 +725,11 @@ def latest_record_categories(
 ) -> dict[int, RecordCategories]:
     """Latest version at ``at`` per record; read tags only after choosing the version.
 
-    Missing or malformed category fields yield no tags, so a newer empty claim
-    cannot resurrect an older category. Namespace and all keys are bound values.
+    Missing or malformed category fields yield no tags, and an empty list is an answer: it
+    removes older tags. A null or absent ``alternate_categories`` is no answer (Overture's
+    2026-11-18 release leaves it out for 99% of places), so the record's newest earlier
+    version that has one is ``carried``, if its tags include the latest primary: a place
+    that became something else keeps nothing. Namespace and all keys are bound values.
     """
     if not record_ids:
         return {}
@@ -730,15 +747,32 @@ def latest_record_categories(
         {"records": sorted(set(record_ids)), "namespace": namespace, "at": at},
     )
     result = {}
+    unanswered: dict[int, str] = {}  # record -> its latest primary
     for record, version, observed, payload in rows:
+        result[record] = RecordCategories(record, version, observed, _category_tags(payload))
         primary = payload.get("primary_category")
-        alternate = payload.get("alternate_categories")
-        tags = ([primary] if isinstance(primary, str) else []) + (
-            [tag for tag in alternate if isinstance(tag, str)]
-            if isinstance(alternate, list)
-            else []
-        )
-        result[record] = RecordCategories(record, version, observed, tuple(sorted(set(tags))))
+        if payload.get("alternate_categories") is None and isinstance(primary, str):
+            unanswered[record] = primary
+    if not unanswered:
+        return result
+    earlier = session.execute(
+        text("""
+        SELECT DISTINCT ON (v.source_record_id)
+               v.source_record_id, v.id, v.observed_at, v.source_payload
+        FROM bronze.source_record_version v
+        WHERE v.source_record_id = ANY(CAST(:records AS bigint[]))
+          AND v.observed_at <= :at
+          AND jsonb_typeof(v.source_payload -> 'alternate_categories') <> 'null'
+        ORDER BY v.source_record_id, v.observed_at DESC, v.id DESC
+    """),
+        {"records": sorted(unanswered), "at": at},
+    )
+    for record, version, observed, payload in earlier:
+        tags = _category_tags(payload)
+        if unanswered[record] in tags:
+            result[record] = replace(
+                result[record], carried=RecordCategories(record, version, observed, tags)
+            )
     return result
 
 
