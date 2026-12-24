@@ -25,7 +25,8 @@ Decisions in the CSV:
 ``match-inspections`` and ``assign-inspections`` (ADR-0036) do the same for Austin
 Public Health facilities, read straight from the inspection CSV: every inspection of
 an ``assign`` row's facility goes into ``aph-food-inspection``, and Gold serves the
-venue's scores (``packages.helios_core.gold.inspections``).
+venue's scores (``packages.helios_core.gold.inspections``). Only they also drop a pair
+whose facility is the venue's host or another business (:func:`match_inspections`).
 """
 
 from __future__ import annotations
@@ -68,7 +69,13 @@ from apps.discovery.leads.review import (
     with_chain_flags,
 )
 from apps.discovery.leads.stage import _CATALOG_SQL, sql_str
-from apps.discovery.leads.text import OUT_OF_BUSINESS, parse_address, split_prefixes
+from apps.discovery.leads.text import (
+    OUT_OF_BUSINESS,
+    names_differ_by_a_word,
+    names_only_the_host,
+    parse_address,
+    split_prefixes,
+)
 from packages.helios_core.identity.models import SubjectCurrentness
 from packages.helios_core.identity.normalize import haversine_m
 
@@ -213,10 +220,13 @@ def match_catalog(
     venues: Iterable[CatalogVenue],
     candidates: Iterable[Candidate],
     sources: tuple[str, ...] = SOURCES,
+    *,
+    another_business: Callable[[str, str], bool] | None = None,
 ) -> list[dict[str, str]]:
     """Every strong (venue, ``sources`` record) pair with its decision (module docstring).
 
-    ``candidates`` carry their chain flags (:func:`with_chain_flags`).
+    ``candidates`` carry their chain flags (:func:`with_chain_flags`). A pair whose names
+    (venue's, record's) ``another_business`` accepts is dropped before any decision.
     """
     index = CandidateIndex(c for c in candidates if c.source in sources)
     pending: list[tuple[CatalogVenue, PairScore, str]] = []
@@ -226,7 +236,9 @@ def match_catalog(
             (
                 p
                 for c in index.block(lead, near_only=True)
-                if _could_be_strong(lead, c) and (p := score_pair(lead, c)).pair_class == "strong"
+                if _could_be_strong(lead, c)
+                and (p := score_pair(lead, c)).pair_class == "strong"
+                and not (another_business and another_business(venue.name, c.name))
             ),
             key=lambda p: (p.candidate.source, -p.name_sim, p.candidate.source_id),
         )
@@ -521,6 +533,23 @@ def aph_candidates(
     return out
 
 
+def match_inspections(
+    venues: list[CatalogVenue], facilities: list[Candidate]
+) -> list[dict[str, str]]:
+    """:func:`match_catalog` for APH facilities, minus the pairs whose facility is the
+    venue's host or another business (ADR-0036 Amendment 1): a wrong score is worse
+    than none, and nothing checks a score after the match."""
+    towns = catalog_towns(venues)
+    return match_catalog(
+        venues,
+        _with_catalog_chains(venues, facilities, APH_SOURCES),
+        APH_SOURCES,
+        another_business=lambda venue, facility: (
+            names_only_the_host(venue, facility, towns) or names_differ_by_a_word(venue, facility)
+        ),
+    )
+
+
 def run_match_inspections(database_url: str, inspections_csv: Path, out: Path) -> dict[str, Any]:
     """Write ``out`` (APH facility x catalog venue strong pairs) and its counts; no writes."""
     aph_snapshot(inspections_csv)  # fail before reading anything when the name has no date
@@ -528,7 +557,7 @@ def run_match_inspections(database_url: str, inspections_csv: Path, out: Path) -
     con = duckdb.connect()
     con.execute("SET enable_progress_bar = false")
     external = aph_candidates(con, inspections_csv, catalog_towns(venues))
-    rows = match_catalog(venues, _with_catalog_chains(venues, external, APH_SOURCES), APH_SOURCES)
+    rows = match_inspections(venues, external)
     _write_matches(out, rows)
     return {**_match_summary(venues, rows, out), "facilities": len(external)}
 
