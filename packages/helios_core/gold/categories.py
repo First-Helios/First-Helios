@@ -19,7 +19,9 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
     from sqlalchemy.orm.attributes import InstrumentedAttribute
 
-MAPPING_VERSION = "overture-venue-v2"  # v2: taxonomy-era leaves (ADR-0009 Amendment 2)
+# v2: taxonomy-era leaves (ADR-0009 Amendment 2). v3: carried secondary tags, and leaves under
+# their Overture parent: sushi, five kinds of bar, delicatessen (ADR-0028 Amendment 1).
+MAPPING_VERSION = "overture-venue-v3"
 # (stable key, display label, exact source tags). No suffix/keyword inference.
 CATEGORY_OPTIONS: dict[str, tuple[tuple[str, str, tuple[str, ...]], ...]] = {
     "cuisine": (
@@ -31,7 +33,7 @@ CATEGORY_OPTIONS: dict[str, tuple[tuple[str, str, tuple[str, ...]], ...]] = {
         ("indian", "Indian", ("indian_restaurant",)),
         ("thai", "Thai", ("thai_restaurant",)),
         ("vietnamese", "Vietnamese", ("vietnamese_restaurant",)),
-        ("japanese", "Japanese", ("japanese_restaurant",)),
+        ("japanese", "Japanese", ("japanese_restaurant", "sushi_restaurant")),
         ("mediterranean", "Mediterranean", ("mediterranean_restaurant",)),
         ("korean", "Korean", ("korean_restaurant",)),
         ("greek", "Greek", ("greek_restaurant",)),
@@ -61,12 +63,12 @@ CATEGORY_OPTIONS: dict[str, tuple[tuple[str, str, tuple[str, ...]], ...]] = {
         ("cafe", "Cafes", ("cafe",)),
         ("coffee_shop", "Coffee shops", ("coffee_shop",)),
         ("bakery", "Bakeries", ("bakery",)),
-        ("bar", "Bars", ("bar",)),
+        ("bar", "Bars", ("bar", "beer_bar", "cocktail_bar", "dive_bar", "sports_bar", "wine_bar")),
         ("pub", "Pubs", ("pub",)),
         ("brewery", "Breweries", ("brewery",)),
         ("ice_cream_shop", "Ice cream shops", ("ice_cream_shop",)),
         ("diner", "Diners", ("diner",)),
-        ("deli", "Delis", ("deli",)),
+        ("deli", "Delis", ("deli", "delicatessen")),
         ("bistro", "Bistros", ("bistro",)),
         ("food_court", "Food courts", ("food_court",)),
         ("fast_food", "Fast food", ("fast_food_restaurant", "fast_food")),
@@ -155,23 +157,27 @@ def refresh_venue_categories(session: Session, *, at: datetime, refreshed_at: da
             candidates,
             key=lambda v: (v.observed_at, -v.source_record_id, v.source_record_version_id),
         )
-        tags = set(winner.categories)
+        # A row names the version that supports it: the latest one, else the carried one.
+        claims = [winner] if winner.carried is None else [winner, winner.carried]
         for group, options in CATEGORY_OPTIONS.items():
             for key, _, source_tags in options:
-                supporting = sorted(tags.intersection(source_tags))
-                if supporting:
+                for claim in claims:
+                    supporting = sorted(set(claim.categories).intersection(source_tags))
+                    if not supporting:
+                        continue
                     rows.append(
                         {
                             "venue_id": venue,
                             "category_group": group,
                             "category_key": key,
-                            "source_record_version_id": winner.source_record_version_id,
+                            "source_record_version_id": claim.source_record_version_id,
                             "source_categories": supporting,
                             "mapping_version": MAPPING_VERSION,
-                            "observed_at": winner.observed_at,
+                            "observed_at": claim.observed_at,
                             "refreshed_at": refreshed_at,
                         }
                     )
+                    break
     session.execute(delete(VenueCategory))
     if rows:
         session.execute(insert(VenueCategory), rows)
