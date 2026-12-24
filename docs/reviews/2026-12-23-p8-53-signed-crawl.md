@@ -4,7 +4,7 @@
 (master `helios_work`); the extraction model ran on the laptop GPU.
 **Follows:** [ADR-0035](../adr/0035-declared-crawler-identity.md) Stage 2 and Amendment 3 (#277);
 the refusal census in [P8-51](./2026-12-07-p8-51-blocked-websites.md).
-**Status:** not swapped. The gate stopped. §7 and §8 say what is left.
+**Status:** not swapped. The gate stopped. §8 has the final gate and what is left.
 
 ## 1. Summary
 
@@ -17,7 +17,7 @@ the refusal census in [P8-51](./2026-12-07-p8-51-blocked-websites.md).
 | Second pass | 338 venues: 15 more. **204 sites still have an unreadable robots.txt** (§3). |
 | Menu fetch | 679 pages, 597 succeeded. 145 of 214 previously refused pages recovered (§4). |
 | Extraction | 1,271 pages, 0 failed, 3.6 h (§5). |
-| Working copy against public | Venues with a menu 1,233 → **1,993**; Gold rows 99,550 → **152,544**. **Most of this is the December monthly run, not signing** (§6). |
+| Working copy against public | Venues with a menu 1,233 → **1,971**; Gold rows 99,550 → **151,096** (after the sweep, §8). **Most of this is the December monthly run, not signing** (§6). |
 | Gate | **Stopped** on two lost venues, now explained: both were renamed, and their menus are on the successor venues (§7). |
 
 **There was no unsigned control group.** Every refused site was fetched signed. None was fetched
@@ -135,22 +135,54 @@ a new one at the same place. Gold leaves out closed venues. The menus are there,
 **#269 would also stop this swap** if it is merged first: it bars losing 5 % of public's venues
 whatever the gains, and 74 of 1,233 is 6.0 %.
 
-## 8. Open before a swap
+## 8. Final gate, before a swap
 
-1. **Course labels:** done 2026-12-23 21:52 UTC. `label_courses --commit` inserted 46,298 rows
-   (17,579 abstained) after a backup; a second dry run found 0 left. Gold shows them only after its
-   next refresh.
-2. **Wrong menus:** ADR-0015 Amendment 6, proposed in its own PR. It would withdraw 34 records,
-   1,144 Gold rows on 22 venues.
-3. **Then:** sweep, rescore, Gold refresh (about 2 h) and the gate again. *This section will hold the
-   result.*
+Run on the Pi 2026-12-23 22:40 to 2026-12-24 00:40 UTC, on `helios_work` only. **Not swapped.**
 
-**Owner decisions:** the swap; whether signing becomes the default for the monthly loop (it needs a
-deploy that includes #277); catering prices mixed into menus; whether the gate should classify a
-closed venue with a successor as `rebranded`.
+1. **Deployed** `2a427e8` (`9321f19` plus #279). The sweep itself ran with #281's `place-v5` code,
+   which is not in the deployed code.
+2. **Sweep:** 5,578 pages, 5,181 checked, 70 withdrawn: 33 `unrelated_site`, 13 `wrong_place`,
+   24 `product_page`. 44 of them had Gold rows (1,525). None is left in Gold, and no other page lost
+   its rows. The two Palm Valley Blvd menus stayed (51 and 19 rows).
+3. **Course labels:** 46,298 inserted before the sweep, after a backup (17,579 abstained).
+4. **Gold refresh:** 1 h 56 min.
+
+| | Public | First gate | Final gate |
+|---|---:|---:|---:|
+| Venues with a menu | 1,233 | 1,993 | 1,971 |
+| Menu rows | 99,550 | 152,544 | 151,096 |
+| Priced | 58,391 | 82,337 | 82,027 |
+| Median price | $10.95 | $10.99 | $10.99 |
+| Price-index rows | 1,070 | 510 | 1,336 |
+| Venues gained / lost | | 834 / 74 | 812 / 74 |
+
+**The gate stopped** on the same 2 unclassified lost venues, 15597 and 18051. Both were renamed; their
+menus are on their successors 38002 and 36313 (15597's Toast page, 25 rows, did not move over). The
+other 72 lost: 65 withdrawn (40 are Taco Bell dish pages), 5 changed sites, 1 unsectioned, and 19143
+De Lucca, which is closed (reported as `jsonld_precedence`).
+
+**Sample of 60 gained menu owners** (venues and brands), read by name, address, URL and items, not
+against the live sites: 1 is another business (Milano's, below) and 1 another branch (Third Base on W
+6th St has the Round Rock DoorDash menu). Several more are the right business but thin or catering
+only. Over all 955 gained owners, 130 have 3 rows or fewer and 47 have only catering URLs.
+
+**Wrong menus still in `helios_work`:** ADR-0015 Amendment 6's known misses, and three
+businesses found here, 892 rows, none public today. No rule catches them:
+
+| Business | Page | Rows |
+|---|---|---:|
+| Godavari, Austin (1 venue) | `godavarius.com` menus of Jersey City, Naperville and Woburn | 796 |
+| Luna Bar, Pflugerville | Clif Bar's snack-bar shop (`clifbar.com/collections/…`) | 54 |
+| Milano's, Austin | `milanospizzamesa.com`, East Mesa AZ (its Overture website) | 42 |
+
+**Owner decisions:** the swap; whether signing becomes the default for the monthly loop; catering
+prices mixed into menus; whether the gate should classify a closed venue with a successor as
+`rebranded`.
 
 ## 9. Backups and outputs
 
 On the Pi, in `~/helios-backups/p8-53/`: `helios_work-before-signed.dump`,
-`helios_work-before-extract.dump`, `helios_work-before-labels.dump`. Run outputs are in
-`var/p8-53/` (untracked), the gate report in `var/p8-53/wrap/gate.out`.
+`helios_work-before-extract.dump`, `helios_work-before-labels.dump`,
+`helios_work-before-sweep.dump`. Run outputs are in
+`var/p8-53/` (untracked), the gate report in `var/p8-53/wrap/gate.out`
+(first) and `var/p8-53/wrap2/gate.out` (final).
