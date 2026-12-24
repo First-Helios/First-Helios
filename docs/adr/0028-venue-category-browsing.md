@@ -1,8 +1,8 @@
 # ADR-0028: Venue categories for browsing without search
 
 **Status:** Accepted 2026-11-03 by the owner; built and merged in #162.
-[Amendment 1](#amendment-1-2026-12-24-proposed-keep-a-venues-secondary-categories) (keep a venue's
-secondary categories when the source stops sending them) is **proposed** and not built.
+[Amendment 1](#amendment-1-2026-12-24-accepted-keep-a-venues-secondary-categories) (keep a venue's
+secondary categories when the source stops sending them) is accepted 2026-12-24 and built in its own PR.
 **Date:** 2026-11-03
 **Extends:** ADR-0004 (ownership), ADR-0006 (Gold projections), ADR-0008
 (read API), ADR-0018 (venue filters), ADR-0020 (drawn areas).
@@ -199,9 +199,10 @@ for measured coverage and checks.
 (`overture-venue-v2`): `food_truck_stand` (Food trucks), `southern_american_restaurant`
 (Southern), `ramen_restaurant` (Noodle places; likely successor of `noodles_restaurant`).
 
-## Amendment 1 (2026-12-24, Proposed): keep a venue's secondary categories
+## Amendment 1 (2026-12-24, Accepted): keep a venue's secondary categories
 
-**Status:** Proposed. Not built: it waits for the owner's answers below.
+**Status:** Accepted 2026-12-24. The owner accepted both items, with no time limit on carried tags.
+Built in its own PR.
 
 ### Context
 
