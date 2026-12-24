@@ -1,6 +1,8 @@
 # ADR-0028: Venue categories for browsing without search
 
 **Status:** Accepted 2026-11-03 by the owner; built and merged in #162.
+[Amendment 1](#amendment-1-2026-12-24-proposed-keep-a-venues-secondary-categories) (keep a venue's
+secondary categories when the source stops sending them) is **proposed** and not built.
 **Date:** 2026-11-03
 **Extends:** ADR-0004 (ownership), ADR-0006 (Gold projections), ADR-0008
 (read API), ADR-0018 (venue filters), ADR-0020 (drawn areas).
@@ -196,3 +198,71 @@ for measured coverage and checks.
 **2026-12-04 (ADR-0009 Amendment 2):** taxonomy-era Overture leaves added to the mapping
 (`overture-venue-v2`): `food_truck_stand` (Food trucks), `southern_american_restaurant`
 (Southern), `ramen_restaurant` (Noodle places; likely successor of `noodles_restaurant`).
+
+## Amendment 1 (2026-12-24, Proposed): keep a venue's secondary categories
+
+**Status:** Proposed. Not built: it waits for the owner's answers below.
+
+### Context
+
+The 2026-12-24 swap published the first Gold built on Overture's November release.
+`gold.venue_category` fell from 21,467 rows to 15,647, and venues tagged Mexican from
+1,405 to 869 (found in
+[P8-49 §8](../reviews/2026-12-06-p8-49-december-discovery-finish.md)).
+
+**The reader is right; Overture stopped sending the data.** In the release file,
+`taxonomy.alternates` is filled for 76 of 12,295 Austin places. In August, 5,777 of
+10,014 had alternates. Nearly all the others are null, not an empty list.
+
+The decision above says a newer missing category must remove the older claim. That suits a
+place whose category was withdrawn. It does not suit a release that leaves the field
+out for almost everyone. The August tags are still in Bronze.
+
+### Decision
+
+1. **Carry secondary tags forward.** When a record's latest version has a null
+   `alternate_categories`, Gold also uses the tags of its newest earlier version that
+   has a non-null one, **if that version's tags include the current primary**. If the
+   place changed to something unrelated, nothing is carried.
+   - An empty list is an answer and still removes older tags.
+   - `source_record_version_id` names the version each row came from, so a carried tag
+     is visible as one.
+   - No migration and no new Bronze data. `MAPPING_VERSION` becomes `overture-venue-v3`.
+2. **Read three groups by their parent.** Overture's own hierarchy puts sushi under
+   Japanese, and cocktail, sports, wine, dive and beer bars under bars. The mapping adds
+   those, and `delicatessen` to delis. This also helps places first seen in November,
+   which have no August tags.
+
+### Measured (stored Overture records in public, read-only)
+
+Counts are Overture records, so they run a little above Gold's venue counts.
+
+| | Tags | With a cuisine | Mexican | American | Tacos | Bars | Japanese |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Now | 16,601 | 2,756 | 907 | 328 | 310 | 500 | 97 |
+| Item 1 | 22,794 | 4,173 | 1,423 | 972 | 619 | 747 | 168 |
+| Items 1 and 2 | 23,393 | 4,241 | 1,423 | 972 | 619 | 1,224 | 239 |
+| August tags, for comparison | 23,643 | 4,361 | 1,506 | 1,074 | 653 | 835 | 177 |
+
+- Of 9,662 records with both releases, 8,152 kept their primary and 556 moved to one of
+  their August tags. The other 954 changed to something unrelated and carry nothing.
+- **Quality:** 100 restored tags were read at random against the venue names. Nearly all
+  fit (McDonald's as burgers, Chuy's as Mexican). Two or three are doubtful, such as a
+  Herbalife shop as a juice bar. They are Overture's own August claims.
+- **Not repaired:** 3,675 records have one version only, so they have no older tags.
+
+### Alternatives considered
+
+| Option | Why not |
+|---|---|
+| Leave it | Cuisine filters miss about a third of the venues they found in November |
+| Carry tags even when the primary changed | 1,207 more tags, from the 954 places whose type changed |
+| Guess the cuisine from venue names or menus | This ADR rules out name guessing; a menu classifier is a separate decision |
+
+### Stop-and-ask (owner)
+
+1. **Carry the older secondary tags (item 1)?** *Recommendation:* yes.
+2. **Add the parent groups (item 2)?** *Recommendation:* yes. It goes a little past
+   repair: bars would list 1,224 records, against 835 with the August tags.
+3. **How long may a tag be carried?** *Recommendation:* no limit for now. The primary
+   check already drops places that change.
