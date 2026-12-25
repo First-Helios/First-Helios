@@ -47,6 +47,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass
+from itertools import chain
 from typing import TYPE_CHECKING, Literal, cast
 
 from sqlalchemy import func, select
@@ -67,6 +68,7 @@ from packages.helios_core.domains.menu.selection import (
     _current_gate,
     _effective_context,
     _graph,
+    _page_prices,
     _price_target_column,
     _stream_heads,
     _subject_heads,
@@ -74,6 +76,7 @@ from packages.helios_core.domains.menu.selection import (
 from packages.helios_core.provenance.contracts import get_record_version
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from datetime import datetime
 
     from sqlalchemy.orm import Session
@@ -113,6 +116,11 @@ def _dish(graph: _PageGraph, node: _Node) -> frozenset[str] | None:
     return None
 
 
+def _prices(session: Session, page_id: int) -> Iterator[PriceObservation]:
+    """Every price of one page, read once per session."""
+    return chain.from_iterable(_page_prices(session, page_id).values())
+
+
 def _jsonld_dishes(
     session: Session, heads: dict[str, MenuPage], effective_instant: datetime
 ) -> frozenset[frozenset[str]]:
@@ -128,11 +136,9 @@ def _jsonld_dishes(
         return frozenset()
     graph = _graph(session, page.id)
     dishes: set[frozenset[str]] = set()
-    for price in session.scalars(
-        select(PriceObservation).where(
-            PriceObservation.page_id == page.id, PriceObservation.price_state == "priced"
-        )
-    ):
+    for price in _prices(session, page.id):
+        if price.price_state != "priced":
+            continue
         node_kind, node_id = _price_target_column(price)
         node = graph.nodes.get((node_kind, node_id))
         if node is None or node.effect == "suppress":
@@ -156,11 +162,9 @@ def _family_dishes(session: Session, heads: dict[str, MenuPage]) -> frozenset[_D
         if page.operation == "withdrawal":
             continue
         graph = _graph(session, page.id)
-        for price in session.scalars(
-            select(PriceObservation).where(
-                PriceObservation.page_id == page.id, PriceObservation.price_state == "priced"
-            )
-        ):
+        for price in _prices(session, page.id):
+            if price.price_state != "priced":
+                continue
             node = graph.nodes.get(_price_target_column(price))
             dish = _dish(graph, node) if node is not None and node.effect != "suppress" else None
             if dish is not None and price.amount_minor is not None:
@@ -272,9 +276,7 @@ def enumerate_current_requests(
                     continue
                 graph = _graph(session, page.id)
                 hidden = jsonld_dishes if page.source_kind == "llm" else frozenset()
-                for price in session.scalars(
-                    select(PriceObservation).where(PriceObservation.page_id == page.id)
-                ):
+                for price in _prices(session, page.id):
                     node_kind, node_id = _price_target_column(price)
                     node = graph.nodes.get((node_kind, node_id))
                     if node is None or node.effect == "suppress":

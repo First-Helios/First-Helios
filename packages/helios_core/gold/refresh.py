@@ -42,6 +42,7 @@ from packages.helios_core.domains.menu.courses import (
     section_courses,
 )
 from packages.helios_core.domains.menu.selection import (
+    FamilyReads,
     Selection,
     SelectionRequest,
     TargetRef,
@@ -72,6 +73,7 @@ def _ancestor_name(
     selection: Selection,
     kind: Literal["section", "item"],
     cache: dict[_NameKey, str | None],
+    reads: FamilyReads,
 ) -> str | None:
     """The selected content name of the innermost ``kind`` node on the target's path.
 
@@ -95,7 +97,7 @@ def _ancestor_name(
         target,
     )
     if key not in cache:
-        content = select_price(session, replace(request, target=target)).content
+        content = select_price(session, replace(request, target=target), reads=reads).content
         cache[key] = content.name if content is not None else None
     return cache[key]
 
@@ -106,6 +108,7 @@ def _row_values(
     selection: Selection,
     refreshed_at: datetime,
     names: dict[_NameKey, str | None],
+    reads: FamilyReads,
 ) -> dict[str, Any]:
     price = selection.local_price
     content = selection.content
@@ -144,8 +147,8 @@ def _row_values(
         "content_scope_subject_id": content.scope_subject_id if content is not None else None,
         "content_page_id": content.page_id if content is not None else None,
         "content_evidence_ids": list(content.evidence_ids) if content is not None else [],
-        "section_name": _ancestor_name(session, request, selection, "section", names),
-        "item_name": _ancestor_name(session, request, selection, "item", names),
+        "section_name": _ancestor_name(session, request, selection, "section", names, reads),
+        "item_name": _ancestor_name(session, request, selection, "item", names, reads),
         "organization_claim_count": len(selection.organization),
         "refreshed_at": refreshed_at,
     }
@@ -206,8 +209,11 @@ def refresh_current_menu(
     session.flush()
 
     names: dict[_NameKey, str | None] = {}
+    reads = FamilyReads()
     rows = [
-        _row_values(session, request, select_price(session, request), stamp, names)
+        _row_values(
+            session, request, select_price(session, request, reads=reads), stamp, names, reads
+        )
         for request in ordered
     ]
     _label_courses(session, ordered, rows, course_pin or load_course_pin())

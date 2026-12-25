@@ -1204,6 +1204,29 @@ def test_failed_pages_stay_due_and_repeated_failures_stop_the_run(venues: _Venue
     assert (retry.due, retry.attempted, retry.extracted, retry.aborted) == (4, 2, 2, False)
 
 
+def test_a_failed_page_keeps_its_answered_chunks(venues: _Venues) -> None:
+    gers = venues.add("Two Chunk Cafe")
+    venues.resolve()
+    items = "".join(
+        f"<li>House plate number {i} with rice and beans ${i}.50</li>" for i in range(5, 95)
+    )
+    venues.fetch({gers: _MENU.replace("</body>", f"<ul>{items}</ul></body>")}, at=_T1)
+
+    class _FailsLastChunk(_Server):
+        def __call__(self, request: httpx.Request) -> httpx.Response:
+            if b"number 94 " in request.content:
+                return httpx.Response(500)
+            return super().__call__(request)
+
+    failed = venues.extract(_FailsLastChunk())
+    assert (failed.failed, failed.extracted) == ({"chunk_failed": 1}, 0)
+    assert venues.pages(gers) == []
+
+    retry = venues.extract(_Server())
+    assert (retry.extracted, retry.chunks) == (1, 1)  # only the chunk that failed
+    assert retry.reused_chunks >= 1
+
+
 def test_a_no_model_run_leaves_pages_due_and_does_not_stop(venues: _Venues) -> None:
     menus = {venues.add(f"Cafe {i}"): _MENU for i in range(4)}
     venues.resolve()
