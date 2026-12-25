@@ -13,6 +13,8 @@ The list's filters (ADR-0018 §A) are each one index-backed predicate:
 ``ix_establishment_organization_subject_id``, and ``area`` a price-index cell
 range on ``ix_place_latitude_longitude``. ``boundary`` (ADR-0020 owner
 decision 7) is a bbox range on that index, then exact ray casting in Python.
+``name`` (ADR-0019 Amendment 3) is the exception: it reads every current venue's
+name, about 10,000 of them.
 """
 
 from __future__ import annotations
@@ -23,7 +25,17 @@ from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING, Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, Path, Query, status
-from sqlalchemy import and_, exists, func, not_, or_, select
+from sqlalchemy import (
+    and_,
+    case,
+    exists,
+    func,
+    literal,
+    literal_column,
+    not_,
+    or_,
+    select,
+)
 from sqlalchemy.orm import (
     Session,  # noqa: TC002 - FastAPI resolves this at runtime for Depends
     aliased,
@@ -35,7 +47,15 @@ from apps.api.categories import category_filters
 from apps.api.db import get_session
 from apps.api.errors import ApiError, NotFoundError
 from apps.api.item_ids import ItemId, encode_item_id
-from apps.api.pagination import BIGINT_MAX, DEFAULT_LIMIT, MAX_LIMIT, decode_cursor, encode_cursor
+from apps.api.pagination import (
+    BIGINT_MAX,
+    DEFAULT_LIMIT,
+    MAX_LIMIT,
+    decode_cursor,
+    decode_name_search_cursor,
+    encode_cursor,
+    encode_name_search_cursor,
+)
 from apps.api.schemas import (
     INSPECTION_SOURCE,
     INSPECTION_SOURCE_URL,
@@ -82,6 +102,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from sqlalchemy import ColumnElement, Select
+    from sqlalchemy.orm import InstrumentedAttribute
     from sqlalchemy.orm.util import AliasedClass
 
     from apps.api.schemas import (
@@ -104,7 +125,8 @@ _LIST_RESPONSES: dict[int | str, dict[str, Any]] = {
         "model": ErrorResponse,
         "description": "A query parameter failed validation, area is not a canonical "
         "area_key of area_kind, area_kind is given without area, boundary breaks a rule "
-        "(the detail names it), or boundary is given with area or area_kind.",
+        "(the detail names it), boundary is given with area or area_kind, name is given "
+        "with q, or name has no letter or digit.",
     },
 }
 _GET_RESPONSES: dict[int | str, dict[str, Any]] = {
@@ -176,6 +198,7 @@ def _venue_scope(
     boundary: str | None,
     indexed_only: bool = False,
     q: str | None = None,
+    name: str | None = None,
 ) -> tuple[Select[tuple[Establishment, Organization, Place]], Boundary | None]:
     if boundary is not None and (area is not None or area_kind is not None):
         raise InvalidBoundaryError("boundary cannot be combined with area or area_kind")
@@ -185,6 +208,10 @@ def _venue_scope(
         raise InvalidBoundaryError("indexed_only requires boundary")
     if q is not None and not indexed_only:
         raise InvalidBoundaryError("q requires indexed_only")
+    if name is not None and q is not None:
+        raise InvalidNameError("name cannot be combined with q")
+    if name is not None and ("\x00" in name or not any(char.isalnum() for char in name)):
+        raise InvalidNameError("name needs at least one letter or digit")
     shape = boundary_param(boundary) if boundary is not None else None
     statement = _current_venue_select()
     if has_menu is not None:
@@ -193,11 +220,91 @@ def _venue_scope(
         statement = statement.where(Establishment.organization_subject_id == organization)
     if area is not None:
         statement = statement.where(_in_area(area_kind or AREA_KIND, area))
+    if name is not None:
+        statement = statement.where(_name_matches(name))
     if indexed_only and shape is not None:
         statement = statement.where(
             Establishment.subject_id.in_(indexed_area_venue_ids(session, shape, name=q))
         )
     return statement, shape
+
+
+class InvalidNameError(ApiError):
+    """A ``name`` search that can match nothing, or that is combined with ``q``."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(status.HTTP_422_UNPROCESSABLE_CONTENT, "validation_error", detail)
+
+
+def _name_key(value: ColumnElement[str] | InstrumentedAttribute[str | None]) -> ColumnElement[str]:
+    """``value`` as a name search compares it: lower case, no accents, letters and digits only.
+
+    So "torchys" finds "Torchy's" and "taco deli" finds "Tacodeli" (ADR-0019
+    Amendment 3). NFD splits an accent from its letter; the inner replace drops it.
+    """
+    decomposed = func.normalize(func.lower(value), literal_column("NFD"))
+    unaccented = func.regexp_replace(decomposed, "[\u0300-\u036f]", "", "g")
+    return func.regexp_replace(unaccented, "[^[:alnum:]]+", "", "g")
+
+
+def _name_matches(name: str) -> ColumnElement[bool]:
+    typed = _name_key(literal(name))
+    # strpos takes plain text, so "%" and "_" mean nothing here. An empty key would
+    # match every name.
+    return and_(typed != "", func.strpos(_name_key(Organization.canonical_name), typed) > 0)
+
+
+def _name_search_page(
+    session: Session,
+    statement: Select[tuple[Establishment, Organization, Place]],
+    name: str,
+    cursor: str | None,
+    limit: int,
+) -> VenueList:
+    """One page of ``statement``'s venues in name-search order (ADR-0019 Amendment 3).
+
+    The exact name first, then names that start with the text, then the rest; in
+    each group venues with a menu first, then by id.
+    """
+    after = decode_name_search_cursor(cursor) if cursor is not None else None
+    typed = _name_key(literal(name))
+    key = _name_key(Organization.canonical_name)
+    match_rank = case((key == typed, 0), (func.starts_with(key, typed), 1), else_=2)
+    matches: dict[int, int] = dict(
+        session.execute(statement.with_only_columns(Establishment.subject_id, match_rank))
+        .tuples()
+        .all()
+    )
+    # Asked about the matches only, PostgreSQL looks their menus up by index. In the
+    # query above it would read all of current_menu (0.5 s on the Pi).
+    with_menu = set(
+        session.scalars(
+            select(Establishment.subject_id).where(
+                Establishment.subject_id.in_(matches), _has_menu()
+            )
+        )
+        if matches
+        else ()
+    )
+    keys = sorted(
+        (match, 0 if subject_id in with_menu else 1, subject_id)
+        for subject_id, match in matches.items()
+    )
+    if after is not None:
+        keys = [candidate for candidate in keys if candidate > after]
+    page = keys[:limit]
+    ids = [subject_id for _, _, subject_id in page]
+    rows = {
+        row[0].subject_id: row
+        for row in session.execute(
+            _current_venue_select().where(Establishment.subject_id.in_(ids))
+        ).tuples()
+    }
+    items = _venue_responses(session, [rows[subject_id] for subject_id in ids])
+    for item, (_, menu, _) in zip(items, page, strict=True):
+        item.has_menu = menu == 0
+    next_cursor = encode_name_search_cursor(page[-1]) if len(keys) > limit else None
+    return VenueList(items=items, next_cursor=next_cursor)
 
 
 def _current_venue_select(
@@ -352,6 +459,16 @@ def list_venues(
         bool, Query(description="Only venues with placed priced items; requires boundary.")
     ] = False,
     q: Annotated[str | None, Query(min_length=2, max_length=100)] = None,
+    name: Annotated[
+        str | None,
+        Query(
+            min_length=2,
+            max_length=100,
+            description="Only venues whose name contains this text, ignoring case, accents, "
+            "spaces and punctuation. Orders the list by match (the exact name, then names "
+            "starting with it), then venues with a menu, then id, and fills has_menu. Not with q.",
+        ),
+    ] = None,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
     cursor: Annotated[str | None, Query()] = None,
     has_menu: Annotated[
@@ -392,6 +509,8 @@ def list_venues(
 ) -> VenueList:
     """Return one page of current venues ordered by id, with an opaque cursor.
 
+    With ``name`` the order is by match instead; see that parameter.
+
     Filters are ANDed. The cursor does not carry them: send the same filters
     with every page. A filter that matches nothing is ``200`` with ``items: []``.
     The ``area`` and ``boundary`` lists are geographic: every current venue
@@ -408,8 +527,14 @@ def list_venues(
         boundary=boundary,
         indexed_only=indexed_only,
         q=q,
+        name=name,
     )
     statement = statement.where(*category_predicates(Establishment.subject_id, categories))
+    if name is not None:
+        if shape is not None:
+            ids = _ids_inside(session, statement, shape, None, BIGINT_MAX)
+            statement = statement.where(Establishment.subject_id.in_(ids))
+        return _name_search_page(session, statement, name, cursor, limit)
     after = decode_cursor(cursor) if cursor is not None else None
     if shape is not None:
         ids = _ids_inside(session, statement, shape, after, limit + 1)
@@ -437,12 +562,14 @@ def category_facets(
     boundary: Annotated[str | None, Query(description=BOUNDARY_DESCRIPTION)] = None,
     indexed_only: Annotated[bool, Query()] = False,
     q: Annotated[str | None, Query(min_length=2, max_length=100)] = None,
+    name: Annotated[str | None, Query(min_length=2, max_length=100)] = None,
 ) -> CategoryFacetsResponse:
     """Whole-scope distinct restaurant counts, OR within groups and AND between groups.
 
     A group's counts apply every other selected group, allowing its choices to
     expand. An empty scope has all groups empty and as_of null. With indexed_only,
     q matches item/variant names and shared unplaced chain menus remain excluded.
+    name narrows the scope as it does in the venue list.
     """
     statement, shape = _venue_scope(
         session,
@@ -453,6 +580,7 @@ def category_facets(
         boundary=boundary,
         indexed_only=indexed_only,
         q=q,
+        name=name,
     )
     if shape is not None:
         ids = _ids_inside(session, statement, shape, None, BIGINT_MAX)
