@@ -11,6 +11,10 @@ connection goes back to the shared pool unchanged; the pipeline, the CLIs and
 the transaction begins, at the request's first query, not when the session is
 created, so a request waiting for an area slot (``routes/price_index.py``)
 holds no pooled connection. A cancelled query answers 503 (``errors.py``).
+
+The same statement turns ``jit`` off. The API's queries run for milliseconds, and
+compiling them first cost the Pi more than running them (the has-menu venue scope
+took seconds with it, about half a second without).
 """
 
 from __future__ import annotations
@@ -31,14 +35,16 @@ if TYPE_CHECKING:
 STATEMENT_TIMEOUT = "15s"
 
 
-def _set_statement_timeout(
+def _set_request_settings(
     session: Session, transaction: SessionTransaction, connection: Connection
 ) -> None:
-    connection.exec_driver_sql(f"SET LOCAL statement_timeout = '{STATEMENT_TIMEOUT}'")
+    connection.exec_driver_sql(
+        f"SET LOCAL statement_timeout = '{STATEMENT_TIMEOUT}'; SET LOCAL jit = off"
+    )
 
 
 def get_session() -> Iterator[Session]:
     """Yield a session bound to the configured engine, closed after the request."""
     with get_sessionmaker()() as session:
-        event.listen(session, "after_begin", _set_statement_timeout)
+        event.listen(session, "after_begin", _set_request_settings)
         yield session
