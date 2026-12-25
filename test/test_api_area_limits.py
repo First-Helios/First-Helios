@@ -244,6 +244,16 @@ def test_each_request_transaction_runs_under_the_timeout(api_sessions: Engine) -
         assert _timeout(connection) == default
 
 
+def test_each_request_transaction_runs_without_jit(api_sessions: Engine) -> None:
+    show = text("SHOW jit")
+    with api_sessions.connect() as connection:
+        default = connection.execute(show).scalar_one()
+    with contextmanager(get_session)() as session:
+        assert session.execute(show).scalar_one() == "off"
+    with api_sessions.connect() as connection:
+        assert connection.execute(show).scalar_one() == default
+
+
 def test_a_query_past_the_timeout_answers_503(
     api_sessions: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
