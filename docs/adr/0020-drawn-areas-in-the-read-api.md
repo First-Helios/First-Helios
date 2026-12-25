@@ -6,6 +6,8 @@ Proposed 2026-10-23 (session P8-8). Built in P8-9 (PR #119).
 [Amendment 1](#amendment-1-2026-11-24-a-typical-first-order-for-the-area-item-list) (**accepted**
 2026-11-24, Q1–Q4 as recommended; step 1 built, then the course step after ADR-0016 slice 3) adds
 a "typical first" order to point 4's item list.
+[Amendment 2](#amendment-2-2026-12-25-what-a-searched-dish-costs-here-and-across-austin-proposed)
+(**proposed** 2026-12-25, not built) adds a searched dish's price in the area and across Austin.
 **Date:** 2026-10-23
 **Phase:** 8 (public v1 site, an [ADR-0019](./0019-public-v1-site.md) follow-up)
 **Extends:** [ADR-0007](./0007-gold-price-index-projection.md) (price index: placement,
@@ -546,6 +548,106 @@ Item 2.1, on top of step 1 and ADR-0016 slice 3 (`gold.current_menu.course`).
   - rotation within a group;
   - bad and old cursors;
   - the no-sequential-scan plans for both typical pages.
+
+## Amendment 2 (2026-12-25): what a searched dish costs, here and across Austin (proposed)
+
+**Status:** Proposed. Nothing is built until the owner answers the questions below. It adds one
+endpoint. No migration, index or dependency.
+
+### The gap
+
+Search "taco" and the page still headlines the area's median for **every** menu item. The list
+below runs cheapest first. Nothing says what a taco usually costs here, or whether that is more
+than elsewhere in Austin, which is the question a visitor brings.
+
+### Measurements
+
+Read-only on the Pi's public database, 2026-12-25, JIT off. Each figure is a median over
+restaurants of each restaurant's own median matching price, in USD. "Downtown" is the site's
+shortcut box; brackets hold the number of restaurants.
+
+**The item list's matching is wrong for a statistic.** It finds the text anywhere in a name, so
+`latte` also finds "p**latte**r":
+
+| `latte` | Anywhere in the name | Whole words |
+|---|---|---|
+| Austin, median | $7.50 (231) | **$6.00 (123)** |
+| Austin, middle half | $5.90 to $19.99 | **$5.25 to $6.50** |
+| Downtown, median | $6.13 (22) | **$6.00 (17)** |
+
+With the "anywhere" rule The Domain's latte came out at $34.25.
+
+**With whole words:**
+
+| Search | Downtown | Austin | Austin, middle half |
+|---|---|---|---|
+| `latte` | $6.00 (17) | $6.00 (123) | $5.25 to $6.50 |
+| `taco` | $13.00 (17) | $11.50 (243) | $6.00 to $15.00 |
+| `burger` | $15.25 (28) | $14.95 (209) | $11.99 to $17.00 |
+| `pizza` | $17.00 (8) | $13.00 (120) | $9.22 to $18.00 |
+| `margarita` | $13.25 (23) | $13.00 (148) | $9.00 to $15.00 |
+| `iced tea` | $4.00 (18) | $3.50 (190) | $3.00 to $4.46 |
+| `ramen` | too few (3) | $14.00 (33) | $11.50 to $16.00 |
+| `pad thai` | too few (1) | $15.75 (33) | $14.00 to $17.00 |
+
+- **The words still cover different things.** `taco` includes one taco at $3.79, a plate at $17
+  and a tray of 24 at $150; `coffee` includes a coffee cheesecake; `margarita` a margarita pizza.
+  Specific searches are tighter.
+- **Leaving out sections labelled side or other** moves most medians by under $1 (`fries` goes
+  from $7.00 to $8.40). About a third of priced rows have no course label, so it would not be a
+  clean rule.
+- **Cost:** 0.59 to 0.68 s for area and city together in one query, whatever the search. Nearly
+  all of it reads `gold.current_menu`.
+
+### Decision (proposed)
+
+1. **`GET /v1/price-index/area/search?boundary=…&q=…&currency=USD`.** `q` is 2 to 100 characters
+   with at least one letter or digit. It answers with two groups, `area` and `city`, each holding
+   `venue_count`, `min_venues`, `low_sample`, `p25_minor`, `median_minor`, `p75_minor` and the
+   oldest and newest observation dates.
+2. **The index's own rules.** Only the venues the index places; each printed price once
+   (ADR-0007 Amendment 4); each venue's median, then percentiles over venues. The city group
+   includes the area. Below `MIN_VENUES` (5) a group is `low_sample` and the site shows its count,
+   never its median (ADR-0019 Q3).
+3. **Whole-word matching, for this statistic only.** The searched words must appear as whole words
+   in the item or variant name, ignoring case and allowing a plural `s` or `es`. The dish list
+   keeps its "anywhere" rule, so it can show rows the figure leaves out; the page says so. The text
+   is escaped and bound, never used as a pattern.
+4. **Figures, no verdict.** With a search, the headline becomes, for example:
+
+   > **Taco: $13.00** is the median in this area (17 restaurants)
+   > Across Austin: $11.50 (243 restaurants) · middle half $6.00 to $15.00
+
+   No "good price" label, colour or percentage, and no mark on single dishes. The spread is mostly
+   what is on the plate, which the data does not say. A line under it reads "Sizes and plates
+   differ." The all-items median moves under "About this figure".
+5. **Filters.** The figure ignores the cuisine filters, as the area headline does, and says so
+   when one is on.
+6. **Cost control.** It takes one of the two drawn-area slots (ADR-0031 Amendment 1 A2). The site
+   asks once per search and area, separately from the list, so the list never waits for it.
+7. **Acceptance.** Strict database tests: `latte` does not match "platter"; one printed price
+   counts once; a boundary around everything gives equal groups; a group of four venues is
+   `low_sample`. On the Pi, p95 under 1 s over the table's searches.
+
+### Alternatives considered
+
+- **A verdict or a badge on each dish:** the obvious feature, but a $15 taco plate would read as
+  "expensive" beside a $4 taco.
+- **Computing it in the browser** from the loaded rows: against the site's rule, and wrong while
+  the list is still loading.
+- **Precomputing medians for common dishes:** faster, but a list of dishes to maintain and nothing
+  for other searches. Worth revisiting if the Pi target is missed.
+- **Changing the dish list to whole words too:** cleaner, but it changes point 4's accepted
+  results and would lose "cheese**burger**" for `burger`. Left as it is.
+
+### Owner questions (recommendations first)
+
+- **Q1.** Show both medians and Austin's middle half with no verdict *(recommended)*, or also a
+  label such as "higher than usual"?
+- **Q2.** Whole-word matching for the figure while the list keeps matching anywhere
+  *(recommended)*, or one rule for both?
+- **Q3.** Replace the area headline while a search is on *(recommended)*, or show the comparison
+  as an extra line below it?
 
 ## References
 
