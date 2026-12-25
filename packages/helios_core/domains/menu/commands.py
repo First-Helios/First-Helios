@@ -313,7 +313,11 @@ def _persist_menu(session: Session, aggregate: MenuAggregate) -> PersistedMenu:
             if not progress:
                 raise ValueError("section parent path is missing or cyclic")
     session.flush()
-    session.execute(text("SELECT menu.check_aggregate(:id)"), {"id": page.id})
+    # Run the deferred integrity check now rather than calling menu.check_aggregate and
+    # having the commit repeat it: once checked, a page is checked again only after another
+    # Menu insert (seconds for a page with hundreds of items).
+    session.execute(text("SET CONSTRAINTS menu.ct_menu_integrity IMMEDIATE"))
+    session.execute(text("SET CONSTRAINTS menu.ct_menu_integrity DEFERRED"))
     return read_aggregate(session, page.id)[1]
 
 

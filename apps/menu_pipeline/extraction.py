@@ -654,6 +654,7 @@ class _Run:
             for part in pending.parts:
                 if isinstance(part, Future):
                     part.cancel()
+            self._keep_answered(pending)
             report.failed["chunk_failed"] += 1
             self._consecutive_failures += 1
             return None
@@ -675,6 +676,19 @@ class _Run:
                     extractor, text, answer.record(), page_text_hash=page_hash
                 )
         return [str(record["raw"]) for record in records]
+
+    def _keep_answered(self, pending: _Pending) -> None:
+        """Save a failed page's answered chunks, so its next try asks only for the rest."""
+        for text, part in zip(pending.texts, pending.parts, strict=True):
+            if isinstance(part, str) or part.cancelled() or part.exception() is not None:
+                continue
+            answer = part.result()
+            self._outputs.write_chunk(
+                self._version.extractor,
+                text,
+                answer.record(),
+                page_text_hash=pending.due.text_hash,
+            )
 
     def _write(self, due: DuePage, bundle: Bundle, raws: list[str]) -> None:
         report = self._report

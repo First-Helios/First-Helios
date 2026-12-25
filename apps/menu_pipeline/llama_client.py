@@ -36,7 +36,9 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 DEFAULT_SERVER = "http://llama-server:8080"  # the Compose service (no host port)
-REQUEST_TIMEOUT_S = 1800.0  # the spike's per-request timeout; a 3,072-token chunk on the Pi
+# Longer than the longest answer allowed: 3,072 tokens take about 31 minutes on the Pi's CPU
+# (0.58 s each, plus the prompt). At the spike's 1,800 s such a chunk timed out on every try.
+REQUEST_TIMEOUT_S = 3600.0
 READY_TIMEOUT_S = 300.0
 READY_POLL_S = 5.0
 SLOTS = 2  # llama-server --parallel 2; the run keeps this many requests in flight

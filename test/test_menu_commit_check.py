@@ -169,11 +169,11 @@ def test_commit_checks_each_page_once(
     )
     with factory() as writer:
         writer.execute(text("SET LOCAL track_functions = 'pl'"))
+        before = _check_calls(writer)
         persist_menu(writer, value)
         rows = writer.execute(text("SELECT count(*) FROM menu.evidence_link")).scalar_one()
         assert rows > 1
-        before = _check_calls(writer)
-        writer.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
+        writer.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))  # what the commit runs
         assert _check_calls(writer) - before == 1
         writer.rollback()
 

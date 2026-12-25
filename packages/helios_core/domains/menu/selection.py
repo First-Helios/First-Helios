@@ -27,7 +27,7 @@ observed unknown/unavailable price keeps its own observation and support.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
 from sqlalchemy import select, text
@@ -50,7 +50,7 @@ from packages.helios_core.identity.contracts import (
 from packages.helios_core.provenance.contracts import get_record_version
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable
     from datetime import datetime
     from decimal import Decimal
 
@@ -247,7 +247,9 @@ def _node_from_row(kind: str, row: MenuSection | MenuItem | MenuVariant | MenuMo
 class _PageGraph:
     """All nodes of one page, indexed by ``(kind, id)`` for read-side traversal.
 
-    Rows load in id order so iteration never depends on the query plan.
+    Rows load in id order so iteration never depends on the query plan. A committed
+    page never changes (``menu.reject_mutation``), so what is derived from it alone
+    (target paths, prices, evidence links) is read once and kept here.
     """
 
     def __init__(self, session: Session, page_id: int) -> None:
@@ -269,9 +271,10 @@ class _PageGraph:
             select(MenuModifier).where(MenuModifier.page_id == page_id).order_by(MenuModifier.id)
         ):
             self.nodes[("modifier", modifier.id)] = _node_from_row("modifier", modifier)
-
-    def of_kind(self, kind: str) -> Iterable[_Node]:
-        return (node for (k, _), node in self.nodes.items() if k == kind)
+        self.targets: dict[tuple[str, tuple[tuple[str, str], ...]], list[_Node]] | None = None
+        self.prices: dict[tuple[str, int], list[PriceObservation]] | None = None
+        self.evidence: dict[tuple[str, int], tuple[int, ...]] | None = None
+        self.version_key: tuple[_KeyPart, ...] | None = None
 
 
 _GRAPH_CACHE_KEY = "_menu_page_graphs"
@@ -354,11 +357,14 @@ def _target_node(session: Session, page: MenuPage, target: TargetRef) -> _Node |
     rather than whichever row happened to come first.
     """
     graph = _graph(session, page.id)
-    matches = [
-        node
-        for node in graph.of_kind(target.kind)
-        if _canonical_native_path(session, page, node) == target.native_path
-    ]
+    if graph.targets is None:
+        targets: dict[tuple[str, tuple[tuple[str, str], ...]], list[_Node]] = {}
+        for node in graph.nodes.values():
+            path = _canonical_native_path(session, page, node)
+            if path is not None:
+                targets.setdefault((node.kind, path), []).append(node)
+        graph.targets = targets
+    matches = graph.targets.get((target.kind, target.native_path), [])
     return matches[0] if len(matches) == 1 else None
 
 
@@ -375,7 +381,47 @@ class _Effective:
     valid_to: datetime | None
 
 
+_NODE_APPLICABILITY_KEY = "_menu_node_applicability"
+
+
+def _page_prices(session: Session, page_id: int) -> dict[tuple[str, int], list[PriceObservation]]:
+    """One page's prices by typed target, in id order.
+
+    Also reads the path restrictions of every priced node in one query per kind, for
+    :func:`_path_applicability_ids`: the same ``menu.node_path``, asked for a page at once.
+    """
+    graph = _graph(session, page_id)
+    if graph.prices is not None:
+        return graph.prices
+    prices: dict[tuple[str, int], list[PriceObservation]] = {}
+    for price in session.scalars(
+        select(PriceObservation)
+        .where(PriceObservation.page_id == page_id)
+        .order_by(PriceObservation.id)
+    ):
+        prices.setdefault(_price_target_column(price), []).append(price)
+    known: dict[tuple[str, int], list[int]] = session.info.setdefault(_NODE_APPLICABILITY_KEY, {})
+    for kind in sorted({kind for kind, _ in prices}):
+        ids = [node_id for node_kind, node_id in prices if node_kind == kind]
+        known.update(((kind, node_id), []) for node_id in ids)
+        for node_id, applicability_id in session.execute(
+            text(
+                "SELECT n.id, p.applicability_id "
+                "FROM unnest(CAST(:ids AS bigint[])) AS n(id) "
+                "CROSS JOIN LATERAL menu.node_path(:kind, n.id) AS p "
+                "WHERE p.applicability_id IS NOT NULL"
+            ),
+            {"kind": kind, "ids": ids},
+        ):
+            known[(kind, node_id)].append(applicability_id)
+    graph.prices = prices
+    return prices
+
+
 def _path_applicability_ids(session: Session, kind: str, node_id: int) -> list[int]:
+    known: dict[tuple[str, int], list[int]] = session.info.get(_NODE_APPLICABILITY_KEY, {})
+    if (kind, node_id) in known:
+        return list(known[(kind, node_id)])
     rows = session.execute(
         text(
             "SELECT applicability_id FROM menu.node_path(:kind, :id) "
@@ -384,6 +430,23 @@ def _path_applicability_ids(session: Session, kind: str, node_id: int) -> list[i
         {"kind": kind, "id": node_id},
     )
     return [row[0] for row in rows]
+
+
+_APPLICABILITY_KEY = "_menu_applicability"
+
+
+def _applicability_rows(session: Session, ids: set[int]) -> list[MenuApplicability]:
+    """The (immutable) applicability rows, each read once per session."""
+    rows: dict[int, MenuApplicability] = session.info.setdefault(_APPLICABILITY_KEY, {})
+    missing = sorted(i for i in ids if i not in rows)
+    if missing:
+        rows.update(
+            (row.id, row)
+            for row in session.scalars(
+                select(MenuApplicability).where(MenuApplicability.id.in_(missing))
+            )
+        )
+    return [rows[i] for i in sorted(ids) if i in rows]
 
 
 def _effective_context(
@@ -397,9 +460,7 @@ def _effective_context(
         ids.append(extra_applicability_id)
     if not ids:
         return _Effective("unspecified", None, None, None)
-    rows = list(
-        session.scalars(select(MenuApplicability).where(MenuApplicability.id.in_(sorted(set(ids)))))
-    )
+    rows = _applicability_rows(session, set(ids))
     channels = {row.channel for row in rows}
     if len(channels) > 1:
         return None
@@ -485,8 +546,11 @@ def _business_key(session: Session, page: MenuPage, claim_locator: tuple[str, st
     Compared as the tuple itself, never its ``repr``, and never a surrogate id
     (proposal §5).
     """
-    version = get_record_version(session, page.source_record_version_id)
-    return (_orderable(version.canonical_key), claim_locator)
+    graph = _graph(session, page.id)
+    if graph.version_key is None:
+        version = get_record_version(session, page.source_record_version_id)
+        graph.version_key = _orderable(version.canonical_key)
+    return (graph.version_key, claim_locator)
 
 
 def _rank_key(
@@ -504,20 +568,33 @@ def _rank_key(
     )
 
 
+def _ranked[T](
+    candidates: list[T], key: Callable[[T], tuple[int, float, float, _BusinessKey]]
+) -> list[T]:
+    """Best first. A single candidate needs no key (its business key costs a query)."""
+    return sorted(candidates, key=key) if len(candidates) > 1 else candidates
+
+
 # --------------------------------------------------------------------------- #
 # Evidence lookups.
 # --------------------------------------------------------------------------- #
 
 
-def _link_evidence(
-    session: Session, page_id: int, column: str, row_id: int | None
-) -> tuple[int, ...]:
-    stmt = select(EvidenceLink.evidence_id).where(EvidenceLink.page_id == page_id)
-    if column == "page":
-        stmt = stmt.where(EvidenceLink.page_target.is_(True))
-    else:
-        stmt = stmt.where(getattr(EvidenceLink, column) == row_id)
-    return tuple(sorted(session.scalars(stmt)))
+def _link_evidence(session: Session, page_id: int, column: str, row_id: int) -> tuple[int, ...]:
+    """The sorted Evidence ids of one node or price of a page (``column``: ``item_id``, …)."""
+    graph = _graph(session, page_id)
+    if graph.evidence is None:
+        found: dict[tuple[str, int], list[int]] = {}
+        columns = ("section_id", "item_id", "variant_id", "modifier_id", "price_id")
+        statement = select(
+            EvidenceLink.evidence_id, *(getattr(EvidenceLink, name) for name in columns)
+        ).where(EvidenceLink.page_id == page_id)
+        for evidence_id, *targets in session.execute(statement):
+            for name, target in zip(columns, targets, strict=True):
+                if target is not None:
+                    found.setdefault((name, target), []).append(evidence_id)
+        graph.evidence = {key: tuple(sorted(ids)) for key, ids in found.items()}
+    return graph.evidence.get((column, row_id), ())
 
 
 # --------------------------------------------------------------------------- #
@@ -680,9 +757,9 @@ def _select_content(
     session: Session, request: SelectionRequest, heads: dict[str, MenuPage]
 ) -> ContentResult | None:
     candidates = _content_candidates(session, request, heads)
-    ranked = sorted(
+    ranked = _ranked(
         candidates,
-        key=lambda c: _rank_key(
+        lambda c: _rank_key(
             session, c.page, c.page.observed_at, c.page.confidence, (c.node.kind, c.node.key)
         ),
     )
@@ -723,17 +800,10 @@ def _price_contenders(
         node = _target_node(session, page, request.target)
         if node is None or node.effect == "suppress":
             continue
-        for price in session.scalars(
-            select(PriceObservation)
-            .where(PriceObservation.page_id == page.id)
-            .order_by(PriceObservation.id)
-        ):
+        for price in _page_prices(session, page.id).get((node.kind, node.id), []):
             if price.currency_code != request.currency_code:
                 continue
-            kind, node_id = _price_target_column(price)
-            if (kind, node_id) != (node.kind, node.id):
-                continue
-            effective = _effective_context(session, kind, node_id, price.applicability_id)
+            effective = _effective_context(session, node.kind, node.id, price.applicability_id)
             if effective is None or not _matches_context(effective, request.context):
                 continue
             if not _contains_instant(effective, request.effective_instant):
@@ -792,9 +862,9 @@ def _select_local_price(
         # Only base-dependent contenders existed and the pin is unresolved: keep
         # history but return no resolved local price. No sibling/base fallback.
         return PriceResult(state="unresolved_base", scope_subject_id=request.subject_id)
-    ranked = sorted(
+    ranked = _ranked(
         resolvable,
-        key=lambda c: _rank_key(
+        lambda c: _rank_key(
             session,
             c.page,
             c.page.observed_at,
@@ -902,19 +972,38 @@ def _head_claimable(
 # --------------------------------------------------------------------------- #
 
 
-def select_price(session: Session, request: SelectionRequest) -> Selection:
+@dataclass(slots=True)
+class FamilyReads:
+    """One rebuild's current-mode reads that hold for a whole family.
+
+    Stream heads and the live Identity/operating gate can change between
+    transactions, so they are kept only in the object a caller creates for one
+    rebuild, never on the session. A family's rows then all see the same head.
+    """
+
+    heads: dict[tuple[int, str], dict[str, MenuPage]] = field(default_factory=dict)
+    gates: dict[tuple[int, str, int, datetime], LocalState | None] = field(default_factory=dict)
+
+
+def select_price(
+    session: Session, request: SelectionRequest, *, reads: FamilyReads | None = None
+) -> Selection:
     """Select the deterministic current or accepted-history price for one target.
 
     ``knowledge_cutoff`` present selects history mode; absent selects current
     mode. The caller owns a read transaction; this performs no writes or commits.
+    ``reads`` shares the family's heads and gate between the current-mode requests
+    of one rebuild; history mode ignores it.
     """
     session.flush()
     mode: Literal["current", "history"] = (
         "history" if request.knowledge_cutoff is not None else "current"
     )
-    heads = _stream_heads(
-        session, request.source_record_id, request.root_key, request.knowledge_cutoff
-    )
+    shared = reads if reads is not None and mode == "current" else FamilyReads()
+    family = (request.source_record_id, request.root_key)
+    if family not in shared.heads:
+        shared.heads[family] = _stream_heads(session, *family, request.knowledge_cutoff)
+    heads = shared.heads[family]
 
     if mode == "current":
         # Heads are chosen over the whole family first, then only the requested
@@ -923,7 +1012,10 @@ def select_price(session: Session, request: SelectionRequest) -> Selection:
         heads = _subject_heads(heads, request.subject_id)
         # Current mode gates on live Identity/operating before any factual read.
         if heads:
-            gate = _current_gate(session, heads, request.effective_instant)
+            scope = (*family, request.subject_id, request.effective_instant)
+            if scope not in shared.gates:
+                shared.gates[scope] = _current_gate(session, heads, request.effective_instant)
+            gate = shared.gates[scope]
             if gate is not None:
                 return Selection(mode, None, PriceResult(gate, request.subject_id), ())
 

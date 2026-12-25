@@ -14,6 +14,8 @@ import json
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
+from sqlalchemy import text
+
 from packages.helios_core.db.session import get_sessionmaker
 from packages.helios_core.gold.catalog import refresh_full_catalog
 from packages.helios_core.gold.categories import refresh_venue_categories
@@ -35,6 +37,8 @@ def _instant(value: str) -> datetime:
 
 def refresh_gold(session: Session, *, effective_instant: datetime) -> dict[str, Any]:
     """All rebuilds at ``effective_instant`` with one ``refreshed_at``; flushes, no commit."""
+    # Thousands of short queries: compiling them first costs more than running them.
+    session.execute(text("SET LOCAL jit = off"))
     stamp = datetime.now(UTC)
     menu_rows = refresh_full_catalog(
         session, effective_instant=effective_instant, refreshed_at=stamp
