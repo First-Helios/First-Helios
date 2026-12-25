@@ -111,6 +111,8 @@ class VenueResponse(BaseModel):
     ``organization_id`` is the operating Organization's id, the value the
     list's ``organization`` filter takes. ``inspection`` is the venue's latest
     Austin Public Health inspection, null when no facility is matched.
+    ``has_menu`` is filled only by a ``name`` search of the list: whether the
+    venue's menu endpoint returns a menu. Everywhere else it is null.
     """
 
     id: int
@@ -125,6 +127,7 @@ class VenueResponse(BaseModel):
     valid_from: datetime
     valid_to: datetime | None
     inspection: VenueInspectionResponse | None = None
+    has_menu: bool | None = None
 
     @field_serializer("valid_from")
     def _serialize_valid_from(self, value: datetime) -> _DateTimeStr:

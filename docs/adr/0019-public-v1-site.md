@@ -5,8 +5,8 @@
 (§4; Q4, Q5, Q6a, Q6b, Q8) is **deferred**: v1 runs locally first. Proposed 2026-10-21.
 **Amended:** 2026-11-30 — Q4 answered (b), public on the Pi, and Q5 and Q8 answered by
 [ADR-0031](./0031-phase8-operations-basics.md); see [Amendment 2](#amendment-2-2026-11-30-q4-q5-and-q8-answered-by-adr-0031).
-**Amendment 3 (restaurant name search, reopens Q7): proposed 2026-12-24**, not built; see
-[Amendment 3](#amendment-3-2026-12-24-restaurant-name-search-proposed).
+**Amendment 3 (restaurant name search, reopens Q7): accepted 2026-12-25**, Q10–Q12 as
+recommended; see [Amendment 3](#amendment-3-2026-12-24-restaurant-name-search).
 Build progress (§5): step 1 done 2026-10-22 (P8-1,
 [record](../reviews/2026-10-22-p8-1-gold-fill.md)); step 2 built 2026-10-22 (P8-3,
 [ADR-0006 Amendment 1](./0006-gold-menu-read-models.md#amendment-1-2026-10-22-section-names-and-variant-only-item-names));
@@ -606,10 +606,11 @@ answered the questions this ADR deferred to the hosting decision:
 - **Q6a and Q6b stay open.** Q6b (location corrections and the database credential change) is
   scheduled after the 2026-12-10 swap, with ADR-0031 Amendment 1 A4.
 
-## Amendment 3 (2026-12-24): restaurant name search (proposed)
+## Amendment 3 (2026-12-24): restaurant name search
 
-**Status:** Proposed. Q7 deferred name search; this reopens it. Nothing is built until the owner
-answers the questions below.
+**Status:** Accepted by the owner on 2026-12-25, Q10–Q12 as recommended. Q7 deferred name search;
+this reopens it. The API part is built with this change; the site's search box follows in
+First-Helios_Frontend.
 
 ### Why now
 
@@ -639,10 +640,11 @@ three runs. The Pi is slower and was not measured.
 - Ignoring spaces has a cost: `uchi` also finds "Max's Sushi Hand Rol & Kats**u Chi**cken".
   Ranking puts Uchi and Uchiko first.
 
-### Decision (proposed)
+### Decision
 
 1. **A new `name` parameter on `GET /v1/venues`**, 2 to 100 characters. `q` keeps its meaning.
    `name` combines with every existing filter except `q`; both together are a `422`.
+   `GET /v1/venues/category-facets` takes it too, so the filter counts match the list.
 2. **Matching.** Both sides are lower-cased, stripped of accents and of everything that is not a
    letter or digit, then compared as "contains". Letters of any script are kept. Input with no
    letter or digit is a `422`. The text is always a bound parameter and never a pattern, so `%`
@@ -661,6 +663,20 @@ three runs. The Pi is slower and was not measured.
 7. **Acceptance.** Strict database tests for each table row above, for paging without gaps or
    repeats, and for unchanged responses when `name` is absent. On the Pi, p95 under 500 ms over
    the table's queries; if ranking by menu misses that, drop it from the order and report back.
+
+### As built (2026-12-25): Pi latency
+
+Twelve searches, four rounds each, replayed read-only on the Pi's public database with JIT off:
+the name scan, the menu check and the venue rows, planning plus execution. Category and
+inspection lookups for the page are not included.
+
+| Version | p50 | p95 | Slowest |
+|---|---|---|---|
+| One query ranking by menu | 691 ms | 769 ms | 783 ms |
+| **Matches first, then menus for the matches only (built)** | 309 ms | 412 ms | 415 ms (`ch`) |
+
+The first version missed point 7's 500 ms target because it read all of `gold.current_menu`. The
+built one meets it with the order of point 3 unchanged. About 210 ms is the name scan.
 
 ### Alternatives considered
 
