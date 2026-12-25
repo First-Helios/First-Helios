@@ -140,7 +140,9 @@ def test_list_returns_seeded_venues(client: TestClient, session: Session) -> Non
         "valid_from",
         "valid_to",
         "inspection",
+        "has_menu",
     }
+    assert first["has_menu"] is None  # filled only by a name search
     assert first["inspection"] is None  # no APH facility matched (ADR-0036): no data
 
 

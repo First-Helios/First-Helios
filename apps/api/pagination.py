@@ -1,7 +1,8 @@
 """Opaque cursor pagination (ADR-0008).
 
 Cursors are base64url-encoded tokens over a stable, unique ordering key (the
-Establishment ``subject_id``; for the price-index cell list, a row's business
+Establishment ``subject_id``; for a venue name search, the match rank and menu
+flag before that id, ADR-0019 Amendment 3; for the price-index cell list, a row's business
 key, ADR-0007 Amendment 3; for a drawn area's items, the price and the Gold
 row's business grain, ADR-0020 §4, or in the ``typical`` order the pivot,
 course group, distance, price, venue round and venue before that grain, ADR-0020
@@ -54,6 +55,27 @@ def decode_cursor(cursor: str) -> int:
     if value < 0 or value > BIGINT_MAX:
         raise InvalidCursorError
     return value
+
+
+def encode_name_search_cursor(key: tuple[int, int, int]) -> str:
+    """Encode a name-search row's (match rank, menu rank, subject_id) key."""
+    raw = ",".join(str(part) for part in key)
+    return base64.urlsafe_b64encode(raw.encode("ascii")).decode("ascii")
+
+
+def decode_name_search_cursor(cursor: str) -> tuple[int, int, int]:
+    """Decode a canonical name-search cursor, or raise :class:`InvalidCursorError` (400)."""
+    try:
+        parts = base64.urlsafe_b64decode(cursor.encode("ascii")).decode("ascii").split(",")
+        match, menu, subject_id = (int(part) for part in parts)
+    except ValueError as exc:  # a wrong part count, a non-number, bad base64 or non-ASCII
+        raise InvalidCursorError from exc
+    if match not in (0, 1, 2) or menu not in (0, 1) or not 0 <= subject_id <= BIGINT_MAX:
+        raise InvalidCursorError
+    key = (match, menu, subject_id)
+    if encode_name_search_cursor(key) != cursor:
+        raise InvalidCursorError
+    return key
 
 
 # The varchar lengths of gold.price_index's (area_key, category_kind,

@@ -1528,7 +1528,7 @@
         "type": "object"
       },
       "VenueResponse": {
-        "description": "A venue: one Organization operating at one Place (an Establishment).\n\n``organization_id`` is the operating Organization's id, the value the\nlist's ``organization`` filter takes. ``inspection`` is the venue's latest\nAustin Public Health inspection, null when no facility is matched.",
+        "description": "A venue: one Organization operating at one Place (an Establishment).\n\n``organization_id`` is the operating Organization's id, the value the\nlist's ``organization`` filter takes. ``inspection`` is the venue's latest\nAustin Public Health inspection, null when no facility is matched.\n``has_menu`` is filled only by a ``name`` search of the list: whether the\nvenue's menu endpoint returns a menu. Everywhere else it is null.",
         "properties": {
           "address": {
             "anyOf": [
@@ -1547,6 +1547,17 @@
             },
             "title": "Categories",
             "type": "array"
+          },
+          "has_menu": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has Menu"
           },
           "id": {
             "title": "Id",
@@ -2301,7 +2312,7 @@
     },
     "/v1/venues": {
       "get": {
-        "description": "Return one page of current venues ordered by id, with an opaque cursor.\n\nFilters are ANDed. The cursor does not carry them: send the same filters\nwith every page. A filter that matches nothing is ``200`` with ``items: []``.\nThe ``area`` and ``boundary`` lists are geographic: every current venue\nwhose point is in the area, not only the price index's contributors. One\ngeographic filter at a time: ``boundary`` with ``area`` or ``area_kind`` is\n``422``.",
+        "description": "Return one page of current venues ordered by id, with an opaque cursor.\n\nWith ``name`` the order is by match instead; see that parameter.\n\nFilters are ANDed. The cursor does not carry them: send the same filters\nwith every page. A filter that matches nothing is ``200`` with ``items: []``.\nThe ``area`` and ``boundary`` lists are geographic: every current venue\nwhose point is in the area, not only the price index's contributors. One\ngeographic filter at a time: ``boundary`` with ``area`` or ``area_kind`` is\n``422``.",
         "operationId": "list_venues_v1_venues_get",
         "parameters": [
           {
@@ -2332,6 +2343,26 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "description": "Only venues whose name contains this text, ignoring case, accents, spaces and punctuation. Orders the list by match (the exact name, then names starting with it), then venues with a menu, then id, and fills has_menu. Not with q.",
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "minLength": 2,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only venues whose name contains this text, ignoring case, accents, spaces and punctuation. Orders the list by match (the exact name, then names starting with it), then venues with a menu, then id, and fills has_menu. Not with q.",
+              "title": "Name"
             }
           },
           {
@@ -2550,7 +2581,7 @@
                 }
               }
             },
-            "description": "A query parameter failed validation, area is not a canonical area_key of area_kind, area_kind is given without area, boundary breaks a rule (the detail names it), or boundary is given with area or area_kind."
+            "description": "A query parameter failed validation, area is not a canonical area_key of area_kind, area_kind is given without area, boundary breaks a rule (the detail names it), boundary is given with area or area_kind, name is given with q, or name has no letter or digit."
           }
         },
         "summary": "List venues (cursor-paginated)",
@@ -2561,7 +2592,7 @@
     },
     "/v1/venues/category-facets": {
       "get": {
-        "description": "Whole-scope distinct restaurant counts, OR within groups and AND between groups.\n\nA group's counts apply every other selected group, allowing its choices to\nexpand. An empty scope has all groups empty and as_of null. With indexed_only,\nq matches item/variant names and shared unplaced chain menus remain excluded.",
+        "description": "Whole-scope distinct restaurant counts, OR within groups and AND between groups.\n\nA group's counts apply every other selected group, allowing its choices to\nexpand. An empty scope has all groups empty and as_of null. With indexed_only,\nq matches item/variant names and shared unplaced chain menus remain excluded.\nname narrows the scope as it does in the venue list.",
         "operationId": "category_facets_v1_venues_category_facets_get",
         "parameters": [
           {
@@ -2684,6 +2715,24 @@
           },
           {
             "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "minLength": 2,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Name"
+            }
+          },
+          {
+            "in": "query",
             "name": "cuisine",
             "required": false,
             "schema": {
@@ -2772,7 +2821,7 @@
                 }
               }
             },
-            "description": "A query parameter failed validation, area is not a canonical area_key of area_kind, area_kind is given without area, boundary breaks a rule (the detail names it), or boundary is given with area or area_kind."
+            "description": "A query parameter failed validation, area is not a canonical area_key of area_kind, area_kind is given without area, boundary breaks a rule (the detail names it), boundary is given with area or area_kind, name is given with q, or name has no letter or digit."
           }
         },
         "summary": "Category Facets",
