@@ -5,6 +5,8 @@
 (§4; Q4, Q5, Q6a, Q6b, Q8) is **deferred**: v1 runs locally first. Proposed 2026-10-21.
 **Amended:** 2026-11-30 — Q4 answered (b), public on the Pi, and Q5 and Q8 answered by
 [ADR-0031](./0031-phase8-operations-basics.md); see [Amendment 2](#amendment-2-2026-11-30-q4-q5-and-q8-answered-by-adr-0031).
+**Amendment 3 (restaurant name search, reopens Q7): proposed 2026-12-24**, not built; see
+[Amendment 3](#amendment-3-2026-12-24-restaurant-name-search-proposed).
 Build progress (§5): step 1 done 2026-10-22 (P8-1,
 [record](../reviews/2026-10-22-p8-1-gold-fill.md)); step 2 built 2026-10-22 (P8-3,
 [ADR-0006 Amendment 1](./0006-gold-menu-read-models.md#amendment-1-2026-10-22-section-names-and-variant-only-item-names));
@@ -603,3 +605,81 @@ answered the questions this ADR deferred to the hosting decision:
   Cloudflare's Tunnel Health Alert.
 - **Q6a and Q6b stay open.** Q6b (location corrections and the database credential change) is
   scheduled after the 2026-12-10 swap, with ADR-0031 Amendment 1 A4.
+
+## Amendment 3 (2026-12-24): restaurant name search (proposed)
+
+**Status:** Proposed. Q7 deferred name search; this reopens it. Nothing is built until the owner
+answers the questions below.
+
+### Why now
+
+A visitor who knows a restaurant can't look it up: the site offers only map → area → list. The
+`q` parameter on `GET /v1/venues` is no help. It matches **dish** names and needs `indexed_only`
+with a `boundary`.
+
+### Measurements
+
+Laptop copy of the data (`helios_laptop`, 9,996 current venues, all named), read-only, best of
+three runs. The Pi is slower and was not measured.
+
+| Typed | Plain "contains" (`ILIKE`) | Ignoring case, punctuation, spaces and accents |
+|---|---|---|
+| `torchys` | 0 | 22 |
+| `pterrys` | 0 | 31 |
+| `p terrys` | 1 | 31 |
+| `jos coffee` | 0 | 6 |
+| `taco deli` | 1 | 13 |
+| `franklin bbq` | 0 | 0 (the name says "Barbecue") |
+
+- 1,765 names hold a straight apostrophe, 114 a curly one, 127 an accent and 661 an `&`.
+- **Matching:** 4–10 ms plain, 21–30 ms normalised, with no index and no extension.
+- **Ranked page of 21:** 23–39 ms by match quality. Also putting venues with a menu first takes
+  32–151 ms; the slowest were searches with few matches.
+- Many matches have no menu: `torchys` 0 of 22, `taco` 100 of 489, `pizza` 67 of 547.
+- Ignoring spaces has a cost: `uchi` also finds "Max's Sushi Hand Rol & Kats**u Chi**cken".
+  Ranking puts Uchi and Uchiko first.
+
+### Decision (proposed)
+
+1. **A new `name` parameter on `GET /v1/venues`**, 2 to 100 characters. `q` keeps its meaning.
+   `name` combines with every existing filter except `q`; both together are a `422`.
+2. **Matching.** Both sides are lower-cased, stripped of accents and of everything that is not a
+   letter or digit, then compared as "contains". Letters of any script are kept. Input with no
+   letter or digit is a `422`. The text is always a bound parameter and never a pattern, so `%`
+   and `_` have no special meaning.
+3. **Order, only when `name` is given:** exact name, then names starting with the text, then the
+   rest; inside each group, venues with a menu first, then id. The opaque cursor carries those
+   three values. Lists without `name` keep their id order and cursor.
+4. **`has_menu: bool | null` on each listed venue**, filled when `name` is given and null
+   otherwise, so the site can say "no menu yet" before the click.
+5. **No migration, index or extension.** `pg_trgm` stays out: scanning 10,000 names is cheap.
+   Revisit if Pi latency misses the target in point 7 or the venue count grows about tenfold.
+6. **The site.** A "Find a restaurant" box at the top of the Venues page, held in the hash as
+   `name=`. It searches on submit, not on each key press, which suits the edge rate limits
+   (ADR-0031 D4). A name search includes venues without a menu and labels them. The map's dish
+   search links to it ("Restaurants named “torchys”").
+7. **Acceptance.** Strict database tests for each table row above, for paging without gaps or
+   repeats, and for unchanged responses when `name` is absent. On the Pi, p95 under 500 ms over
+   the table's queries; if ranking by menu misses that, drop it from the order and report back.
+
+### Alternatives considered
+
+- **Plain `ILIKE`:** simplest, but misses `torchys`, the way people type.
+- **`pg_trgm`:** also forgives typos, but needs an extension and a migration. Better as a later
+  step if real searches show typos matter.
+- **Reusing `q`:** one parameter with two meanings, depending on another parameter.
+- **Searching in the browser:** the site would download every venue.
+
+### Consequences
+
+- Abbreviations and typos still find nothing (`franklin bbq`). The empty result should suggest a
+  shorter name.
+- A chain lists every location, each with its address.
+
+### Owner questions
+
+- **Q10.** Add name search now, matching as in point 2 (recommended), or keep it deferred?
+- **Q11.** Include venues without a menu, labelled "no menu yet" (recommended), or only venues
+  with one? Only those would make "torchys" look absent from Austin.
+- **Q12.** Put the box on the Venues page with a link from the dish search (recommended), or one
+  combined dish-and-restaurant box on the map?
