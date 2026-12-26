@@ -823,6 +823,7 @@ def test_renderer_requires_a_token() -> None:
     ("answer", "skipped"),
     [
         (RobotsAnswer(200, "User-agent: *\nDisallow: /a"), False),
+        (RobotsAnswer(400), False),
         (RobotsAnswer(404), False),
         (RobotsAnswer(410), False),
         (RobotsAnswer(403), True),
@@ -832,6 +833,7 @@ def test_renderer_requires_a_token() -> None:
         (RobotsAnswer(200, "User-agent: *\nDisallow: /", redirects=6), True),
         (RobotsAnswer(302), True),
         # a challenge is a refusal, never solved
+        (RobotsAnswer(400, challenged=True), True),
         (RobotsAnswer(403, challenged=True), True),
         (RobotsAnswer(200, "User-agent: *\nDisallow: /", challenged=True), True),
     ],
@@ -908,14 +910,16 @@ def test_a_page_whose_unknown_hosts_all_refuse_is_rendered_once() -> None:
     assert renderer.stats.subrequests_unchecked == 1, "aborted before its robots.txt was read"
 
 
-def test_an_empty_404_robots_txt_still_allows_all() -> None:
-    """Regression (live measurement): Chromium fails the navigation on an empty 404
-    body, but it still confirms the file is missing."""
+@pytest.mark.parametrize("status", [400, 404])
+def test_an_empty_missing_robots_txt_still_allows_all(status: int) -> None:
+    """Regression (live measurements): Chromium fails the navigation on an empty 4xx
+    body, but the status still says the file is missing. Square's menu host answers 400
+    (ADR-0010 Amendment 9)."""
     url = "https://shop.square.site/"
     renderer, web, paced = _renderer(
         {
             "https://shop.square.site/robots.txt": _ALLOW_ALL,
-            "https://cdn.example/robots.txt": _Resp(404, "", fails=True),
+            "https://cdn.example/robots.txt": _Resp(status, "", fails=True),
             url: _Resp(200, _MENU, subrequests=(("https://cdn.example/app.js", "script"),)),
         }
     )

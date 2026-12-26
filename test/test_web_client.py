@@ -328,7 +328,7 @@ def test_robots_rules_follow_rfc_9309(
         assert fetcher.allowed(f"https://k.com{path}") is expected
 
 
-@pytest.mark.parametrize("status", [404, 410])
+@pytest.mark.parametrize("status", [400, 404, 410])
 def test_missing_robots_allows_all(tmp_path: Path, status: int) -> None:
     routes = {"/robots.txt": (status, "", _TEXT), "/menu": (200, "<html>m</html>", _HTML)}
     with _fetcher(tmp_path, routes) as fetcher:

@@ -726,3 +726,34 @@ Both routes follow the platform host's robots.txt and pacing and the rules above
 
 **Docs.** `docs/bot.md` and the published copy (frontend `pages/bot.html`) describe the robots.txt
 outcomes, the refusal rules, Retry-After, both platform routes and ADR-0035's verified status.
+
+## Amendment 9 (2026-12-26, accepted): a robots.txt that answers `400` is a missing file
+
+**Status:** Accepted by the owner on 2026-12-26, and built in the same change. It changes one line
+of Amendment 8: `400` joins `404` and `410` (`ROBOTS_MISSING_STATUSES`, shared by the static
+fetcher and the renderer). Everything else in Amendment 8 stands.
+
+**The gap.** `cdn5.editmysite.com`, the host Square's site builder loads a menu's items from,
+answers `/robots.txt` with an empty `400`. Under Amendment 8 that deferred the host, so the
+renderer blocked the page's own request for its items and the page came back as a header and an
+empty cart. The page check then read it as `not_menu`, and the venue's menu was withdrawn.
+
+**Measured** (Pi, run `20261225T031750Z` and a re-fetch on 2026-12-26):
+
+- 11 menu pages that need the renderer had their menu in October and November and lost it in both
+  December fetches.
+- One of them (`breadbroth.com/menu`) was traced request by request: the `/products` call to
+  `cdn5.editmysite.com` was blocked by our own policy. The other ten were not traced.
+
+**Rule.** `400`, `404` and `410` mean there is no robots file, and the host may be crawled.
+[RFC 9309 §2.3.1.3](https://www.rfc-editor.org/rfc/rfc9309.html#section-2.3.1.3) allows this for
+every `4xx`. We still defer on `401`, `403` and `429`, because they can mean "not you", and on any
+other `4xx`, `5xx`, network failure, challenge, HTML answer or oversized file. A challenge still
+outranks the status, so a `400` that carries one defers the host.
+
+**Cache.** `ROBOTS_CACHE_POLICY` does not change. A cached `400` keeps its status, so the
+new rule applies to it without a new request.
+
+**Data.** Withdrawn pages come back by themselves once a new fetch is accepted (`restore`).
+
+**Docs.** `docs/bot.md` and the published copy (frontend `pages/bot.html`) name `400`.

@@ -17,7 +17,7 @@ Etiquette, as for the static fetcher, plus the owner's S6f decisions:
   ``Retry-After`` holds it until then, ADR-0010 Amendment 8).
 - **robots.txt is read through the browser** (S6f decision 2), because a
   navigation and subrequests need rules for the browser's User-Agent.
-  A readable 2xx applies its rules, 404 or 410 allows access, and an
+  A readable 2xx applies its rules, 400, 404 or 410 allows access, and an
   unusable or refused read defers the host (ADR-0010 Amendment 8).
 - **Every request is checked** (S6f decision 1, ADR-0013 open question 3): the
   navigation, each redirect hop and every sub-request the page's own scripts
