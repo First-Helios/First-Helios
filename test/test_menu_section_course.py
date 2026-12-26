@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import Counter
 from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -207,3 +208,54 @@ def test_the_cli_labels_current_sections_once(
 
     with pytest.raises(ValueError, match="no longer hashes"):
         load_course_pin(_pin(tmp_path, {"entree": ["food"]}, tamper=True))
+
+
+@pytest.mark.parametrize(
+    ("argv", "pending", "status", "commit"),
+    [
+        (["--check"], {"entree": 2, "abstained": 1}, 1, False),  # review R5: sections remain
+        (["--check"], {}, 0, False),  # a second pass found nothing left
+        ([], {"entree": 2}, 0, False),  # a dry run only reports
+        (["--commit"], {"entree": 2, "inserted": 2}, 0, True),
+    ],
+)
+def test_the_check_fails_while_sections_are_unlabelled(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    argv: list[str],
+    pending: dict[str, int],
+    status: int,
+    commit: bool,
+) -> None:
+    import apps.menu_pipeline.label_courses as cli  # noqa: PLC0415
+
+    calls: list[str] = []
+
+    class _Session:
+        def __enter__(self) -> _Session:
+            return self
+
+        def __exit__(self, *exc: object) -> None:
+            return None
+
+        def commit(self) -> None:
+            calls.append("commit")
+
+        def rollback(self) -> None:
+            calls.append("rollback")
+
+    def label(session: object, *, at: datetime, commit: bool = False) -> Counter[str]:
+        del session, at
+        calls.append(f"label commit={commit}")
+        return Counter(pending)
+
+    monkeypatch.setattr(cli, "get_sessionmaker", lambda: _Session)
+    monkeypatch.setattr(cli, "label_current_sections", label)
+
+    assert cli.main(argv) == status
+    assert calls == [f"label commit={commit}", "commit" if commit else "rollback"]
+    assert json.loads(capsys.readouterr().out)["sections"] == sum(
+        n for k, n in pending.items() if k != "inserted"
+    )
+    with pytest.raises(SystemExit):
+        cli.main(["--check", "--commit"])

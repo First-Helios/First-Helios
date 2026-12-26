@@ -9,6 +9,11 @@ nothing and only prints the counts::
 
     python -m apps.menu_pipeline.label_courses            # dry run
     python -m apps.menu_pipeline.label_courses --commit   # insert the rows
+    python -m apps.menu_pipeline.label_courses --check    # exit 1 if any are unlabelled
+
+The monthly loop runs ``--commit`` then ``--check`` before its Gold refresh (ADR-0016
+Amendment 4 note, review R5): a Gold built with sections still unlabelled at the pin would
+publish their prices without a course.
 
 The pinned labeller is the lexicon (pure Python, so this runs in the plain
 runtime image); a pin naming another kind of file is refused. Writes only
@@ -68,7 +73,11 @@ def label_current_sections(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m apps.menu_pipeline.label_courses")
-    parser.add_argument("--commit", action="store_true", help="insert the rows (default: dry run)")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--commit", action="store_true", help="insert the rows (default: dry run)")
+    mode.add_argument(
+        "--check", action="store_true", help="dry run that exits 1 if any section is unlabelled"
+    )
     args = parser.parse_args(argv)
     with get_sessionmaker()() as session:
         counts = label_current_sections(session, at=datetime.now(UTC), commit=args.commit)
@@ -78,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
             session.rollback()
     labelled = sum(n for key, n in counts.items() if key != "inserted")
     print(json.dumps({"sections": labelled, **dict(sorted(counts.items()))}, indent=1))
-    return 0
+    return 1 if args.check and labelled else 0
 
 
 if __name__ == "__main__":
