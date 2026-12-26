@@ -6,7 +6,7 @@ Etiquette is a hard requirement (ADR-0010 §3, amended by review session S2):
   ``*``/``$`` wildcards, Allow wins ties) and checked before every request,
   including each redirect hop. (ADR-0010 Amendment 8) robots.txt is read
   through up to :data:`MAX_REDIRECTS` redirects to any host (RFC 9309 §2.3.1.2);
-  a readable 2xx applies its rules, 404 or 410 allows access, and anything
+  a readable 2xx applies its rules, 400, 404 or 410 allows access, and anything
   else (403, 429, 5xx, a timeout, a TLS or other network failure, a challenge,
   an HTML or oversized answer) defers the site. A ``Crawl-delay`` above
   :data:`MAX_CRAWL_DELAY_S` skips the site.
@@ -131,7 +131,8 @@ if TYPE_CHECKING:
 MAX_REDIRECTS = 5
 MAX_BODY_BYTES = 3 * 1024 * 1024  # owner decision D2.4
 MAX_CRAWL_DELAY_S = 60.0
-ROBOTS_MISSING_STATUSES = frozenset({404, 410})
+# (ADR-0010 Amendment 9) a 400 counts as a missing file: a CDN host with no robots.txt answers it.
+ROBOTS_MISSING_STATUSES = frozenset({400, 404, 410})
 # (ADR-0010 Amendment 8) a host that answers one of these is sent nothing more this run;
 # Retry-After is honoured on RETRY_AFTER_STATUSES, across runs when it reaches past this one.
 STOP_STATUSES = frozenset({403, 429})

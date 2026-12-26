@@ -76,7 +76,8 @@ match, `Allow`/`Disallow`, `*` and `$`, `Crawl-delay`). That includes the hosts 
 own scripts call.
 
 - A readable robots.txt's rules always apply.
-- If robots.txt returns `404` or `410`, we treat the file as missing and may fetch public pages.
+- If robots.txt returns `400`, `404` or `410`, we treat the file as missing and may fetch public
+  pages.
 - Any other result is not permission to crawl. We defer the site: we send it no page requests and
   read robots.txt again on a later pass. That covers `401`, `403` and `429`, server errors
   (`5xx`), timeouts, TLS failures and other network failures, a bot challenge, an HTML page
