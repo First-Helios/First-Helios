@@ -3934,3 +3934,120 @@ evidence row 8109 / 31470.
   - screening equipment catalogs in discovery (the $294.99 blender).
 
   Both are larger designs and need their own proposals.
+
+## Amendment 42 (2026-12-25, proposed): a page that reads the same is recorded, not written again
+
+**Status: Proposed 2026-12-25. Not built. Needs the owner's answers to
+[Q1–Q4](#owner-questions-amendment-42).** Part 1 adds a table, so it needs a migration.
+
+**The gap.** A page is up to date when its newest `llm` Menu page carries the live
+`method_version` (`due_pages`). Menu pages are immutable, so the only way to move that marker is
+to write the whole page again: every section, item, price and Evidence link. Every validator,
+resolver, repair, JSON-LD or classifier version bump therefore rewrites every stored page, even
+where it changes nothing.
+
+**Measured** (Pi, `helios_work`, 2026-12-25, read-only):
+
+| | |
+|---|---|
+| Published pages due after v14 → v16 | 4,954 |
+| Pages whose sections, items, variants, prices or flags differ | **3** |
+| Time to rewrite them all in the running monthly run | about 7 h (2,052 Menu pages in 2 h 55 min) |
+| Menu pages ever stored / of these, the same text written again | 45,251 / 33,504 (74%) |
+| Menu tables | 3.5 GB; one full rewrite adds about 334,000 item rows, 12% of all item rows |
+| Reading all pages without writing them | 7 min with five processes, plus 5 min for the page check |
+
+**The rewrite also drops course labels.** `menu.section_course` rows belong to a section row, so a
+rewritten page starts with none until `label_courses --commit` runs. The batch loop's end steps are
+rescore, Gold refresh and gate; they do not label. The running run had written 16,587 named or
+structural sections in re-read pages and none had a label. Without a manual step, its Gold would
+lose the course of those rows (102,604 of 151,096 rows have one today). The swap gate counts rows and
+venues, so it would pass.
+
+### Part 1: record the check
+
+1. **New Menu-owned table `menu.page_check`**, insert-only like the rest of the schema:
+   `id`, `page_id` (FK `menu.menu_page`, `RESTRICT`), `method_version` (128, trimmed, not blank),
+   `checked_at` (database clock); unique on `(page_id, method_version)`; the schema's immutability
+   and no-truncate triggers. It means: "read again at this version, this page came out the same."
+   Additive migration, no backfill, nothing existing is altered.
+2. **When it applies.** Only to a page due with reason `reinterpret`: the head exists, is
+   published, and belongs to the same Version. `new`, `changed` and `restore` pages are written as
+   today, because their native keys and Evidence belong to a new Version or a new state.
+3. **What "the same" means.** The run reads the page exactly as today (page check, saved answers,
+   validator, resolver, sections) and builds the same `MenuAggregate` that `write_page` would
+   persist. It compares that with the stored head, for **both** streams:
+   - every section, item, variant, applicability and price row, with keys, names, positions,
+     amounts, price confidences and Evidence ids;
+   - the page's Subject, resolution event, Version, Evidence and confidence.
+
+   Left out: `method_version`, `operation`, the revision numbers and `supersedes_page_id`, which
+   describe the write and not the content. **Any other difference, in either stream, writes both
+   streams as today.** If a stream exists on one side only, that is a difference.
+4. **The record.** When both match, insert one `page_check` row for the `llm` head at the live
+   version and commit. One row is enough: the `llm` version string contains every part of the
+   `jsonld` one, and `due_pages` already reads only the `llm` head.
+5. **`due_pages`.** A published head on the page's latest Version is `up_to_date` when its own
+   `method_version` is live **or** a `page_check` row exists for it at the live version. The
+   withdrawn, `new` and `changed` rules do not change, and neither do `rescore`'s withdrawals: a
+   page the verifier rejects is withdrawn before any comparison.
+6. **Reports.** `extract` counts `unchanged` beside `extracted`, and the run report shows both.
+
+**What changes for readers**
+- `menu_page.method_version` keeps meaning "the version that **wrote** this page". The live
+  version of an unchanged page is in `page_check`. Two readers take the extractor part of the
+  string to find saved answers (`spot_check`, `venue_price_eval`); that still names the answers
+  the stored rows came from.
+- Course labels, and Gold's `price_page_id` and Evidence ids, stay as they were for unchanged
+  pages. A public-to-master comparison then shows real changes only.
+- The monthly spot check draws from pages written in the run, so it stops drawing pages that were
+  only re-stamped.
+
+**Expected effect.** A version bump costs a read of every page, plus writes for the pages that
+differ. For v16 that is 4,954 reads and 3 writes. My estimate is **1 to 2 hours on the Pi instead
+of about 7**; the comparison itself has not been timed. It does not help the first run after a new
+reading rule that touches most pages, or pages whose site changed.
+
+**Alternatives**
+
+| Alternative | Why not |
+|---|---|
+| Update `method_version` on the page | Breaks Menu immutability (ADR-0005), which Gold, Evidence and the read cache rely on |
+| Keep the marker in a file under `var/replay` | No migration, but a restored or moved database and its files could disagree about what was read |
+| Leave unchanged pages due | Every batch would read all pages again |
+| Decide from the version diff, without reading | Fastest, but a person would have to declare which pages a rule can touch, and a wrong claim would leave stale prices without a signal |
+| Store a content hash per page and compare hashes | Faster comparison, but needs a backfill, and the hash's own format becomes one more version. Worth revisiting if the comparison proves slow |
+| Delete superseded copies | Reclaims space, but not time, and removes accepted history (ADR-0005) |
+
+**Acceptance, before it runs on the Pi's master**
+1. On a disposable copy of `helios_work` from before a version bump, apply the bump twice: once by
+   today's full rewrite, once with this change.
+2. After labelling and a refresh at the same instant, Gold must be equal in every business column.
+   Page and Evidence-link identifiers may differ.
+3. The pages written must be exactly those whose content differs.
+4. A second `extract --no-model` finds nothing due.
+5. Tests: one changed price, name, position, Evidence id or confidence is enough to write the page;
+   a JSON-LD-only change writes both streams; a rejected page is withdrawn, not recorded.
+
+**Undo.** Stop writing `page_check` rows and drop the clause in `due_pages`. The next `extract
+--no-model` then rewrites the recorded pages at the live version. No Menu row was lost.
+
+### Part 2: label courses in the loop
+
+The batch loop's end steps become rescore, **`label_courses --commit`**, Gold refresh, gate. The
+command exists, is insert-only and labels only sections with no row at the pinned version. A failed
+label step stops the wrap as a failed refresh does. The run report shows Gold rows with a course,
+before and after. No migration.
+
+Part 2 is needed even with Part 1: new and changed pages always arrive without labels.
+
+### Owner questions (Amendment 42)
+
+- **Q1. Build Part 1, with the new table?** Recommended: yes. The alternative is to accept about
+  7 hours per version bump.
+- **Q2. How strict is "the same"?** Recommended: every stored field, as in item 3, so any doubt
+  leads to a write. A looser rule (names and prices only) would skip a few more pages but could
+  leave old Evidence or confidences in place.
+- **Q3. Build Part 2 now, on its own?** Recommended: yes, before the January 11 run.
+- **Q4. Should the gate also stop when Gold rows with a course fall by 5% or more?** Recommended:
+  yes, the bar it already uses for rows and venues. It would catch a skipped label step.
